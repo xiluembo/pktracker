@@ -5,6 +5,7 @@
 #include <QtCore/QByteArray>
 #include <QtCore/QHash>
 #include <QtCore/QObject>
+#include <QtCore/QVector>
 #include <QtMultimedia/QAudioFormat>
 
 class QAudioSink;
@@ -13,19 +14,24 @@ class QBuffer;
 class AudioEngine : public QObject {
 public:
     explicit AudioEngine(QObject* parent = nullptr);
+    ~AudioEngine() override;
 
     void prewarm();
     void playMatPitch(ItemKind kind, Direction facing);
     void playPercussion(PercussionKind kind);
 
 private:
-    struct Playback {
+    struct Voice {
         QByteArray pcm;
         QBuffer* buffer = nullptr;
         QAudioSink* sink = nullptr;
+        bool busy = false;
     };
 
     void playPcm(const QByteArray& pcm);
+    void ensureVoicePool();
+    Voice* acquireVoice();
+    void releaseVoice(Voice* voice);
     QByteArray allocatePcm(int sampleCount) const;
     void writeSample(QByteArray& data, int index, double value) const;
     QByteArray renderTone(double frequency, int durationMs, double volume) const;
@@ -37,5 +43,7 @@ private:
     QAudioFormat m_format;
     QHash<int, QByteArray> m_toneCache;
     QHash<int, QByteArray> m_percussionCache;
+    QVector<Voice*> m_voices;
     bool m_prewarmed = false;
+    bool m_poolReady = false;
 };
