@@ -90,52 +90,107 @@ ApplicationWindow {
                         text: qsTr("Velocidade…")
                         onTriggered: speedDialog.open()
                     }
+                    MenuSeparator {}
+                    MenuItem {
+                        text: qsTr("Camada anterior")
+                        enabled: plannerSession.currentLayer > 0
+                        onTriggered: plannerSession.currentLayer = plannerSession.currentLayer - 1
+                    }
+                    MenuItem {
+                        text: qsTr("Próxima camada")
+                        enabled: plannerSession.currentLayer < plannerSession.maxLayer
+                        onTriggered: plannerSession.currentLayer = plannerSession.currentLayer + 1
+                    }
+                    MenuItem {
+                        text: qsTr("Adicionar camada acima")
+                        onTriggered: plannerSession.addTopLayer()
+                    }
+                    MenuItem {
+                        text: qsTr("Adicionar camada abaixo")
+                        onTriggered: plannerSession.addBottomLayer()
+                    }
                 }
             }
         }
     }
 
     footer: ToolBar {
-        height: 56
-        RowLayout {
-            anchors.fill: parent
-            anchors.margins: 4
-            spacing: 4
+        // Duas linhas: edição + camadas (evita overflow ilegível no telefone).
+        height: layerBar.implicitHeight + editBar.implicitHeight + 12
+        leftPadding: 6
+        rightPadding: 6
+        topPadding: 4
+        bottomPadding: 6
 
-            ToolButton {
-                text: qsTr("Del")
-                enabled: plannerSession.hasSelection
+        ColumnLayout {
+            anchors.fill: parent
+            spacing: 2
+
+            RowLayout {
+                id: editBar
                 Layout.fillWidth: true
-                onClicked: plannerSession.deleteSelected()
+                spacing: 4
+
+                ToolButton {
+                    text: qsTr("Apagar")
+                    enabled: plannerSession.hasSelection
+                    Layout.fillWidth: true
+                    onClicked: plannerSession.deleteSelected()
+                }
+                ToolButton {
+                    text: qsTr("Girar")
+                    enabled: plannerSession.hasSelection
+                    Layout.fillWidth: true
+                    onClicked: plannerSession.rotateSelected()
+                }
             }
-            ToolButton {
-                text: qsTr("Rot")
-                enabled: plannerSession.hasSelection
+
+            RowLayout {
+                id: layerBar
                 Layout.fillWidth: true
-                onClicked: plannerSession.rotateSelected()
-            }
-            ToolButton {
-                text: "−"
-                enabled: plannerSession.currentLayer > 0
-                onClicked: plannerSession.currentLayer = plannerSession.currentLayer - 1
-            }
-            Label {
-                text: qsTr("L%1").arg(plannerSession.currentLayer)
-                horizontalAlignment: Text.AlignHCenter
-                Layout.preferredWidth: 36
-            }
-            ToolButton {
-                text: "+"
-                enabled: plannerSession.currentLayer < plannerSession.maxLayer
-                onClicked: plannerSession.currentLayer = plannerSession.currentLayer + 1
-            }
-            ToolButton {
-                text: qsTr("Top")
-                onClicked: plannerSession.addTopLayer()
-            }
-            ToolButton {
-                text: qsTr("Bot")
-                onClicked: plannerSession.addBottomLayer()
+                spacing: 2
+
+                Label {
+                    text: qsTr("Camada")
+                    font.pixelSize: 13
+                    font.bold: true
+                    Layout.leftMargin: 4
+                }
+
+                ToolButton {
+                    text: "‹"
+                    font.pixelSize: 20
+                    enabled: plannerSession.currentLayer > 0
+                    onClicked: plannerSession.currentLayer = plannerSession.currentLayer - 1
+                }
+
+                Label {
+                    text: qsTr("%1 / %2")
+                        .arg(plannerSession.currentLayer)
+                        .arg(plannerSession.maxLayer)
+                    horizontalAlignment: Text.AlignHCenter
+                    font.pixelSize: 14
+                    font.bold: true
+                    Layout.preferredWidth: 56
+                }
+
+                ToolButton {
+                    text: "›"
+                    font.pixelSize: 20
+                    enabled: plannerSession.currentLayer < plannerSession.maxLayer
+                    onClicked: plannerSession.currentLayer = plannerSession.currentLayer + 1
+                }
+
+                Item { Layout.fillWidth: true }
+
+                ToolButton {
+                    text: qsTr("+ acima")
+                    onClicked: plannerSession.addTopLayer()
+                }
+                ToolButton {
+                    text: qsTr("+ abaixo")
+                    onClicked: plannerSession.addBottomLayer()
+                }
             }
         }
     }
