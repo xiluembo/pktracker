@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Pokopia Track Planner (Mobile UI)
+Comment=Plan musical tracks
+Exec=PokopiaTrackPlannerMobile
+Icon=io.github.xiluembo.PokopiaTrackPlanner
+Categories=AudioVideo;Audio;
+Terminal=false

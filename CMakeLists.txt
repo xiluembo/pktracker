@@ -176,6 +176,44 @@ if(PKTRACKS_MOBILE_UI)
     endif()
 endif()
 
+# ---- instalação / deploy (desktop) ----
+# Base dos pacotes gerados pelo CI. No Windows e no macOS o deploy do Qt é feito
+# aqui; no Linux ele fica a cargo do linuxdeploy (AppImage e Flatpak).
+if(NOT ANDROID)
+    set(_pktracks_apps PokopiaTrackPlanner PokopiaMidiWizard)
+    if(PKTRACKS_MOBILE_UI)
+        list(APPEND _pktracks_apps PokopiaTrackPlannerMobile)
+    endif()
+
+    foreach(_app IN LISTS _pktracks_apps)
+        set_target_properties(${_app} PROPERTIES
+            MACOSX_BUNDLE TRUE
+            MACOSX_BUNDLE_BUNDLE_NAME ${_app}
+            MACOSX_BUNDLE_GUI_IDENTIFIER io.github.xiluembo.${_app}
+            MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
+            MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION}
+        )
+        install(TARGETS ${_app}
+            BUNDLE DESTINATION .
+            RUNTIME DESTINATION bin
+        )
+
+        if(WIN32 OR APPLE)
+            if(_app STREQUAL "PokopiaTrackPlannerMobile")
+                qt_generate_deploy_qml_app_script(TARGET ${_app} OUTPUT_SCRIPT _deploy_script)
+            else()
+                qt_generate_deploy_app_script(TARGET ${_app} OUTPUT_SCRIPT _deploy_script)
+            endif()
+            install(SCRIPT ${_deploy_script})
+        endif()
+    endforeach()
+
+    if(MSVC)
+        set(CMAKE_INSTALL_SYSTEM_RUNTIME_DESTINATION bin)
+        include(InstallRequiredSystemLibraries)
+    endif()
+endif()
+
 # ---- testes (desktop) ----
 if(NOT ANDROID AND Qt6Test_FOUND)
     enable_testing()
