@@ -86,7 +86,7 @@ int PlannerSession::msPerTile() const
 
 void PlannerSession::setMsPerTile(int ms)
 {
-    ms = std::clamp(ms, 1, 5000);
+    ms = std::clamp(ms, kMinMsPerTile, kMaxMsPerTile);
     if (m_msPerTile == ms) {
         return;
     }

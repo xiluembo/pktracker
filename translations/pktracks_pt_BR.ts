@@ -252,6 +252,14 @@ Marcadores: %10</translation>
 <context>
     <name>LayoutSerializer</name>
     <message>
+        <source>An item has a missing or out-of-range position.</source>
+        <translation>Um item está sem posição ou com posição fora dos limites.</translation>
+    </message>
+    <message>
+        <source>An item has an out-of-range layer.</source>
+        <translation>Um item está em uma camada fora dos limites.</translation>
+    </message>
+    <message>
         <source>This file is not a Pokopia track layout.</source>
         <translation>Este arquivo não é um layout de pista do Pokopia.</translation>
     </message>

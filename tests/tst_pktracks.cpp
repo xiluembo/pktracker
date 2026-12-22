@@ -67,6 +67,7 @@ private slots:
     void foldMapsChordAsBlock();
     void assignSuggestedRolesPrefersHighTessitura();
     void serializerRoundTrip();
+    void serializerRejectsOutOfRangeValues();
     void quantizeMergesAndDedupes();
     void quantizePreservesMelodyContour();
     void quantizeUsesGlobalTranspose();
@@ -264,6 +265,32 @@ void TestPktracks::serializerRoundTrip()
     GridModel model;
     QVERIFY2(buildGridModelFromLayout(parsed, &model, &error), qPrintable(error));
     QCOMPARE(model.items().size(), layout.items.size());
+}
+
+void TestPktracks::serializerRejectsOutOfRangeValues()
+{
+    auto parse = [](const QByteArray& item, int msPerTile, TrackLayout* layout) {
+        const QByteArray json = "{\"format\":\"pktracks-layout\",\"formatVersion\":1,\"msPerTile\":"
+            + QByteArray::number(msPerTile) + ",\"items\":[{\"kind\":\"railway_track\"" + item + "}]}";
+        QString error;
+        return layoutFromJson(QJsonDocument::fromJson(json).object(), layout, &error);
+    };
+
+    TrackLayout layout;
+    const QByteArray origin = ",\"anchor\":{\"col\":0,\"row\":0}";
+    QVERIFY(parse(origin, -5, &layout));
+    QCOMPARE(layout.msPerTile, 1);
+    QVERIFY(parse(origin, 900000, &layout));
+    QCOMPARE(layout.msPerTile, 5000);
+    QVERIFY(parse(",\"anchor\":{\"col\":-32768,\"row\":32767},\"layer\":255", 100, &layout));
+
+    QVERIFY(!parse("", 100, &layout));
+    QVERIFY(!parse(",\"anchor\":{\"col\":0}", 100, &layout));
+    QVERIFY(!parse(",\"anchor\":{\"col\":2000000,\"row\":0}", 100, &layout));
+    QVERIFY(!parse(",\"anchor\":{\"col\":0,\"row\":1e12}", 100, &layout));
+    QVERIFY(!parse(",\"anchor\":{\"col\":0.5,\"row\":0}", 100, &layout));
+    QVERIFY(!parse(origin + ",\"layer\":-1", 100, &layout));
+    QVERIFY(!parse(origin + ",\"layer\":256", 100, &layout));
 }
 
 void TestPktracks::suggestGridDivisorPrefersCoarseWhenAligned()
