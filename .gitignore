@@ -31,7 +31,7 @@ CMakeLists.txt.user
 CMakeLists.txt.user.*
 .qtcreator/
 
-# Compilados
+# Compiled files
 *.o
 *.obj
 *.lo
@@ -69,7 +69,7 @@ CMakeLists.txt.user.*
 *.swp
 *~
 
-# Sistema
+# System
 .DS_Store
 Thumbs.db
 Desktop.ini

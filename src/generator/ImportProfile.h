@@ -13,7 +13,7 @@ enum class TrackGeometry {
 struct TrackImportSettings {
     int trackIndex = 0;
     bool enabled = false;
-    int priority = 0; // menor = mais importante
+    int priority = 0; // lower = more important
     TrackRole role = TrackRole::Accompaniment;
 };
 
@@ -24,26 +24,26 @@ struct TimeRangeMs {
 
 struct ImportProfile {
     QVector<TrackImportSettings> tracks;
-    QVector<TimeRangeMs> ranges; // vazio = música inteira
+    QVector<TimeRangeMs> ranges; // empty = whole song
 
-    // Velocidade de playback (ms por trilho). A quantização usa ticks/ppq +
-    // gridDivisor; mudar msPerTile não deve fundir nem espalhar notas.
+    // Playback speed (ms per rail). Quantization uses ticks/ppq + gridDivisor;
+    // changing msPerTile must neither merge nor spread notes.
     int msPerTile = 125;
-    int gridDivisor = 4; // subdivisões por semínima: 2, 3, 4 ou 8
+    int gridDivisor = 4; // subdivisions per quarter note: 2, 3, 4 or 8
     int transpose = 0;
-    bool foldToRange = true; // dobra oitavas para caber em C3..C#5 (48..73)
-    // Se true, em cada step mantém só o MIDI mais agudo e o mais grave (antes
-    // da dobra). O grave dobra rumo ao C3; o agudo, ao terço alto. Evita que
-    // oitavas da mesma nota (ex. 4 hands) colapsem num uníssono.
-    // A escolha do agudo/grave pondera velocity e duração (skyline).
-    // Com papéis Melodia/Baixo, prefere topo da melodia e grave do baixo
-    // (piano RH/LH) em vez do max/min global do step.
+    bool foldToRange = true; // folds octaves to fit C3..C#5 (48..73)
+    // If true, each step keeps only the highest and the lowest MIDI note (before
+    // folding). The low one folds towards C3; the high one towards the upper third.
+    // Prevents octaves of the same note (e.g. 4 hands) from collapsing into unison.
+    // The high/low choice weighs velocity and duration (skyline).
+    // With Melody/Bass roles, prefers the top of the melody and the bottom of the
+    // bass (piano RH/LH) over the global max/min of the step.
     bool outerVoicesOnly = false;
-    // Colapsa dobras ±12/±24 no mesmo step (power chord / 4 hands).
+    // Collapses ±12/±24 doublings in the same step (power chord / 4 hands).
     bool collapseOctaveDoubles = true;
-    // Descarta grace notes / ornamentos (duração < meio step).
+    // Drops grace notes / ornaments (duration < half a step).
     bool dropOrnaments = true;
-    // Funde pedal/trêmulo: mesma altura em steps consecutivos → 1 ataque/tempo.
+    // Merges pedal/tremolo: same pitch on consecutive steps → 1 attack per beat.
     bool mergePedalRepeats = true;
     int maxNotesPerStep = 6;
 
@@ -51,11 +51,11 @@ struct ImportProfile {
     bool mapSnare = true; // GM 38/40 -> Boo-in-the-box
 
     TrackGeometry geometry = TrackGeometry::Linear;
-    double rectSquareness = 1.0; // 1 = mais quadrado, 0 = mais achatado
-    double zigzagAspect = 1.0;   // proporção alvo largura/altura
+    double rectSquareness = 1.0; // 1 = squarest, 0 = flattest
+    double zigzagAspect = 1.0;   // target width/height ratio
     int zigzagRowGap = 7;
 
-    // Profundidade máxima de encadeamento de pinwheels por lado.
-    // 0 proíbe pinwheels; a preferência é sempre os 3 níveis do laser antes.
+    // Maximum pinwheel chaining depth per side.
+    // 0 forbids pinwheels; the 3 laser levels are always preferred first.
     int maxPinwheelDepth = 1;
 };

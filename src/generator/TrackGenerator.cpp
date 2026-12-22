@@ -4,6 +4,7 @@
 #include "LaserUtils.h"
 #include "LayoutSimulator.h"
 
+#include <QtCore/QCoreApplication>
 #include <QtCore/QHash>
 #include <QtCore/QSet>
 
@@ -50,7 +51,7 @@ struct PlannedItem {
     int layer = 0;
 };
 
-// Réplica de GridModel::occupiedLayerCells para itens ainda não inseridos.
+// Replica of GridModel::occupiedLayerCells for items not inserted yet.
 QVector<LayerCell> plannedOccupiedCells(const PlannedItem& item)
 {
     QVector<QPoint> cells{item.cell};
@@ -74,11 +75,11 @@ Item toItem(const PlannedItem& planned)
 
 struct SidePlan {
     bool ok = false;
-    QString failReason;
+    DropReason failReason = DropReason::SideConflict;
     QVector<PlannedItem> lasers;
     QVector<PlannedItem> pinwheels;
     QVector<QPair<PlannedItem, StepNote>> soundItems;
-    QVector<QPair<StepNote, QString>> unplaced;
+    QVector<QPair<StepNote, DropReason>> unplaced;
 };
 
 struct Slot {
@@ -87,9 +88,9 @@ struct Slot {
     bool isBehind = false;
 };
 
-// Distribui notas nos slots de um elo. Percussão prefere os slots L1 (ela
-// também ocupa a camada de cima); Big drum exige slot "atrás" para a extensão
-// apontar para fora. Deixa em `queue` o que não coube.
+// Distributes notes over the slots of one link. Percussion prefers the L1 slots
+// (it also occupies the layer above); Big drum needs a "behind" slot so that
+// its extension points outwards. Whatever doesn't fit stays in `queue`.
 QVector<QPair<PlannedItem, StepNote>> assignNotesToSlots(
     QVector<Slot> slotList, QVector<StepNote>& queue, const QPoint& outward)
 {
@@ -123,7 +124,7 @@ QVector<QPair<PlannedItem, StepNote>> assignNotesToSlots(
             }
         }
         if (pick < 0) {
-            continue; // slot sem nota compatível (só Big drum para âncora)
+            continue; // slot with no compatible note (only Big drum for the anchor)
         }
 
         const StepNote note = queue.takeAt(pick);
@@ -144,7 +145,7 @@ QVector<QPair<PlannedItem, StepNote>> assignNotesToSlots(
                 item.cell = slot.cell;
             }
             if (slot.layer == 0) {
-                // percussão em L0 também ocupa L1: invalida o slot de cima
+                // percussion on L0 also occupies L1: invalidate the slot above
                 slotList.erase(std::remove_if(slotList.begin(), slotList.end(), [&](const Slot& other) {
                                 return other.cell == slot.cell && other.layer == 1;
                             }),
@@ -160,9 +161,9 @@ QVector<QPair<PlannedItem, StepNote>> assignNotesToSlots(
     return assigned;
 }
 
-// Aloca `notes` (ordem = prioridade) em slotList de um lado do trilho.
-// Preferência: atrás L0, atrás L1, âncora L1; pinwheel só quando os três
-// níveis do elo esgotam e ainda há profundidade de cadeia disponível.
+// Allocates `notes` (order = priority) into the slotList of one side of the rail.
+// Preference: behind L0, behind L1, anchor L1; a pinwheel only when the link's
+// three levels are used up and chain depth is still available.
 SidePlan planSide(
     const QPoint& rail,
     const QPoint& outward,
@@ -187,9 +188,9 @@ SidePlan planSide(
             slotList.push_back({laserCell, 1, false});
         }
 
-        // Tenta primeiro esgotar a fila só com os slots do elo. Se sobrar
-        // nota, o slot "atrás L0" precisa obrigatoriamente virar pinwheel,
-        // senão o próximo laser da cadeia nunca dispara.
+        // First try to empty the queue with this link's slots only. If a note is left
+        // over, the "behind L0" slot must become a pinwheel, otherwise the next laser
+        // in the chain never fires.
         QVector<StepNote> noChainQueue = queue;
         const auto noChainAssigned = assignNotesToSlots(slotList, noChainQueue, outward);
         if (noChainQueue.isEmpty()) {
@@ -198,7 +199,7 @@ SidePlan planSide(
             break;
         }
         if (link >= maxPinwheelDepth) {
-            plan.failReason = "capacidade do lado excedida";
+            plan.failReason = DropReason::SideCapacity;
             return plan;
         }
         plan.pinwheels.push_back({ItemKind::Pinwheel, 0, behindCell, 0});
@@ -212,14 +213,14 @@ SidePlan planSide(
 }
 
 struct PlacementContext {
-    QSet<quint64> rails;                     // células de trilho (L0)
-    QHash<quint64, int> railPathIndex;       // packCell -> índice no caminho
-    QHash<quint64, int> occupied;            // packLayerCell -> índice de item
-    QHash<quint64, int> soundCellStep;       // packLayerCell -> simStep esperado
+    QSet<quint64> rails;                     // rail cells (L0)
+    QHash<quint64, int> railPathIndex;       // packCell -> index in the path
+    QHash<quint64, int> occupied;            // packLayerCell -> item index
+    QHash<quint64, int> soundCellStep;       // packLayerCell -> expected simStep
     QHash<quint64, int> pinwheelCellStep;    // packLayerCell (L0) -> simStep
     QVector<QPair<Item, int>> placedLasers;  // laser + simStep
     QVector<Item> layoutItems;
-    QHash<quint64, int> expectedStepByCell;  // packLayerCell da âncora -> simStep
+    QHash<quint64, int> expectedStepByCell;  // packLayerCell of the anchor -> simStep
 };
 
 bool laserReachesCells(const Item& laser, const QSet<quint64>& cells)
@@ -232,8 +233,8 @@ bool laserReachesCells(const Item& laser, const QSet<quint64>& cells)
     return false;
 }
 
-// Verifica se um plano de lado cabe no estado atual sem colisões, disparos
-// antecipados ou alcance cruzado de som.
+// Checks whether a side plan fits the current state without collisions, early
+// triggers or cross-step sound range.
 bool planFits(const SidePlan& plan, const PlacementContext& context, int pathIdx, int simStep)
 {
     QSet<quint64> planCells;
@@ -267,8 +268,8 @@ bool planFits(const SidePlan& plan, const PlacementContext& context, int pathIdx
         }
     }
 
-    // Feixes: elo 0 cobre o próprio trilho + a célula além; elos seguintes não
-    // podem cruzar trilho algum.
+    // Beams: link 0 covers its own rail + the cell beyond; later links must not
+    // cross any rail.
     for (int i = 0; i < plan.lasers.size(); ++i) {
         const QVector<LayerCell> beam = laserBeamCells(toItem(plan.lasers[i]));
         for (int beamIdx = 0; beamIdx < beam.size(); ++beamIdx) {
@@ -278,16 +279,16 @@ bool planFits(const SidePlan& plan, const PlacementContext& context, int pathIdx
             }
             const int railIdx = context.railPathIndex.value(key, -1);
             if (i == 0 && beamIdx == 0 && railIdx == pathIdx) {
-                continue; // o próprio trilho do step
+                continue; // the step's own rail
             }
             if (i == 0 && beamIdx == 1 && railIdx == pathIdx + 1) {
-                continue; // célula seguinte do caminho: laser permanece ativo
+                continue; // next cell of the path: the laser stays active
             }
             return false;
         }
     }
 
-    // Alcance de som cruzado entre steps.
+    // Sound range crossing between steps.
     QSet<quint64> newSoundCells;
     for (const auto& pair : plan.soundItems) {
         for (const LayerCell& cell : plannedOccupiedCells(pair.first)) {
@@ -304,11 +305,11 @@ bool planFits(const SidePlan& plan, const PlacementContext& context, int pathIdx
         for (const LayerCell& target : laserSoundTargetCells(laser)) {
             const quint64 key = packLayerCell(target.cell, target.layer);
             if (context.soundCellStep.contains(key)) {
-                return false; // tocaria tapete de outro step/lado
+                return false; // would play a mat of another step/side
             }
             const auto pinIt = context.pinwheelCellStep.constFind(key);
             if (pinIt != context.pinwheelCellStep.constEnd() && *pinIt != simStep) {
-                return false; // acionaria cadeia de outro step
+                return false; // would trigger another step's chain
             }
         }
     }
@@ -369,7 +370,7 @@ QPoint travelDirection(const QVector<QPoint>& path, int idx)
     }
     const QPoint incoming = path[idx] - path[idx - 1];
     if (incoming != outgoing) {
-        // canto: preferir o segmento horizontal
+        // corner: prefer the horizontal segment
         if (std::abs(incoming.x()) >= std::abs(incoming.y())) {
             return incoming;
         }
@@ -384,7 +385,7 @@ QPoint travelDirection(const QVector<QPoint>& path, int idx)
 struct GeometryPlan {
     QVector<QPoint> path;
     bool cyclic = false;
-    int period = 0;       // steps musicais no ciclo (retângulo)
+    int period = 0;       // musical steps in the cycle (rectangle)
     int musicOffset = 0;  // musicStep(idx) = (idx + offset) % period
     int width = 0;
     int height = 0;
@@ -439,7 +440,7 @@ GeometryPlan buildZigzagPath(const QuantizedSong& song, const ImportProfile& pro
         }
     }
     if (bestScore < 0) {
-        // música curta demais para serpentear: caminho linear
+        // song too short to snake: linear path
         return buildLinearPath(song);
     }
 
@@ -477,10 +478,10 @@ GeometryPlan buildRectanglePath(const QuantizedSong& song, const ImportProfile& 
     GeometryPlan plan;
     int period = song.lastStep + 1;
     if (period % 2 != 0) {
-        ++period; // perímetro precisa ser par
+        ++period; // the perimeter must be even
     }
     if (period < 12) {
-        plan.error = "Música curta demais para um circuito retangular (mínimo de 12 steps).";
+        plan.error = QCoreApplication::translate("TrackGenerator", "The song is too short for a rectangular circuit (at least 12 steps).");
         return plan;
     }
 
@@ -488,7 +489,7 @@ GeometryPlan buildRectanglePath(const QuantizedSong& song, const ImportProfile& 
     const int wMin = 4;
     const int wMax = halfPerimeter - 4;
     if (wMax < wMin) {
-        plan.error = "Música curta demais para um circuito retangular.";
+        plan.error = QCoreApplication::translate("TrackGenerator", "The song is too short for a rectangular circuit.");
         return plan;
     }
     const double squareness = std::clamp(profile.rectSquareness, 0.0, 1.0);
@@ -530,7 +531,7 @@ GeometryPlan buildRectanglePath(const QuantizedSong& song, const ImportProfile& 
         }
     }
     if (chosenW < 0) {
-        // fallback: minimiza notas nos cantos e as descarta
+        // fallback: minimize the notes on the corners and drop them
         int bestCount = INT_MAX;
         for (int offset = 0; offset < period; ++offset) {
             const int count = cornerNoteCount(wTarget, offset);
@@ -544,7 +545,7 @@ GeometryPlan buildRectanglePath(const QuantizedSong& song, const ImportProfile& 
             for (int corner : cornerIndices(chosenW)) {
                 const int step = (corner + chosenOffset) % period;
                 for (const StepNote& note : song.steps.value(step)) {
-                    dropped->push_back({step, note.midi, "nota no canto do retângulo"});
+                    dropped->push_back({step, note.midi, DropReason::RectangleCorner});
                 }
             }
         }
@@ -583,7 +584,7 @@ GenerationResult generateTrack(const QuantizedSong& song, const ImportProfile& p
     result.stats.totalNotes = song.totalNotes;
 
     if (song.steps.isEmpty()) {
-        result.error = "Nenhuma nota selecionada para gerar a pista.";
+        result.error = QCoreApplication::translate("TrackGenerator", "No notes selected to generate the track.");
         return result;
     }
 
@@ -607,7 +608,7 @@ GenerationResult generateTrack(const QuantizedSong& song, const ImportProfile& p
     QSet<int> cornerDropSteps;
     if (geometry.cyclic) {
         for (const DroppedNote& note : result.dropped) {
-            if (note.reason == "nota no canto do retângulo") {
+            if (note.reason == DropReason::RectangleCorner) {
                 cornerDropSteps.insert(note.step);
             }
         }
@@ -657,7 +658,7 @@ GenerationResult generateTrack(const QuantizedSong& song, const ImportProfile& p
             candidates = {QPoint(0, 1), QPoint(0, -1)};
             break;
         case TrackGeometry::Rectangular: {
-            // lado externo do perímetro
+            // outer side of the perimeter
             QPoint outward;
             if (rail.y() == 0) {
                 outward = QPoint(0, -1);
@@ -684,12 +685,12 @@ GenerationResult generateTrack(const QuantizedSong& song, const ImportProfile& p
 
         auto sideOk = [&](const QPoint& outward) {
             if (outward == entry) {
-                return false; // head-on garantido
+                return false; // guaranteed head-on
             }
             const QPoint beyond = rail - outward;
             const auto beyondIdx = context.railPathIndex.constFind(packCell(beyond));
             if (beyondIdx != context.railPathIndex.constEnd() && *beyondIdx != pathIdx + 1) {
-                return false; // disparo antecipado ou re-disparo em outra passagem
+                return false; // early trigger or re-trigger on another pass
             }
             return true;
         };
@@ -704,7 +705,7 @@ GenerationResult generateTrack(const QuantizedSong& song, const ImportProfile& p
         QVector<StepNote> notes = song.steps.value(stepKey);
         if (freeSides.isEmpty()) {
             for (const StepNote& note : notes) {
-                result.dropped.push_back({stepKey, note.midi, "sem lado livre no trilho"});
+                result.dropped.push_back({stepKey, note.midi, DropReason::NoFreeSide});
             }
             continue;
         }
@@ -756,12 +757,12 @@ GenerationResult generateTrack(const QuantizedSong& song, const ImportProfile& p
                 }
                 const StepNote removed = sideNotes.takeLast();
                 result.dropped.push_back({stepKey, removed.midi,
-                    plan.ok ? "conflito de espaço no lado" : plan.failReason});
+                    plan.ok ? DropReason::SideConflict : plan.failReason});
             }
         }
     }
 
-    // Handcar no início do caminho.
+    // Handcar at the start of the path.
     const QPoint cartCell = path.first();
     const QPoint firstDelta = path[1] - path[0];
     context.layoutItems.push_back(Item{0, ItemKind::Handcar, cartCell, 0, 0});
@@ -771,25 +772,25 @@ GenerationResult generateTrack(const QuantizedSong& song, const ImportProfile& p
     result.layout.mapNorth = Direction::North;
     result.layout.items = context.layoutItems;
 
-    // ---- validação estrutural + simulação fiel ao app ----
+    // ---- structural validation + simulation faithful to the app ----
     GridModel model;
     QString buildError;
     if (!buildGridModelFromLayout(result.layout, &model, &buildError)) {
-        result.error = "Falha ao montar o layout: " + buildError;
+        result.error = QCoreApplication::translate("TrackGenerator", "Could not build the layout: %1").arg(buildError);
         return result;
     }
 
     const QVector<int> headOn = model.headOnLaserIds(result.layout.initialDirection);
     if (!headOn.isEmpty()) {
         result.warnings.push_back(
-            QString("%1 laser(es) seriam acionados de frente pelo carrinho.").arg(headOn.size()));
+            QCoreApplication::translate("TrackGenerator", "%n laser(s) would be triggered head-on by the cart.", nullptr, headOn.size()));
     }
 
     QHash<quint64, int> expected = context.expectedStepByCell;
     QHash<quint64, int> hits;
     const LayoutSimulation::Result sim = LayoutSimulation::run(model, result.layout.initialDirection);
     if (!sim.error.isEmpty()) {
-        result.error = "Simulação falhou: " + sim.error;
+        result.error = QCoreApplication::translate("TrackGenerator", "Simulation failed: %1").arg(sim.error);
         return result;
     }
     int mismatches = 0;
@@ -802,7 +803,7 @@ GenerationResult generateTrack(const QuantizedSong& song, const ImportProfile& p
     }
     auto describeMismatch = [&](const QString& what, const QPoint& anchor, int layer, int step) {
         if (mismatchDetails.size() < 8) {
-            mismatchDetails << QString("%1 em (%2,%3) L%4 step %5")
+            mismatchDetails << QCoreApplication::translate("TrackGenerator", "%1 at (%2,%3) L%4 step %5")
                                    .arg(what)
                                    .arg(anchor.x())
                                    .arg(anchor.y())
@@ -819,35 +820,35 @@ GenerationResult generateTrack(const QuantizedSong& song, const ImportProfile& p
         const auto expectedIt = expected.constFind(key);
         if (expectedIt == expected.constEnd()) {
             ++mismatches;
-            describeMismatch("disparo inesperado", item->anchor, item->layer, event.step);
+            describeMismatch(QCoreApplication::translate("TrackGenerator", "unexpected trigger"), item->anchor, item->layer, event.step);
         } else if (*expectedIt != event.step) {
             ++mismatches;
-            describeMismatch(QString("step errado (esperado %1)").arg(*expectedIt),
+            describeMismatch(QCoreApplication::translate("TrackGenerator", "wrong step (expected %1)").arg(*expectedIt),
                 item->anchor, item->layer, event.step);
         } else if (hits.value(key, 0) > 0) {
             ++mismatches;
-            describeMismatch("disparo duplicado", item->anchor, item->layer, event.step);
+            describeMismatch(QCoreApplication::translate("TrackGenerator", "duplicate trigger"), item->anchor, item->layer, event.step);
         }
         hits[key] = hits.value(key, 0) + 1;
     }
     for (auto it = expected.constBegin(); it != expected.constEnd(); ++it) {
         if (!hits.contains(it.key())) {
             ++mismatches;
-            describeMismatch("tapete mudo", anchorByKey.value(it.key()), -1, it.value());
+            describeMismatch(QCoreApplication::translate("TrackGenerator", "silent mat"), anchorByKey.value(it.key()), -1, it.value());
         }
     }
     result.stats.simulatedEvents = sim.events.size();
     if (mismatches > 0) {
         result.warnings.push_back(
-            QString("Simulação divergiu em %1 disparo(s); revise a pista antes de usar. [%2]")
+            QCoreApplication::translate("TrackGenerator", "Simulation diverged on %1 trigger(s); review the track before using it. [%2]")
                 .arg(mismatches)
                 .arg(mismatchDetails.join("; ")));
     }
     if (geometry.cyclic && !sim.loopClosed) {
-        result.warnings.push_back("O circuito não fechou na simulação.");
+        result.warnings.push_back(QCoreApplication::translate("TrackGenerator", "The circuit did not close in the simulation."));
     }
 
-    // ---- estatísticas ----
+    // ---- statistics ----
     result.stats.pathTiles = path.size();
     result.stats.width = geometry.width;
     result.stats.height = geometry.height;

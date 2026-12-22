@@ -1,5 +1,6 @@
 #include "ItemTypes.h"
 
+#include <QtCore/QCoreApplication>
 #include <QtCore/QPair>
 #include <QtCore/QStringList>
 
@@ -72,6 +73,21 @@ QString directionName(Direction direction)
         return "West";
     }
     return "North";
+}
+
+QString directionDisplayName(Direction direction)
+{
+    switch (direction) {
+    case Direction::North:
+        return QCoreApplication::translate("ItemTypes", "North");
+    case Direction::East:
+        return QCoreApplication::translate("ItemTypes", "East");
+    case Direction::South:
+        return QCoreApplication::translate("ItemTypes", "South");
+    case Direction::West:
+        return QCoreApplication::translate("ItemTypes", "West");
+    }
+    return QCoreApplication::translate("ItemTypes", "North");
 }
 
 std::optional<Direction> directionFromName(const QString& text)
@@ -181,35 +197,35 @@ QString itemDisplayName(ItemKind kind)
 {
     switch (kind) {
     case ItemKind::MusicLowDo:
-        return "Music mat (Low Do)";
+        return QCoreApplication::translate("ItemTypes", "Music mat (Low Do)");
     case ItemKind::MusicRe:
-        return "Music mat (Re)";
+        return QCoreApplication::translate("ItemTypes", "Music mat (Re)");
     case ItemKind::MusicMi:
-        return "Music mat (Mi)";
+        return QCoreApplication::translate("ItemTypes", "Music mat (Mi)");
     case ItemKind::MusicFa:
-        return "Music mat (Fa)";
+        return QCoreApplication::translate("ItemTypes", "Music mat (Fa)");
     case ItemKind::MusicSol:
-        return "Music mat (Sol)";
+        return QCoreApplication::translate("ItemTypes", "Music mat (Sol)");
     case ItemKind::MusicLa:
-        return "Music mat (La)";
+        return QCoreApplication::translate("ItemTypes", "Music mat (La)");
     case ItemKind::MusicTi:
-        return "Music mat (Ti)";
+        return QCoreApplication::translate("ItemTypes", "Music mat (Ti)");
     case ItemKind::MusicHighDo:
-        return "Music mat (High Do)";
+        return QCoreApplication::translate("ItemTypes", "Music mat (High Do)");
     case ItemKind::BooBox:
-        return "Boo-in-the-box";
+        return QCoreApplication::translate("ItemTypes", "Boo-in-the-box");
     case ItemKind::BigDrum:
-        return "Big drum";
+        return QCoreApplication::translate("ItemTypes", "Big drum");
     case ItemKind::Rail:
-        return "Railway track";
+        return QCoreApplication::translate("ItemTypes", "Railway track");
     case ItemKind::Handcar:
-        return "Handcar";
+        return QCoreApplication::translate("ItemTypes", "Handcar");
     case ItemKind::Laser:
-        return "Laser sensor";
+        return QCoreApplication::translate("ItemTypes", "Laser sensor");
     case ItemKind::Pinwheel:
-        return "Pinwheel";
+        return QCoreApplication::translate("ItemTypes", "Pinwheel");
     }
-    return "Item";
+    return QCoreApplication::translate("ItemTypes", "Item");
 }
 
 QColor musicMatColor(ItemKind kind)
@@ -284,19 +300,19 @@ int playedMidiForItem(ItemKind kind, int screenRotationQuarters, Direction mapNo
 QString enharmonicHint(ItemKind kind, Direction facing)
 {
     if (kind == ItemKind::MusicFa && facing == Direction::North) {
-        return "Same pitch as Music mat (Mi) facing West.";
+        return QCoreApplication::translate("ItemTypes", "Same pitch as Music mat (Mi) facing West.");
     }
     if (kind == ItemKind::MusicMi && facing == Direction::West) {
-        return "Same pitch as Music mat (Fa) facing North.";
+        return QCoreApplication::translate("ItemTypes", "Same pitch as Music mat (Fa) facing North.");
     }
     if (kind == ItemKind::MusicLowDo && facing == Direction::South) {
-        return "Same pitch as Music mat (Ti) facing West and Music mat (High Do) facing North.";
+        return QCoreApplication::translate("ItemTypes", "Same pitch as Music mat (Ti) facing West and Music mat (High Do) facing North.");
     }
     if (kind == ItemKind::MusicTi && facing == Direction::West) {
-        return "Same pitch as Music mat (Low Do) facing South and Music mat (High Do) facing North.";
+        return QCoreApplication::translate("ItemTypes", "Same pitch as Music mat (Low Do) facing South and Music mat (High Do) facing North.");
     }
     if (kind == ItemKind::MusicHighDo && facing == Direction::North) {
-        return "Same pitch as Music mat (Low Do) facing South and Music mat (Ti) facing West.";
+        return QCoreApplication::translate("ItemTypes", "Same pitch as Music mat (Low Do) facing South and Music mat (Ti) facing West.");
     }
     return {};
 }

@@ -31,7 +31,7 @@ MainWindow::MainWindow()
     : m_session(this)
     , m_canvas(new GridCanvas(&m_session.model(), this))
 {
-    setWindowTitle("Pokopia Music Track Planner");
+    setWindowTitle(tr("Pokopia Music Track Planner"));
     resize(1100, 760);
 
     m_scrollArea = new QScrollArea(this);
@@ -69,7 +69,7 @@ bool MainWindow::loadTrackLayout(const TrackLayout& layout, QString* error)
 
 void MainWindow::createPalette()
 {
-    auto* dock = new QDockWidget("Palette", this);
+    auto* dock = new QDockWidget(tr("Palette"), this);
     dock->setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);
     m_palette = new QListWidget(dock);
     dock->setWidget(m_palette);
@@ -84,8 +84,8 @@ void MainWindow::createPalette()
         const QString color = entry.value(QStringLiteral("color")).toString();
         if (!color.isEmpty()) {
             item->setBackground(QColor(color).lighter(135));
-            // Os fundos das notas são sempre claros: o texto não pode seguir o
-            // tema, que é branco no modo escuro.
+            // Note backgrounds are always light: the text cannot follow the
+            // theme, which is white in dark mode.
             item->setForeground(QColor(QStringLiteral("#1a1a1a")));
         }
         m_palette->addItem(item);
@@ -124,57 +124,57 @@ void MainWindow::updatePaletteCounts()
 
 void MainWindow::createMenus()
 {
-    QMenu* fileMenu = menuBar()->addMenu("File");
-    QAction* exportAction = fileMenu->addAction("Export...");
+    QMenu* fileMenu = menuBar()->addMenu(tr("File"));
+    QAction* exportAction = fileMenu->addAction(tr("Export..."));
     exportAction->setShortcut(QKeySequence("Ctrl+Shift+S"));
     connect(exportAction, &QAction::triggered, this, [this]() {
         exportLayout();
     });
 
-    QAction* exportPngAction = fileMenu->addAction("Export Map as PNG...");
+    QAction* exportPngAction = fileMenu->addAction(tr("Export Map as PNG..."));
     exportPngAction->setShortcut(QKeySequence("Ctrl+Shift+E"));
     connect(exportPngAction, &QAction::triggered, this, [this]() {
         exportMapAsPng();
     });
 
-    QAction* importAction = fileMenu->addAction("Import...");
+    QAction* importAction = fileMenu->addAction(tr("Import..."));
     importAction->setShortcut(QKeySequence("Ctrl+O"));
     connect(importAction, &QAction::triggered, this, [this]() {
         importLayout();
     });
 
-    QAction* importMidiAction = fileMenu->addAction("Import MIDI...");
+    QAction* importMidiAction = fileMenu->addAction(tr("Import MIDI..."));
     importMidiAction->setShortcut(QKeySequence("Ctrl+Shift+I"));
     connect(importMidiAction, &QAction::triggered, this, [this]() {
         importMidi();
     });
 
     fileMenu->addSeparator();
-    QAction* quitAction = fileMenu->addAction("Quit");
+    QAction* quitAction = fileMenu->addAction(tr("Quit"));
     quitAction->setShortcut(QKeySequence::Quit);
     connect(quitAction, &QAction::triggered, this, &QWidget::close);
 
-    QMenu* editMenu = menuBar()->addMenu("Edit");
-    m_cutAction = editMenu->addAction("Cut");
+    QMenu* editMenu = menuBar()->addMenu(tr("Edit"));
+    m_cutAction = editMenu->addAction(tr("Cut"));
     m_cutAction->setShortcut(QKeySequence::Cut);
     connect(m_cutAction, &QAction::triggered, this, [this]() {
         m_session.cutSelection();
     });
 
-    m_copyAction = editMenu->addAction("Copy");
+    m_copyAction = editMenu->addAction(tr("Copy"));
     m_copyAction->setShortcut(QKeySequence::Copy);
     connect(m_copyAction, &QAction::triggered, this, [this]() {
         m_session.copySelection();
     });
 
-    m_pasteAction = editMenu->addAction("Paste");
+    m_pasteAction = editMenu->addAction(tr("Paste"));
     m_pasteAction->setShortcut(QKeySequence::Paste);
     connect(m_pasteAction, &QAction::triggered, this, [this]() {
         m_session.pasteClipboard();
     });
 
-    QMenu* viewMenu = menuBar()->addMenu("View");
-    m_triggerCountOverlayAction = viewMenu->addAction("Show Trigger Counts");
+    QMenu* viewMenu = menuBar()->addMenu(tr("View"));
+    m_triggerCountOverlayAction = viewMenu->addAction(tr("Show Trigger Counts"));
     m_triggerCountOverlayAction->setCheckable(true);
     connect(m_triggerCountOverlayAction, &QAction::toggled, this, [this](bool checked) {
         m_session.setTriggerOverlayVisible(checked);
@@ -183,21 +183,21 @@ void MainWindow::createMenus()
 
 void MainWindow::createTransportBar()
 {
-    QToolBar* toolbar = addToolBar("Transport");
+    QToolBar* toolbar = addToolBar(tr("Transport"));
     toolbar->setMovable(false);
 
-    m_deleteAction = toolbar->addAction("Delete");
+    m_deleteAction = toolbar->addAction(tr("Delete"));
     connect(m_deleteAction, &QAction::triggered, this, [this]() {
         m_session.deleteSelected();
     });
 
-    m_rotateAction = toolbar->addAction("Rotate");
+    m_rotateAction = toolbar->addAction(tr("Rotate"));
     connect(m_rotateAction, &QAction::triggered, this, [this]() {
         m_session.rotateSelected();
     });
 
     toolbar->addSeparator();
-    toolbar->addWidget(new QLabel("Layer:"));
+    toolbar->addWidget(new QLabel(tr("Layer:")));
     m_layerSpin = new QSpinBox(toolbar);
     m_layerSpin->setRange(0, 0);
     m_layerSpin->setValue(0);
@@ -205,20 +205,20 @@ void MainWindow::createTransportBar()
     connect(m_layerSpin, &QSpinBox::valueChanged, this, [this](int layer) {
         m_session.setCurrentLayer(layer);
     });
-    m_addTopLayerAction = toolbar->addAction("Add Top Layer");
+    m_addTopLayerAction = toolbar->addAction(tr("Add Top Layer"));
     connect(m_addTopLayerAction, &QAction::triggered, this, [this]() {
         m_session.addTopLayer();
     });
-    m_addBottomLayerAction = toolbar->addAction("Add Bottom Layer");
+    m_addBottomLayerAction = toolbar->addAction(tr("Add Bottom Layer"));
     connect(m_addBottomLayerAction, &QAction::triggered, this, [this]() {
         m_session.addBottomLayer();
     });
 
     toolbar->addSeparator();
-    toolbar->addWidget(new QLabel("Initial direction:"));
+    toolbar->addWidget(new QLabel(tr("Initial direction:")));
     m_directionCombo = new QComboBox(toolbar);
     for (Direction direction : {Direction::North, Direction::East, Direction::South, Direction::West}) {
-        m_directionCombo->addItem(directionName(direction), directionToRotation(direction));
+        m_directionCombo->addItem(directionDisplayName(direction), directionToRotation(direction));
     }
     toolbar->addWidget(m_directionCombo);
     connect(m_directionCombo, &QComboBox::currentIndexChanged, this, [this]() {
@@ -226,17 +226,17 @@ void MainWindow::createTransportBar()
     });
 
     toolbar->addSeparator();
-    toolbar->addWidget(new QLabel("Map north:"));
+    toolbar->addWidget(new QLabel(tr("Map north:")));
     m_mapNorthCombo = new QComboBox(toolbar);
     for (Direction direction : {Direction::North, Direction::East, Direction::South, Direction::West}) {
-        m_mapNorthCombo->addItem(directionName(direction), directionToRotation(direction));
+        m_mapNorthCombo->addItem(directionDisplayName(direction), directionToRotation(direction));
     }
     toolbar->addWidget(m_mapNorthCombo);
     connect(m_mapNorthCombo, &QComboBox::currentIndexChanged, this, [this]() {
         m_session.setMapNorth(directionFromRotation(m_mapNorthCombo->currentData().toInt()), true);
     });
 
-    toolbar->addWidget(new QLabel("Speed (ms/tile):"));
+    toolbar->addWidget(new QLabel(tr("Speed (ms/tile):")));
     m_speedSpin = new QSpinBox(toolbar);
     m_speedSpin->setRange(1, 5000);
     m_speedSpin->setSingleStep(50);
@@ -247,15 +247,15 @@ void MainWindow::createTransportBar()
     });
 
     toolbar->addSeparator();
-    m_playAction = toolbar->addAction("Play");
+    m_playAction = toolbar->addAction(tr("Play"));
     connect(m_playAction, &QAction::triggered, this, [this]() {
         m_session.play();
     });
-    m_pauseAction = toolbar->addAction("Pause");
+    m_pauseAction = toolbar->addAction(tr("Pause"));
     connect(m_pauseAction, &QAction::triggered, this, [this]() {
         m_session.pause();
     });
-    m_stopAction = toolbar->addAction("Stop");
+    m_stopAction = toolbar->addAction(tr("Stop"));
     connect(m_stopAction, &QAction::triggered, this, [this]() {
         m_session.stop();
     });
@@ -330,13 +330,13 @@ void MainWindow::wireSession()
         updatePaletteCounts();
     });
     connect(&m_session, &PlannerSession::cartMoved, this, [this](int, int, int) {
-        // Playback emite cartMoved (não modelChanged) a cada tile — atualizar o canvas aqui.
+        // Playback emits cartMoved (not modelChanged) on every tile: update the canvas here.
         m_canvas->setCurrentLayer(m_session.currentLayer());
         m_canvas->setSimulationCart(m_session.simulationCart());
         scrollToCartIfOffscreen();
     });
     connect(&m_session, &PlannerSession::playBlocked, this, [this](const QString& message) {
-        QMessageBox::warning(this, "Cannot Play", message);
+        QMessageBox::warning(this, tr("Cannot Play"), message);
     });
     connect(&m_session, &PlannerSession::errorOccurred, this, [this](const QString& title, const QString& message) {
         QMessageBox::warning(this, title, message);
@@ -418,14 +418,14 @@ void MainWindow::scrollToCartIfOffscreen()
 void MainWindow::importMidi()
 {
     if (m_session.isPlaying()) {
-        statusBar()->showMessage("Stop playback before importing MIDI.");
+        statusBar()->showMessage(tr("Stop playback before importing MIDI."));
         return;
     }
     if (!m_session.model().items().isEmpty()) {
         const auto answer = QMessageBox::question(
             this,
-            "Import MIDI",
-            "O mapa atual será substituído pela pista gerada. Continuar?",
+            tr("Import MIDI"),
+            tr("The current map will be replaced by the generated track. Continue?"),
             QMessageBox::Yes | QMessageBox::No,
             QMessageBox::No);
         if (answer != QMessageBox::Yes) {
@@ -439,8 +439,8 @@ void MainWindow::importMidi()
         return;
     }
 
-    QProgressDialog progress("Aplicando a pista no Planner…", QString(), 0, 0, this);
-    progress.setWindowTitle("Aplicar no Planner");
+    QProgressDialog progress(tr("Applying the track to the Planner…"), QString(), 0, 0, this);
+    progress.setWindowTitle(tr("Apply to Planner"));
     progress.setWindowModality(Qt::ApplicationModal);
     progress.setCancelButton(nullptr);
     progress.setMinimumDuration(0);
@@ -460,8 +460,8 @@ void MainWindow::importMidi()
         };
         const Built built = runWithBusyProgress<Built>(
             this,
-            "Aplicar no Planner",
-            "Montando o mapa da pista gerada…",
+            tr("Apply to Planner"),
+            tr("Building the map of the generated track…"),
             [layout]() {
                 Built result;
                 result.ok = buildGridModelFromLayout(layout, &result.model, &result.error);
@@ -469,19 +469,19 @@ void MainWindow::importMidi()
             });
         if (!built.ok) {
             progress.close();
-            QMessageBox::warning(this, "Falha ao importar MIDI", built.error);
+            QMessageBox::warning(this, tr("MIDI import failed"), built.error);
             return;
         }
         nextModel = std::move(built.model);
     }
 
     m_session.installGridModel(std::move(nextModel), wizard.result.layout, true);
-    statusBar()->showMessage("Pista importada do MIDI.");
+    statusBar()->showMessage(tr("Track imported from MIDI."));
 }
 
 void MainWindow::exportLayout()
 {
-    const QString path = QFileDialog::getSaveFileName(this, "Export Layout", QString(), "Pokopia track (*.pktrack.json);;JSON (*.json)");
+    const QString path = QFileDialog::getSaveFileName(this, tr("Export Layout"), QString(), tr("Pokopia track (*.pktrack.json);;JSON (*.json)"));
     if (path.isEmpty()) {
         return;
     }
@@ -490,7 +490,7 @@ void MainWindow::exportLayout()
 
 void MainWindow::exportMapAsPng()
 {
-    const QString path = QFileDialog::getSaveFileName(this, "Export Map as PNG", QString(), "PNG Image (*.png)");
+    const QString path = QFileDialog::getSaveFileName(this, tr("Export Map as PNG"), QString(), tr("PNG Image (*.png)"));
     if (path.isEmpty()) {
         return;
     }
@@ -509,10 +509,10 @@ void MainWindow::exportMapAsPng()
     if (layerCount == 1) {
         const QImage image = m_canvas->renderLayerToImage(0, options);
         if (image.isNull() || !image.save(path, "PNG")) {
-            QMessageBox::warning(this, "Export Failed", "Could not save the PNG image.");
+            QMessageBox::warning(this, tr("Export Failed"), tr("Could not save the PNG image."));
             return;
         }
-        statusBar()->showMessage("Map exported as PNG.");
+        statusBar()->showMessage(tr("Map exported as PNG."));
         return;
     }
 
@@ -526,24 +526,24 @@ void MainWindow::exportMapAsPng()
         const QString layerPath = QStringLiteral("%1/%2_layer%3.%4").arg(dir, baseName).arg(layer).arg(suffix);
         const QImage image = m_canvas->renderLayerToImage(layer, options);
         if (image.isNull() || !image.save(layerPath, "PNG")) {
-            QMessageBox::warning(this, "Export Failed", QStringLiteral("Could not save layer %1.").arg(layer));
+            QMessageBox::warning(this, tr("Export Failed"), tr("Could not save layer %1.").arg(layer));
             return;
         }
         ++saved;
     }
-    statusBar()->showMessage(QStringLiteral("Exported %1 map layer(s) as PNG.").arg(saved));
+    statusBar()->showMessage(tr("Exported %n map layer(s) as PNG.", nullptr, saved));
 }
 
 void MainWindow::importLayout()
 {
     if (m_session.isDirty()) {
-        const auto answer = QMessageBox::question(this, "Discard Unsaved Changes?", "Discard unsaved changes and import another layout?");
+        const auto answer = QMessageBox::question(this, tr("Discard Unsaved Changes?"), tr("Discard unsaved changes and import another layout?"));
         if (answer != QMessageBox::Yes) {
             return;
         }
     }
 
-    const QString path = QFileDialog::getOpenFileName(this, "Import Layout", QString(), "Pokopia track (*.pktrack.json);;JSON (*.json)");
+    const QString path = QFileDialog::getOpenFileName(this, tr("Import Layout"), QString(), tr("Pokopia track (*.pktrack.json);;JSON (*.json)"));
     if (path.isEmpty()) {
         return;
     }

@@ -39,7 +39,7 @@ void QuantizationPreviewWidget::paintEvent(QPaintEvent* event)
 
     if (m_stats.notesPerStep.isEmpty()) {
         painter.setPen(QColor(120, 120, 130));
-        painter.drawText(rect(), Qt::AlignCenter, "Nenhuma nota quantizada.");
+        painter.drawText(rect(), Qt::AlignCenter, tr("No quantized notes."));
         return;
     }
 
@@ -51,7 +51,7 @@ void QuantizationPreviewWidget::paintEvent(QPaintEvent* event)
     }
 
     const int stepCount = m_stats.notesPerStep.size();
-    // Agrupa steps em colunas para caber na largura (mín. 1px por coluna visual).
+    // Group steps into columns to fit the width (at least 1px per visual column).
     const int columns = std::min(stepCount, std::max(1, plot.width()));
     const double stepsPerColumn = static_cast<double>(stepCount) / columns;
     const int maxCount = std::max(1, m_stats.maxPolyphony);
@@ -94,7 +94,7 @@ void QuantizationPreviewWidget::paintEvent(QPaintEvent* event)
     painter.drawText(
         QRect(margin, height() - margin - labelH, width() - 2 * margin, labelH),
         Qt::AlignLeft | Qt::AlignVCenter,
-        QString("0  ·  %1 steps  ·  pico %2 notas/step  ·  vermelho = acima do máximo (%3)")
+        tr("0  ·  %1 steps  ·  peak %2 notes/step  ·  red = above the maximum (%3)")
             .arg(stepCount)
             .arg(m_stats.maxPolyphony)
             .arg(m_maxNotesPerStep));

@@ -10,17 +10,17 @@
 
 namespace LayoutSimulation {
 
-// Próxima célula de trilho seguindo as mesmas regras do playback do planner
-// (preferência: direção inicial, seguir reto, ordem N/E/S/W, mesma camada primeiro).
+// Next rail cell, following the same rules as the planner's playback
+// (preference: initial direction, straight ahead, N/E/S/W order, same layer first).
 std::optional<LayerCell> nextRailCell(
     const GridModel& model,
     const LayerCell& current,
     const std::optional<LayerCell>& previous,
     Direction initialDirection);
 
-// Dispara os lasers ativados pela célula do carrinho, com memória de lasers já
-// ativos (borda de subida) e encadeamento por pinwheels. Cada item sonoro
-// tocado é entregue ao callback.
+// Fires the lasers activated by the cart's cell, remembering which lasers are
+// already active (rising edge) and chaining through pinwheels. Every sound item
+// played is passed to the callback.
 void triggerLasersForCart(
     const GridModel& model,
     const LayerCell& cartCell,
@@ -28,21 +28,21 @@ void triggerLasersForCart(
     const std::function<void(const Item&)>& onSoundItem);
 
 struct Event {
-    int step = 0; // -1 = disparo na célula inicial, antes do primeiro movimento
+    int step = 0; // -1 = fired on the starting cell, before the first move
     int itemId = 0;
 };
 
 struct Result {
     QVector<Event> events;
-    QVector<LayerCell> cartCells; // células visitadas, incluindo a inicial
+    QVector<LayerCell> cartCells; // visited cells, including the starting one
     int stepsTaken = 0;
     bool endedAtDeadEnd = false;
     bool loopClosed = false;
     QString error;
 };
 
-// Simulação completa a partir do handcar. Para em beco sem saída, ao fechar um
-// ciclo (mesma célula + mesma célula anterior) ou em maxSteps.
+// Full simulation starting at the handcar. Stops at a dead end, when a loop
+// closes (same cell + same previous cell) or at maxSteps.
 Result run(const GridModel& model, Direction initialDirection, int maxSteps = 200000);
 
 } // namespace LayoutSimulation

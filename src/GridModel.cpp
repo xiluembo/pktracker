@@ -3,6 +3,7 @@
 #include "AppConstants.h"
 #include "LaserUtils.h"
 
+#include <QtCore/QCoreApplication>
 #include <algorithm>
 #include <limits>
 
@@ -288,13 +289,13 @@ bool GridModel::canPlace(ItemKind kind, const QPoint& anchor, int layer, int rot
     if (kind == ItemKind::Handcar) {
         if (!hasRailAt(anchor, layer)) {
             if (reason) {
-                *reason = "A handcar must be placed on a railway track.";
+                *reason = QCoreApplication::translate("GridModel", "A handcar must be placed on a railway track.");
             }
             return false;
         }
         if (hasHandcarAnywhere(ignoredId)) {
             if (reason) {
-                *reason = "Only one handcar is allowed per map.";
+                *reason = QCoreApplication::translate("GridModel", "Only one handcar is allowed per map.");
             }
             return false;
         }
@@ -317,7 +318,7 @@ bool GridModel::canPlace(ItemKind kind, const QPoint& anchor, int layer, int rot
                 continue;
             }
             if (reason) {
-                *reason = "This cell is already occupied.";
+                *reason = QCoreApplication::translate("GridModel", "This cell is already occupied.");
             }
             return false;
         }
@@ -380,13 +381,13 @@ bool GridModel::rotateItem(int id, QString* reason)
     Item* item = findItem(id);
     if (!item) {
         if (reason) {
-            *reason = "No item is selected.";
+            *reason = QCoreApplication::translate("GridModel", "No item is selected.");
         }
         return false;
     }
     if (!isRotatable(item->kind)) {
         if (reason) {
-            *reason = "This item cannot be rotated.";
+            *reason = QCoreApplication::translate("GridModel", "This item cannot be rotated.");
         }
         return false;
     }
@@ -421,7 +422,7 @@ bool GridModel::moveItem(int id, const QPoint& newAnchor, QString* reason)
     Item* item = findItem(id);
     if (!item) {
         if (reason) {
-            *reason = "No item is selected.";
+            *reason = QCoreApplication::translate("GridModel", "No item is selected.");
         }
         return false;
     }
@@ -454,7 +455,7 @@ bool GridModel::moveItems(const QVector<int>& ids, const QPoint& delta, QString*
 
     if (!changed) {
         if (reason) {
-            *reason = "No item is selected.";
+            *reason = QCoreApplication::translate("GridModel", "No item is selected.");
         }
         return false;
     }
@@ -608,13 +609,13 @@ QString GridModel::playValidationMessage(Direction initialDirection) const
 {
     const auto handcar = firstHandcarCell();
     if (!handcar.has_value()) {
-        return "Add a handcar to a railway track before playing.";
+        return QCoreApplication::translate("GridModel", "Add a handcar to a railway track before playing.");
     }
     if (hasTJunction()) {
-        return "Play is disabled while railway T-junctions are present.";
+        return QCoreApplication::translate("GridModel", "Play is disabled while railway T-junctions are present.");
     }
     if (!hasRailAt(handcar->cell, handcar->layer)) {
-        return "The handcar is not on a railway track.";
+        return QCoreApplication::translate("GridModel", "The handcar is not on a railway track.");
     }
     const QPoint preferredCell = handcar->cell + directionDelta(initialDirection);
     const QVector<LayerCell> neighbors = railNeighbors(*handcar);
@@ -622,7 +623,7 @@ QString GridModel::playValidationMessage(Direction initialDirection) const
         return neighbor.cell == preferredCell;
     });
     if (!hasPreferredNeighbor) {
-        return "The selected initial direction does not lead to a railway track.";
+        return QCoreApplication::translate("GridModel", "The selected initial direction does not lead to a railway track.");
     }
     return {};
 }
@@ -743,7 +744,7 @@ bool GridModel::buildModelFromItems(const QVector<Item>& items, QString* reason)
             QString localReason;
             if (!testModel.addItem(item.kind, item.anchor, item.layer, item.rotationQuarters, nullptr, &localReason)) {
                 if (reason) {
-                    *reason = QString("Invalid placement for %1: %2").arg(itemDisplayName(item.kind), localReason);
+                    *reason = QCoreApplication::translate("GridModel", "Invalid placement for %1: %2").arg(itemDisplayName(item.kind), localReason);
                 }
                 return false;
             }

@@ -4,9 +4,9 @@
 #include <QtCore/QString>
 #include <QtCore/QVector>
 
-// Leitura e análise de arquivos MIDI para o wizard de importação.
-// Tempos absolutos em milissegundos são calculados a partir do mapa de tempo
-// completo do arquivo, então mudanças de andamento são preservadas.
+// Reads and analyzes MIDI files for the import wizard.
+// Absolute times in milliseconds are computed from the file's full tempo map,
+// so tempo changes are preserved.
 
 enum class TrackRole {
     Melody,
@@ -65,68 +65,68 @@ public:
     int ppq = 480;
     double initialBpm = 120.0;
     double totalMs = 0.0;
-    // Fórmula de compasso do arquivo (padrão 4/4 se ausente).
+    // Time signature of the file (defaults to 4/4 when absent).
     int timeSignatureNumerator = 4;
     int timeSignatureDenominator = 4;
-    QVector<MidiNote> notes; // ordenadas por startMs
+    QVector<MidiNote> notes; // sorted by startMs
     QVector<MidiTrackInfo> tracks;
     QVector<MidiMarker> markers;
     QVector<MidiTempoChange> tempoChanges;
 };
 
-// Ticks por compasso: ppq * numerator * 4 / denominator (4/4 → 4*ppq, 3/4 → 3*ppq).
+// Ticks per bar: ppq * numerator * 4 / denominator (4/4 → 4*ppq, 3/4 → 3*ppq).
 long barTicksForSong(const MidiSong& song);
 
-// Compassos para dedupe de forma: em 2/4 usa hipermedida 4/4 (frases de
-// choro/marcha batem com o KEEP do reduce_tico); nos demais, o compasso real.
+// Bar length used to deduplicate the song form: 2/4 uses a 4/4 hypermeasure
+// (choro/march phrases match reduce_tico's KEEP); otherwise the actual bar.
 long sectionBarTicksForSong(const MidiSong& song);
 
-// Deslocamento da grade de compassos (anacruse / humanização): escolhe um
-// offset em beats que maximiza onsets perto dos tempos. 0 = começa no tick 0.
+// Bar grid shift (pickup / humanization): picks an offset in beats that
+// maximizes the onsets close to the beats. 0 = starts at tick 0.
 long suggestBarGridOffsetTicks(
     const MidiSong& song, const QVector<int>& enabledTracks = {});
 
-// Atribui suggestedRole: percussão (canal 10), baixo (avg < 48 ou nome
-// Left/Bass), melodia = maior tessitura (empate: Melody/Piano/Right/Lead).
+// Assigns suggestedRole: percussion (channel 10), bass (avg < 48 or a
+// Left/Bass name), melody = highest tessitura (tie: Melody/Piano/Right/Lead).
 void assignSuggestedRoles(QVector<MidiTrackInfo>& tracks);
 
-// BPM usado na grade: se as mudanças de andamento depois da primeira
-// concentram-se no final da peça (últimos 10%), usa o tempo final
-// (MIDI que “corrige” o andamento só no coda). Senão, o andamento do
-// segmento mais longo.
+// BPM used for the grid: if the tempo changes after the first one are
+// concentrated at the end of the piece (last 10%), uses the final tempo
+// (MIDI files that only "fix" the tempo in the coda). Otherwise, the tempo of
+// the longest segment.
 double suggestGridBpm(const MidiSong& song);
 
-// Melhor transposição em [-12, 12]. Avalia a nota já dobrada para C3..C#5
-// e privilegia melodia perto de C5 (72), o terço agudo, com menos dobras.
-// Com roles: Melodia=4, Baixo=2, Acompanhamento=1 (percussão peso 0).
+// Best transposition in [-12, 12]. Scores each note already folded into C3..C#5
+// and favors a melody near C5 (72), the upper third, with fewer folds.
+// With roles: Melody=4, Bass=2, Accompaniment=1 (percussion weighs 0).
 int suggestTranspose(
     const QVector<MidiNote>& notes,
     const QVector<int>& enabledTracks,
     const QHash<int, TrackRole>& rolesByTrack = {});
 
-// ms/tile a partir do BPM e do divisor da grade (subdivisões por semínima).
+// ms/tile from the BPM and the grid divisor (subdivisions per quarter note).
 int msPerTileFromBpm(double bpm, int gridDivisor);
 
-// Sugere o divisor da grade rítmica (subdivisões por semínima) entre os
-// candidatos do wizard: 2=colcheia, 3=tercina, 4=semicolcheia, 8=fusa.
-// Escolhe o mais grosso que ainda alinha bem os onsets das faixas habilitadas.
+// Suggests the rhythmic grid divisor (subdivisions per quarter note) among the
+// wizard's options: 2=eighth, 3=triplet, 4=sixteenth, 8=thirty-second.
+// Picks the coarsest one that still aligns the onsets of the enabled tracks well.
 int suggestGridDivisor(const MidiSong& song, const QVector<int>& enabledTracks);
 
-// Índices de compassos a manter (usa a fórmula do arquivo). Omite reprises
-// e rabos; ecos locais e pontes curtas permanecem. Fingerprint tolera até
-// Fingerprint tolera até ~10% de células diferentes se a reprise estiver
-// ≥8 compassos atrás (ornamentos / baixo variado).
+// Indices of the bars to keep (uses the file's time signature). Omits reprises
+// and their tails; local echoes and short bridges stay. The fingerprint tolerates
+// up to ~10% of differing cells if the reprise is ≥8 bars behind
+// (ornaments / varied bass).
 QVector<int> suggestUniqueBars(
     const MidiSong& song,
     const QVector<int>& enabledTracks,
     int gridDivisor = 4);
 
-// Intervalos em ms correspondentes a suggestUniqueBars, para concatenar.
+// Intervals in ms matching suggestUniqueBars, ready to be concatenated.
 QVector<QPair<double, double>> suggestUniqueBarRangesMs(
     const MidiSong& song,
     const QVector<int>& enabledTracks,
     int gridDivisor = 4);
 
-// Heurística: muitos steps com >2 notas melódicas → vale reduzir a textura.
+// Heuristic: many steps with >2 melodic notes → worth thinning the texture.
 bool songLooksHomophonicDense(
     const MidiSong& song, const QVector<int>& melodicTracks, int gridDivisor = 4);

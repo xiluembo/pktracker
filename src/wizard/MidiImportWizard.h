@@ -6,6 +6,7 @@
 #include "generator/TrackGenerator.h"
 #include "midi/MidiSong.h"
 
+#include <QtCore/QCoreApplication>
 #include <QtWidgets/QWizard>
 #include <QtWidgets/QWizardPage>
 
@@ -26,6 +27,8 @@ class GridCanvas;
 class QuantizationPreviewWidget;
 
 class MidiImportWizard : public QWizard {
+    Q_DECLARE_TR_FUNCTIONS(MidiImportWizard)
+
 public:
     explicit MidiImportWizard(QWidget* parent = nullptr);
 
@@ -46,6 +49,8 @@ private:
 };
 
 class FilePage : public QWizardPage {
+    Q_DECLARE_TR_FUNCTIONS(FilePage)
+
 public:
     explicit FilePage(MidiImportWizard* wizard);
 
@@ -62,6 +67,8 @@ private:
 };
 
 class TracksPage : public QWizardPage {
+    Q_DECLARE_TR_FUNCTIONS(TracksPage)
+
 public:
     explicit TracksPage(MidiImportWizard* wizard);
 
@@ -74,6 +81,8 @@ private:
 };
 
 class RangePage : public QWizardPage {
+    Q_DECLARE_TR_FUNCTIONS(RangePage)
+
 public:
     explicit RangePage(MidiImportWizard* wizard);
 
@@ -91,6 +100,8 @@ private:
 };
 
 class SettingsPage : public QWizardPage {
+    Q_DECLARE_TR_FUNCTIONS(SettingsPage)
+
 public:
     explicit SettingsPage(MidiImportWizard* wizard);
 
@@ -122,6 +133,8 @@ private:
 };
 
 class QuantizationPreviewPage : public QWizardPage {
+    Q_DECLARE_TR_FUNCTIONS(QuantizationPreviewPage)
+
 public:
     explicit QuantizationPreviewPage(MidiImportWizard* wizard);
 
@@ -140,6 +153,8 @@ private:
 };
 
 class PreviewPage : public QWizardPage {
+    Q_DECLARE_TR_FUNCTIONS(PreviewPage)
+
 public:
     explicit PreviewPage(MidiImportWizard* wizard);
 

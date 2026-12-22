@@ -73,7 +73,7 @@ void setEnabled(bool enabled)
     enabledState() = enabled;
 
 #ifdef Q_OS_ANDROID
-    // addFlags/clearFlags precisam rodar na UI thread do Android.
+    // addFlags/clearFlags must run on the Android UI thread.
     QNativeInterface::QAndroidApplication::runOnAndroidMainThread([enabled]() {
         applyAndroid(enabled);
     });

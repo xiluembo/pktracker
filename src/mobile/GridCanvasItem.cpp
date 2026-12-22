@@ -269,7 +269,7 @@ void GridCanvasItem::followCartIfNeeded()
         nextY = cartY - (viewH - marginY);
     }
 
-    // Sem emit a cada tile: o update() do cartMoved já redesenha.
+    // No emit per tile: the update() from cartMoved already redraws.
     setContentOffset(nextX, nextY, false);
 }
 
@@ -321,7 +321,7 @@ void GridCanvasItem::paint(QPainter* painter)
     options.showLaserHighlights = !m_playing;
     options.showSelection = !m_playing;
     options.showSelectionRectangle = !m_playing;
-    // Painel de aviso é caro e pouco útil em playback mobile.
+    // The warning panel is expensive and of little use during mobile playback.
     options.showWarnings = !m_playing;
     options.showMapNorth = !m_playing;
 

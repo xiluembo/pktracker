@@ -3,6 +3,7 @@
 #include "GridCanvas.h"
 #include "PlannerSession.h"
 
+#include <QtCore/QCoreApplication>
 #include <QtWidgets/QMainWindow>
 
 class QAction;
@@ -12,6 +13,8 @@ class QScrollArea;
 class QSpinBox;
 
 class MainWindow : public QMainWindow {
+    Q_DECLARE_TR_FUNCTIONS(MainWindow)
+
 public:
     MainWindow();
 
