@@ -211,4 +211,10 @@ if(NOT ANDROID AND Qt6Test_FOUND)
     target_link_libraries(pktracks_tests PRIVATE pktracks_midigen midifile_lib Qt6::Test)
     target_compile_definitions(pktracks_tests PRIVATE PKTRACKS_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")
     add_test(NAME pktracks_tests COMMAND pktracks_tests)
+
+    qt_add_executable(pktracks_session_tests
+        tests/tst_planner_session.cpp
+    )
+    target_link_libraries(pktracks_session_tests PRIVATE pktracks_session Qt6::Test)
+    add_test(NAME pktracks_session_tests COMMAND pktracks_session_tests)
 endif()
