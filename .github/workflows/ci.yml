@@ -35,11 +35,11 @@ jobs:
           - flavor: llvm-mingw
             arch: win64_llvm_mingw
             tools: 'tools_llvm_mingw2217'
+    # PowerShell em todos os passos: o pacote do LLVM-MinGW põe um bash
+    # (busybox) no PATH que quebra o shell "bash" do Actions.
     defaults:
       run:
-        # Caminho explícito: o pacote do LLVM-MinGW põe um bash (busybox) no
-        # PATH que não aceita as opções do shell "bash" padrão.
-        shell: '"C:\Program Files\Git\bin\bash.exe" --noprofile --norc -eo pipefail {0}'
+        shell: pwsh
     steps:
       - uses: actions/checkout@v7
 
@@ -59,12 +59,12 @@ jobs:
       - name: Configurar (LLVM-MinGW)
         if: matrix.flavor == 'llvm-mingw'
         run: |
-          toolchain=$(ls -d "$(cygpath -u "$IQTA_TOOLS")"/llvm-mingw*_64/bin)
-          cygpath -w "$toolchain" >> "$GITHUB_PATH"
-          export PATH="$toolchain:$PATH"
-          echo "LLVM_MINGW_BIN=$toolchain" >> "$GITHUB_ENV"
-          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
+          $toolchain = (Get-Item "$env:IQTA_TOOLS\llvm-mingw*_64\bin").FullName
+          $toolchain >> $env:GITHUB_PATH
+          "LLVM_MINGW_BIN=$toolchain" >> $env:GITHUB_ENV
+          $env:PATH = "$toolchain;$env:PATH"
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release `
+            -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ `
             -DPKTRACKS_MOBILE_UI=ON
 
       - name: Compilar
@@ -75,13 +75,13 @@ jobs:
 
       - name: Preparar arquivos do instalador
         run: |
-          cmake --install build --config Release --prefix "$PWD/stage"
-          if [ "${{ matrix.flavor }}" = llvm-mingw ]; then
-            cp "$LLVM_MINGW_BIN/libc++.dll" "$LLVM_MINGW_BIN/libunwind.dll" stage/bin/
-          fi
+          cmake --install build --config Release --prefix "$PWD\stage"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ('${{ matrix.flavor }}' -eq 'llvm-mingw') {
+            Copy-Item "$env:LLVM_MINGW_BIN\libc++.dll", "$env:LLVM_MINGW_BIN\libunwind.dll" stage\bin
+          }
 
       - name: Gerar instalador (Inno Setup)
-        shell: pwsh
         run: |
           choco install innosetup -y --no-progress
           $iscc = Get-ChildItem "${env:ProgramFiles(x86)}\Inno Setup*\ISCC.exe", "$env:ProgramFiles\Inno Setup*\ISCC.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
