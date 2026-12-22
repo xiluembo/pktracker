@@ -30,6 +30,7 @@ private slots:
     void playbackSignalsExposeTheNewState();
     void editingIsBlockedWhilePlaying();
     void pausedCartFollowsAddedBottomLayer();
+    void savedSettingsMarkTheLayoutAsModified();
 };
 
 void TestPlannerSession::playbackSignalsExposeTheNewState()
@@ -112,6 +113,32 @@ void TestPlannerSession::pausedCartFollowsAddedBottomLayer()
     QVERIFY(session.simulationCart().has_value());
     QVERIFY(session.simulationCart()->cell.x() > 0);
     QCOMPARE(session.simulationCart()->layer, 1);
+}
+
+void TestPlannerSession::savedSettingsMarkTheLayoutAsModified()
+{
+    PlannerSession session;
+    QSignalSpy dirtyChanged(&session, &PlannerSession::dirtyChanged);
+    const auto expectModified = [&](const std::function<void()>& change) {
+        session.model().setDirty(false);
+        dirtyChanged.clear();
+        change();
+        QVERIFY(session.isDirty());
+        QVERIFY(dirtyChanged.count() > 0);
+    };
+
+    expectModified([&]() { session.setMsPerTile(session.msPerTile() + 1); });
+    expectModified([&]() { session.setInitialDirection(directionToRotation(Direction::East)); });
+    expectModified([&]() { session.setMapNorth(Direction::West); });
+    expectModified([&]() { session.addBottomLayer(); });
+
+    // Loading a layout brings its own settings and is not a modification.
+    TrackLayout layout;
+    layout.msPerTile = 77;
+    layout.initialDirection = Direction::South;
+    QString error;
+    QVERIFY2(session.loadTrackLayout(layout, &error), qPrintable(error));
+    QVERIFY(!session.isDirty());
 }
 
 QTEST_GUILESS_MAIN(TestPlannerSession)

@@ -92,6 +92,8 @@ void PlannerSession::setMsPerTile(int ms)
     }
     m_msPerTile = ms;
     emit msPerTileChanged();
+    m_model.setDirty(true);
+    emit dirtyChanged();
 }
 
 Direction PlannerSession::initialDirectionEnum() const
@@ -112,6 +114,8 @@ void PlannerSession::setInitialDirection(int rotationQuarters)
     }
     m_initialDirection = direction;
     emit initialDirectionChanged();
+    m_model.setDirty(true);
+    emit dirtyChanged();
     updatePlayAvailability();
 }
 
@@ -147,6 +151,8 @@ void PlannerSession::setMapNorth(Direction mapNorth, bool remapMusicMats)
     m_renderState.mapNorth = mapNorth;
     emit mapNorthChanged();
     emit modelChanged();
+    m_model.setDirty(true);
+    emit dirtyChanged();
     updatePlayAvailability();
     setStatus(tr("Map north set to %1. Music mat rotations updated.").arg(directionDisplayName(m_mapNorth)));
 }
@@ -344,6 +350,7 @@ void PlannerSession::addBottomLayer()
     emit layerChanged();
     emit geometryChanged();
     emit modelChanged();
+    emit dirtyChanged(); // shiftLayersUp() marked the model as modified
     setCurrentLayer(0);
     updatePlayAvailability();
     setStatus(tr("Bottom layer 0 added."));
