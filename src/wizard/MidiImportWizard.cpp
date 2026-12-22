@@ -12,6 +12,7 @@
 #include <QtCore/QHash>
 #include <QtCore/QProcess>
 #include <QtCore/QSignalBlocker>
+#include <QtCore/QStandardPaths>
 #include <QtCore/QTimer>
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
@@ -1040,8 +1041,10 @@ void PreviewPage::exportAndOpenInPlanner()
     if (path.isEmpty()) {
         return;
     }
-    const QString plannerPath = QCoreApplication::applicationDirPath() + "/PokopiaTrackPlanner.exe";
-    if (!QFileInfo::exists(plannerPath)) {
+    // findExecutable adds the platform's suffix (.exe on Windows).
+    const QString plannerPath = QStandardPaths::findExecutable(
+        QStringLiteral("PokopiaTrackPlanner"), {QCoreApplication::applicationDirPath()});
+    if (plannerPath.isEmpty()) {
         QMessageBox::warning(this, tr("Planner not found"),
             tr("The PokopiaTrackPlanner executable is not in the wizard's folder.\nThe track was saved to:\n%1").arg(path));
         return;
