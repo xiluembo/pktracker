@@ -84,6 +84,9 @@ void MainWindow::createPalette()
         const QString color = entry.value(QStringLiteral("color")).toString();
         if (!color.isEmpty()) {
             item->setBackground(QColor(color).lighter(135));
+            // Os fundos das notas são sempre claros: o texto não pode seguir o
+            // tema, que é branco no modo escuro.
+            item->setForeground(QColor(QStringLiteral("#1a1a1a")));
         }
         m_palette->addItem(item);
     }
