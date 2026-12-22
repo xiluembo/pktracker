@@ -29,6 +29,7 @@ class TestPlannerSession : public QObject {
 private slots:
     void playbackSignalsExposeTheNewState();
     void editingIsBlockedWhilePlaying();
+    void pausedCartFollowsAddedBottomLayer();
 };
 
 void TestPlannerSession::playbackSignalsExposeTheNewState()
@@ -92,6 +93,25 @@ void TestPlannerSession::editingIsBlockedWhilePlaying()
     session.setSelectedItem(matId);
     session.deleteSelected();
     QCOMPARE(session.model().items().size(), count - 1);
+}
+
+void TestPlannerSession::pausedCartFollowsAddedBottomLayer()
+{
+    PlannerSession session;
+    buildLine(session, 10);
+    session.setMsPerTile(1);
+
+    session.play();
+    session.pause();
+    session.addBottomLayer();
+    QCOMPARE(session.simulationCart()->layer, 1);
+
+    QSignalSpy moved(&session, &PlannerSession::cartMoved);
+    session.play();
+    QVERIFY(moved.wait(1000));
+    QVERIFY(session.simulationCart().has_value());
+    QVERIFY(session.simulationCart()->cell.x() > 0);
+    QCOMPARE(session.simulationCart()->layer, 1);
 }
 
 QTEST_GUILESS_MAIN(TestPlannerSession)

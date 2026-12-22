@@ -335,6 +335,12 @@ void PlannerSession::addBottomLayer()
     }
     m_model.shiftLayersUp(0);
     ++m_maxLayer;
+    // A paused cart must move up with the track it is on.
+    for (std::optional<LayerCell>* cell : {&m_simulationStart, &m_simulationCart, &m_previousCartCell}) {
+        if (cell->has_value()) {
+            ++(*cell)->layer;
+        }
+    }
     emit layerChanged();
     emit geometryChanged();
     emit modelChanged();
