@@ -165,6 +165,7 @@ bool phraseFitsWithOffset(const QVector<int>& pitches, int offset)
 }
 
 constexpr double kOnsetToleranceMs = 15.0;
+constexpr double kRangeToleranceMs = 1.0;
 
 double noteStartMs(const QVector<double>& startMs, int index)
 {
@@ -336,23 +337,6 @@ QuantizedSong quantizeSong(const MidiSong& song, const ImportProfile& profile)
     const int ppq = std::max(1, song.ppq);
     const int ticksPerStep = std::max(1, ppq / std::max(1, profile.gridDivisor));
 
-    auto msToTick = [&](double ms) -> long {
-        if (song.tempoChanges.isEmpty()) {
-            const double bpm = std::max(1.0, song.initialBpm);
-            return static_cast<long>(std::llround(ms * bpm * ppq / 60000.0));
-        }
-        const MidiTempoChange* prev = &song.tempoChanges.first();
-        for (int i = 1; i < song.tempoChanges.size(); ++i) {
-            if (song.tempoChanges[i].ms > ms) {
-                break;
-            }
-            prev = &song.tempoChanges[i];
-        }
-        const double bpm = std::max(1.0, prev->bpm);
-        return prev->tick
-            + static_cast<long>(std::llround((ms - prev->ms) * bpm * ppq / 60000.0));
-    };
-
     // Selected ranges, concatenated in sequence.
     QVector<TimeRangeMs> ranges = profile.ranges;
     if (ranges.isEmpty()) {
@@ -365,8 +349,8 @@ QuantizedSong quantizeSong(const MidiSong& song, const ImportProfile& profile)
     QVector<int> rangeStepOffsets;
     int accumulated = 0;
     for (const TimeRangeMs& range : ranges) {
-        const long startTick = msToTick(range.startMs);
-        const long endTick = std::max(startTick + 1, msToTick(range.endMs));
+        const long startTick = msToTick(song, range.startMs);
+        const long endTick = std::max(startTick + 1, msToTick(song, range.endMs));
         rangeStartTicks.push_back(startTick);
         rangeStepOffsets.push_back(accumulated);
         accumulated += std::max(
@@ -375,7 +359,11 @@ QuantizedSong quantizeSong(const MidiSong& song, const ImportProfile& profile)
 
     auto stepForNote = [&](const MidiNote& note) -> std::optional<int> {
         for (int i = 0; i < ranges.size(); ++i) {
-            if (note.startMs >= ranges[i].startMs && note.startMs <= ranges[i].endMs) {
+            // Half-open [start, end): the note on the end boundary belongs to
+            // what follows. The tolerance absorbs rounding of the boundaries.
+            const bool toSongEnd = ranges[i].endMs >= song.totalMs - kRangeToleranceMs;
+            if (note.startMs >= ranges[i].startMs - kRangeToleranceMs
+                && (toSongEnd || note.startMs < ranges[i].endMs - kRangeToleranceMs)) {
                 const long rel = note.tick - rangeStartTicks[i];
                 return rangeStepOffsets[i]
                     + static_cast<int>(std::llround(static_cast<double>(rel) / ticksPerStep));

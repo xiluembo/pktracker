@@ -436,7 +436,7 @@ void RangePage::addRange(double startSeconds, double endSeconds)
     m_rangesTable->insertRow(row);
     for (int column = 0; column < 2; ++column) {
         auto* spin = new QDoubleSpinBox(m_rangesTable);
-        spin->setDecimals(2);
+        spin->setDecimals(3);
         spin->setRange(0.0, m_wizard->song.totalMs / 1000.0 + 1.0);
         spin->setValue(column == 0 ? startSeconds : endSeconds);
         m_rangesTable->setCellWidget(row, column, spin);
