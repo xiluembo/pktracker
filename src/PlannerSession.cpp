@@ -536,6 +536,10 @@ void PlannerSession::playSoundForItem(const Item& item)
 
 void PlannerSession::deleteSelected()
 {
+    if (m_stepTimer.isActive()) {
+        setStatus(tr("Stop playback before editing."));
+        return;
+    }
     if (m_selectedItemIds.isEmpty()) {
         setStatus(tr("No item is selected."));
         return;
@@ -555,6 +559,10 @@ void PlannerSession::deleteSelected()
 
 void PlannerSession::rotateSelected()
 {
+    if (m_stepTimer.isActive()) {
+        setStatus(tr("Stop playback before editing."));
+        return;
+    }
     if (m_selectedItemIds.size() > 1) {
         setStatus(tr("Rotate supports one selected item at a time."));
         return;
@@ -574,6 +582,10 @@ void PlannerSession::rotateSelected()
 
 void PlannerSession::cutSelection()
 {
+    if (m_stepTimer.isActive()) {
+        setStatus(tr("Stop playback before editing."));
+        return;
+    }
     if (m_selectedItemIds.isEmpty()) {
         setStatus(tr("No item is selected."));
         return;
@@ -615,6 +627,10 @@ void PlannerSession::copySelection()
 
 void PlannerSession::pasteClipboard()
 {
+    if (m_stepTimer.isActive()) {
+        setStatus(tr("Stop playback before editing."));
+        return;
+    }
     if (!m_hasClipboard || m_clipboardItems.isEmpty()) {
         setStatus(tr("Clipboard is empty."));
         return;
