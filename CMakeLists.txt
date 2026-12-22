@@ -5,10 +5,25 @@ project(PokopiaTrackPlanner VERSION 0.1.0 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+# ---- Options ----
+# On desktop, use -DPKTRACKS_MOBILE_UI=ON to build the QML UI (target
+# PokopiaTrackPlannerMobile) and test the phone layout without an Android kit.
+option(PKTRACKS_MOBILE_UI "Build mobile QML UI (also available on desktop for testing)" OFF)
+if(ANDROID)
+    set(PKTRACKS_MOBILE_UI ON CACHE BOOL "Build mobile QML UI" FORCE)
+endif()
+
 find_package(Qt6 REQUIRED COMPONENTS Widgets Multimedia LinguistTools)
 find_package(Qt6 COMPONENTS Test)
+if(PKTRACKS_MOBILE_UI)
+    find_package(Qt6 REQUIRED COMPONENTS Quick QuickControls2)
+endif()
 
 qt_standard_project_setup()
+if(PKTRACKS_MOBILE_UI)
+    qt_policy(SET QTP0001 NEW)
+    qt_policy(SET QTP0004 NEW)
+endif()
 
 # ---- midifile (Standard MIDI File reader, BSD-2) ----
 # SOURCE_SUBDIR points to a non-existent directory on purpose: midifile ships a
@@ -34,7 +49,7 @@ if(MSVC)
     target_compile_definitions(midifile_lib PRIVATE _CRT_SECURE_NO_WARNINGS)
 endif()
 
-# ---- shared core (model, serialization, simulation) ----
+# ---- shared core (model, serialization, simulation, rendering) ----
 qt_add_library(pktracks_core STATIC
     src/AppConstants.h
     src/GridModel.cpp
@@ -47,6 +62,10 @@ qt_add_library(pktracks_core STATIC
     src/LayoutSerializer.h
     src/LayoutSimulator.cpp
     src/LayoutSimulator.h
+    src/MapRenderer.cpp
+    src/MapRenderer.h
+    src/Translations.cpp
+    src/Translations.h
 )
 target_include_directories(pktracks_core PUBLIC src)
 target_link_libraries(pktracks_core PUBLIC Qt6::Core Qt6::Gui)
@@ -63,18 +82,25 @@ qt_add_library(pktracks_midigen STATIC
 )
 target_link_libraries(pktracks_midigen PUBLIC pktracks_core PRIVATE midifile_lib)
 
-# ---- shared UI (canvas, audio) ----
-qt_add_library(pktracks_ui STATIC
+# ---- planner session (audio + editing + playback; no Widgets) ----
+qt_add_library(pktracks_session STATIC
     src/AudioEngine.cpp
     src/AudioEngine.h
+    src/KeepScreenOn.cpp
+    src/KeepScreenOn.h
+    src/PlannerSession.cpp
+    src/PlannerSession.h
+)
+target_link_libraries(pktracks_session PUBLIC pktracks_core Qt6::Multimedia)
+
+# ---- shared Widgets UI (desktop canvas) ----
+qt_add_library(pktracks_ui STATIC
     src/GridCanvas.cpp
     src/GridCanvas.h
-    src/Translations.cpp
-    src/Translations.h
 )
-target_link_libraries(pktracks_ui PUBLIC pktracks_core Qt6::Widgets Qt6::Multimedia)
+target_link_libraries(pktracks_ui PUBLIC pktracks_session Qt6::Widgets)
 
-# ---- MIDI import wizard (UI) ----
+# ---- MIDI import wizard (Widgets UI) ----
 qt_add_library(pktracks_wizard STATIC
     src/wizard/MidiImportWizard.cpp
     src/wizard/MidiImportWizard.h
@@ -83,34 +109,90 @@ qt_add_library(pktracks_wizard STATIC
 )
 target_link_libraries(pktracks_wizard PUBLIC pktracks_ui pktracks_midigen)
 
-# ---- planner ----
-qt_add_executable(PokopiaTrackPlanner
-    WIN32
-    src/MainWindow.cpp
-    src/MainWindow.h
-    src/main.cpp
-)
-target_link_libraries(PokopiaTrackPlanner PRIVATE pktracks_wizard)
+# ---- desktop planner (Widgets) — not built on Android ----
+if(NOT ANDROID)
+    set(_pktracks_win32_flag)
+    if(WIN32)
+        set(_pktracks_win32_flag WIN32)
+    endif()
 
-# ---- standalone wizard ----
-qt_add_executable(PokopiaMidiWizard
-    WIN32
-    src/wizard/WizardMain.cpp
-)
-target_link_libraries(PokopiaMidiWizard PRIVATE pktracks_wizard)
+    qt_add_executable(PokopiaTrackPlanner
+        ${_pktracks_win32_flag}
+        src/MainWindow.cpp
+        src/MainWindow.h
+        src/main.cpp
+    )
+    target_link_libraries(PokopiaTrackPlanner PRIVATE pktracks_wizard)
+
+    qt_add_executable(PokopiaMidiWizard
+        ${_pktracks_win32_flag}
+        src/wizard/WizardMain.cpp
+    )
+    target_link_libraries(PokopiaMidiWizard PRIVATE pktracks_wizard)
+endif()
+
+# ---- mobile UI (QML): always on Android; on desktop with -DPKTRACKS_MOBILE_UI=ON ----
+if(PKTRACKS_MOBILE_UI)
+    set(_pktracks_mobile_win32_flag)
+    if(WIN32 AND NOT ANDROID)
+        set(_pktracks_mobile_win32_flag WIN32)
+    endif()
+
+    if(ANDROID)
+        set(_pktracks_mobile_target PokopiaTrackPlanner)
+    else()
+        set(_pktracks_mobile_target PokopiaTrackPlannerMobile)
+    endif()
+
+    qt_add_executable(${_pktracks_mobile_target}
+        ${_pktracks_mobile_win32_flag}
+        src/mobile/main.cpp
+        src/mobile/GridCanvasItem.cpp
+        src/mobile/GridCanvasItem.h
+        src/mobile/MidiImportController.cpp
+        src/mobile/MidiImportController.h
+    )
+    target_link_libraries(${_pktracks_mobile_target} PRIVATE
+        pktracks_session
+        pktracks_midigen
+        Qt6::Quick
+        Qt6::QuickControls2
+    )
+    target_include_directories(${_pktracks_mobile_target} PRIVATE src src/mobile)
+
+    qt_add_qml_module(${_pktracks_mobile_target}
+        URI PokopiaMobile
+        VERSION 1.0
+        QML_FILES
+            src/mobile/qml/Main.qml
+            src/mobile/qml/MidiImportPage.qml
+        NO_PLUGIN
+    )
+
+    if(ANDROID)
+        set_target_properties(${_pktracks_mobile_target} PROPERTIES
+            QT_ANDROID_PACKAGE_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/android"
+            QT_ANDROID_PACKAGE_NAME "com.pktracks.planner"
+            QT_ANDROID_APP_NAME "Pokopia Track Planner"
+        )
+    endif()
+endif()
 
 # ---- translations (source language: English) ----
 set(PKTRACKS_TS_FILES ${CMAKE_CURRENT_SOURCE_DIR}/translations/pktracks_pt_BR.ts)
-qt_add_lrelease(pktracks_ui
+qt_add_lrelease(pktracks_core
     TS_FILES ${PKTRACKS_TS_FILES}
     QM_FILES_OUTPUT_VARIABLE PKTRACKS_QM_FILES
 )
-foreach(app_target PokopiaTrackPlanner PokopiaMidiWizard)
-    qt_add_resources(${app_target} "translations"
-        PREFIX /i18n
-        BASE ${CMAKE_CURRENT_BINARY_DIR}
-        FILES ${PKTRACKS_QM_FILES}
-    )
+# Which of these exist depends on the platform and on PKTRACKS_MOBILE_UI.
+foreach(app_target PokopiaTrackPlanner PokopiaMidiWizard PokopiaTrackPlannerMobile)
+    if(TARGET ${app_target})
+        qt_add_resources(${app_target} "translations"
+            PREFIX /i18n
+            BASE ${CMAKE_CURRENT_BINARY_DIR}
+            FILES ${PKTRACKS_QM_FILES}
+        )
+    endif()
 endforeach()
 
 # Refresh the .ts files from the sources: cmake --build <dir> --target update_translations
@@ -120,8 +202,8 @@ add_custom_target(update_translations
     VERBATIM
 )
 
-# ---- tests ----
-if(Qt6Test_FOUND)
+# ---- tests (desktop) ----
+if(NOT ANDROID AND Qt6Test_FOUND)
     enable_testing()
     qt_add_executable(pktracks_tests
         tests/tst_pktracks.cpp

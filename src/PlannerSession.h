@@ -1,0 +1,179 @@
+#pragma once
+
+#include "AudioEngine.h"
+#include "GridModel.h"
+#include "LayoutSerializer.h"
+#include "MapRenderer.h"
+
+#include <QtCore/QElapsedTimer>
+#include <QtCore/QObject>
+#include <QtCore/QPoint>
+#include <QtCore/QRect>
+#include <QtCore/QTimer>
+#include <QtCore/QUrl>
+#include <QtCore/QVariantList>
+#include <QtCore/QVector>
+#include <QtCore/Qt>
+
+#include <optional>
+
+class PlannerSession : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(int currentLayer READ currentLayer WRITE setCurrentLayer NOTIFY layerChanged)
+    Q_PROPERTY(int maxLayer READ maxLayer NOTIFY layerChanged)
+    Q_PROPERTY(int msPerTile READ msPerTile WRITE setMsPerTile NOTIFY msPerTileChanged)
+    Q_PROPERTY(int initialDirection READ initialDirection WRITE setInitialDirection NOTIFY initialDirectionChanged)
+    Q_PROPERTY(int mapNorth READ mapNorthAsInt WRITE setMapNorthFromInt NOTIFY mapNorthChanged)
+    Q_PROPERTY(bool playing READ isPlaying NOTIFY playbackStateChanged)
+    Q_PROPERTY(bool paused READ isPaused NOTIFY playbackStateChanged)
+    Q_PROPERTY(bool canPlay READ canPlay NOTIFY playAvailabilityChanged)
+    Q_PROPERTY(bool hasSelection READ hasSelection NOTIFY selectionChanged)
+    Q_PROPERTY(bool hasClipboard READ hasClipboard NOTIFY clipboardChanged)
+    Q_PROPERTY(bool dirty READ isDirty NOTIFY dirtyChanged)
+    Q_PROPERTY(bool triggerOverlayVisible READ triggerOverlayVisible WRITE setTriggerOverlayVisible NOTIFY triggerOverlayChanged)
+    Q_PROPERTY(QString statusMessage READ statusMessage NOTIFY statusMessageChanged)
+    Q_PROPERTY(int selectedTool READ selectedToolAsInt WRITE setSelectedToolFromInt NOTIFY toolChanged)
+    Q_PROPERTY(QVariantList paletteEntries READ paletteEntries NOTIFY paletteCountsChanged)
+
+public:
+    explicit PlannerSession(QObject* parent = nullptr);
+    ~PlannerSession() override;
+
+    GridModel& model();
+    const GridModel& model() const;
+    AudioEngine& audio();
+    MapRenderState renderState() const;
+
+    int currentLayer() const;
+    int maxLayer() const;
+    int msPerTile() const;
+    void setMsPerTile(int ms);
+    Direction initialDirectionEnum() const;
+    int initialDirection() const;
+    void setInitialDirection(int rotationQuarters);
+    Direction mapNorthEnum() const;
+    int mapNorthAsInt() const;
+    void setMapNorthFromInt(int rotationQuarters);
+    void setMapNorth(Direction mapNorth, bool remapMusicMats = true);
+
+    bool isPlaying() const;
+    bool isPaused() const;
+    bool canPlay() const;
+    bool hasSelection() const;
+    bool hasClipboard() const;
+    bool isDirty() const;
+    bool triggerOverlayVisible() const;
+    void setTriggerOverlayVisible(bool visible);
+    QString statusMessage() const;
+    int selectedToolAsInt() const;
+    void setSelectedToolFromInt(int kindOrMinusOne);
+    std::optional<ItemKind> selectedTool() const;
+    void setSelectedTool(std::optional<ItemKind> kind);
+    QVariantList paletteEntries() const;
+    QVector<int> selectedItemIds() const;
+    std::optional<LayerCell> simulationCart() const;
+
+    Q_INVOKABLE bool loadLayoutFromPath(const QString& path);
+    Q_INVOKABLE bool saveLayoutToPath(const QString& path);
+    Q_INVOKABLE bool loadLayoutFromUrl(const QUrl& url);
+    Q_INVOKABLE bool saveLayoutToUrl(const QUrl& url);
+    Q_INVOKABLE bool loadLayoutJsonText(const QString& jsonText);
+    Q_INVOKABLE QString layoutJsonText() const;
+    bool loadTrackLayout(const TrackLayout& layout, QString* error = nullptr);
+    bool installGridModel(GridModel model, const TrackLayout& layout, bool markDirty);
+
+    Q_INVOKABLE void setCurrentLayer(int layer);
+    Q_INVOKABLE void addTopLayer();
+    Q_INVOKABLE void addBottomLayer();
+    Q_INVOKABLE void handleCellClicked(int cellX, int cellY, int modifiers);
+    Q_INVOKABLE bool handleItemDragged(int itemId, int targetX, int targetY);
+    Q_INVOKABLE void handleRectSelection(int left, int top, int right, int bottom);
+    Q_INVOKABLE void deleteSelected();
+    Q_INVOKABLE void rotateSelected();
+    Q_INVOKABLE void cutSelection();
+    Q_INVOKABLE void copySelection();
+    Q_INVOKABLE void pasteClipboard();
+    Q_INVOKABLE void play();
+    Q_INVOKABLE void pause();
+    Q_INVOKABLE void stop();
+    Q_INVOKABLE QString playValidationMessage() const;
+    Q_INVOKABLE QImage renderLayerImage(int layer) const;
+    Q_INVOKABLE QSize canvasSize() const;
+    Q_INVOKABLE QPoint cellAtPixel(int x, int y) const;
+    Q_INVOKABLE QRect visibleBounds() const;
+
+    void handleCellClicked(const QPoint& cell, std::optional<ItemKind> tool, Qt::KeyboardModifiers modifiers);
+    bool handleItemDragged(int itemId, const QPoint& targetAnchor);
+    void handleRectSelectionFinished(const QRect& rect);
+    void setSelectedItem(int id);
+    void setSelectedItems(const QVector<int>& ids);
+
+signals:
+    void modelChanged();
+    void geometryChanged();
+    void layerChanged();
+    void msPerTileChanged();
+    void initialDirectionChanged();
+    void mapNorthChanged();
+    void playbackStateChanged();
+    void playAvailabilityChanged();
+    void selectionChanged();
+    void clipboardChanged();
+    void dirtyChanged();
+    void triggerOverlayChanged();
+    void statusMessageChanged();
+    void toolChanged();
+    void paletteCountsChanged();
+    void cartMoved(int cellX, int cellY, int layer);
+    void playBlocked(const QString& message);
+    void errorOccurred(const QString& title, const QString& message);
+
+private:
+    void setStatus(const QString& message);
+    void updatePlayAvailability();
+    void updateHeadOnLaserWarnings();
+    void updatePaletteCounts();
+    void previewItemById(int id);
+    void previewSoundAt(const QPoint& cell);
+    void playSoundForItem(const Item& item);
+    QRect selectedItemsBounds() const;
+    void stepSimulation();
+    bool advanceSimulationStep(bool playAudio = true);
+    qint64 playbackNowMs() const;
+    void scheduleNextStep();
+    std::optional<LayerCell> nextRailCell(const LayerCell& current) const;
+    void triggerLasersForCart(const LayerCell& cartCell);
+    QJsonObject layoutJson() const;
+    bool loadLayoutJson(const QJsonObject& root, QString* error);
+
+    GridModel m_model;
+    MapRenderer m_renderer;
+    AudioEngine m_audio;
+    MapRenderState m_renderState;
+
+    std::optional<ItemKind> m_currentTool;
+    int m_currentLayer = 0;
+    int m_maxLayer = 0;
+    int m_selectedItemId = 0;
+    QVector<int> m_selectedItemIds;
+    std::optional<QPoint> m_selectionAnchorCell;
+    QVector<Item> m_clipboardItems;
+    QPoint m_clipboardOrigin;
+    QPoint m_nextPasteOrigin;
+    std::optional<QPoint> m_pasteTargetCell;
+    bool m_hasClipboard = false;
+    int m_msPerTile = kDefaultMsPerTile;
+    Direction m_initialDirection = Direction::North;
+    Direction m_mapNorth = Direction::North;
+    QString m_statusMessage = tr("Ready.");
+    bool m_canPlay = false;
+
+    QTimer m_stepTimer;
+    QElapsedTimer m_playbackClock;
+    qint64 m_nextStepDueMs = 0;
+    qint64 m_pausedRemainingMs = -1;
+    std::optional<LayerCell> m_simulationStart;
+    std::optional<LayerCell> m_simulationCart;
+    std::optional<LayerCell> m_previousCartCell;
+    QVector<int> m_activeLaserIds;
+};

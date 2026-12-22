@@ -3,14 +3,19 @@
 #include <QtCore/QCoreApplication>
 #include <MidiFile.h>
 
+#include <QtCore/QFile>
+#include <QtCore/QFileInfo>
 #include <QtCore/QHash>
 #include <QtCore/QMap>
 #include <QtCore/QPair>
 #include <QtCore/QString>
+#include <QtCore/QUrl>
 
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <sstream>
+#include <string>
 
 QString trackRoleName(TrackRole role)
 {
@@ -93,10 +98,38 @@ void assignSuggestedRoles(QVector<MidiTrackInfo>& tracks)
 
 bool MidiSong::load(const QString& filePath, QString* error)
 {
-    smf::MidiFile file;
-    if (!file.read(filePath.toStdString())) {
+    // On Android the FileDialog returns content:// — QFile opens it, midifile's ifstream doesn't.
+    QString openName = filePath;
+    if (filePath.contains(QLatin1String("://"))) {
+        const QUrl url(filePath);
+        if (url.scheme() == QLatin1String("file")) {
+            openName = url.toLocalFile();
+        } else if (url.scheme() == QLatin1String("content") || url.scheme() == QLatin1String("assets")) {
+            openName = url.toString(QUrl::FullyEncoded);
+        }
+    }
+
+    QFile qfile(openName);
+    if (!qfile.open(QIODevice::ReadOnly)) {
         if (error) {
-            *error = QCoreApplication::translate("MidiSong", "Could not read the MIDI file.");
+            *error = QCoreApplication::translate("MidiSong", "Could not read the MIDI file (%1).").arg(qfile.errorString());
+        }
+        return false;
+    }
+    const QByteArray data = qfile.readAll();
+    qfile.close();
+    if (data.isEmpty()) {
+        if (error) {
+            *error = QCoreApplication::translate("MidiSong", "The MIDI file is empty or inaccessible.");
+        }
+        return false;
+    }
+
+    smf::MidiFile file;
+    std::istringstream stream(std::string(data.constData(), static_cast<size_t>(data.size())));
+    if (!file.read(stream)) {
+        if (error) {
+            *error = QCoreApplication::translate("MidiSong", "Could not parse the MIDI file.");
         }
         return false;
     }
@@ -104,7 +137,8 @@ bool MidiSong::load(const QString& filePath, QString* error)
     file.linkNotePairs();
     file.doTimeAnalysis();
 
-    path = filePath;
+    const QString displayName = QFileInfo(openName).fileName();
+    path = displayName.isEmpty() ? filePath : displayName;
     ppq = file.getTicksPerQuarterNote();
     notes.clear();
     tracks.clear();

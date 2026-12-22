@@ -108,26 +108,6 @@ Marcadores: %10</translation>
     </message>
 </context>
 <context>
-    <name>GridCanvas</name>
-    <message>
-        <source>BOO</source>
-        <translation>BOO</translation>
-    </message>
-    <message>
-        <source>DRUM</source>
-        <translation>DRUM</translation>
-    </message>
-    <message>
-        <source>Beams hit head-on by the cart may fire before the others in game.</source>
-        <translation>Feixes acionados de frente pelo carrinho podem disparar antes dos demais no jogo.</translation>
-    </message>
-    <message>
-        <source>N</source>
-        <comment>Compass: north</comment>
-        <translation>N</translation>
-    </message>
-</context>
-<context>
     <name>GridModel</name>
     <message>
         <source>A handcar must be placed on a railway track.</source>
@@ -320,6 +300,141 @@ Marcadores: %10</translation>
     </message>
 </context>
 <context>
+    <name>Main</name>
+    <message>
+        <source>Pokopia Track Planner</source>
+        <translation>Pokopia - Planejador de Pistas</translation>
+    </message>
+    <message>
+        <source>Pokopia</source>
+        <translation>Pokopia</translation>
+    </message>
+    <message>
+        <source>❚❚</source>
+        <translation>❚❚</translation>
+    </message>
+    <message>
+        <source>▶</source>
+        <translation>▶</translation>
+    </message>
+    <message>
+        <source>■</source>
+        <translation>■</translation>
+    </message>
+    <message>
+        <source>Import JSON…</source>
+        <translation>Importar JSON…</translation>
+    </message>
+    <message>
+        <source>Export JSON…</source>
+        <translation>Exportar JSON…</translation>
+    </message>
+    <message>
+        <source>Import MIDI…</source>
+        <translation>Importar MIDI…</translation>
+    </message>
+    <message>
+        <source>Trigger counts</source>
+        <translation>Contagem de disparos</translation>
+    </message>
+    <message>
+        <source>Initial direction</source>
+        <translation>Direção inicial</translation>
+    </message>
+    <message>
+        <source>Map north</source>
+        <translation>Norte do mapa</translation>
+    </message>
+    <message>
+        <source>Speed…</source>
+        <translation>Velocidade…</translation>
+    </message>
+    <message>
+        <source>Previous layer</source>
+        <translation>Camada anterior</translation>
+    </message>
+    <message>
+        <source>Next layer</source>
+        <translation>Próxima camada</translation>
+    </message>
+    <message>
+        <source>Add layer above</source>
+        <translation>Adicionar camada acima</translation>
+    </message>
+    <message>
+        <source>Add layer below</source>
+        <translation>Adicionar camada abaixo</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Excluir</translation>
+    </message>
+    <message>
+        <source>Rotate</source>
+        <translation>Girar</translation>
+    </message>
+    <message>
+        <source>Layer</source>
+        <translation>Camada</translation>
+    </message>
+    <message>
+        <source>%1 / %2</source>
+        <translation>%1 / %2</translation>
+    </message>
+    <message>
+        <source>+ above</source>
+        <translation>+ acima</translation>
+    </message>
+    <message>
+        <source>+ below</source>
+        <translation>+ abaixo</translation>
+    </message>
+    <message>
+        <source>Palette</source>
+        <translation>Paleta</translation>
+    </message>
+    <message>
+        <source>Import layout</source>
+        <translation>Importar layout</translation>
+    </message>
+    <message>
+        <source>Pokopia track (*.pktrack.json *.json)</source>
+        <translation>Pista Pokopia (*.pktrack.json *.json)</translation>
+    </message>
+    <message>
+        <source>Export layout</source>
+        <translation>Exportar layout</translation>
+    </message>
+    <message>
+        <source>Pokopia track (*.pktrack.json)</source>
+        <translation>Pista Pokopia (*.pktrack.json)</translation>
+    </message>
+    <message>
+        <source>North</source>
+        <translation>Norte</translation>
+    </message>
+    <message>
+        <source>East</source>
+        <translation>Leste</translation>
+    </message>
+    <message>
+        <source>South</source>
+        <translation>Sul</translation>
+    </message>
+    <message>
+        <source>West</source>
+        <translation>Oeste</translation>
+    </message>
+    <message>
+        <source>Speed (ms/tile)</source>
+        <translation>Velocidade (ms/tile)</translation>
+    </message>
+    <message>
+        <source>Warning</source>
+        <translation>Aviso</translation>
+    </message>
+</context>
+<context>
     <name>MainWindow</name>
     <message>
         <source>Import Failed</source>
@@ -330,50 +445,8 @@ Marcadores: %10</translation>
         <translation>Pokopia - Planejador de Pistas Musicais</translation>
     </message>
     <message>
-        <source>Ready.</source>
-        <translation>Pronto.</translation>
-    </message>
-    <message>
         <source>Palette</source>
         <translation>Paleta</translation>
-    </message>
-    <message>
-        <source>Select / Preview</source>
-        <translation>Selecionar / Ouvir</translation>
-    </message>
-    <message>
-        <source>Select items. Click sound items to preview them.</source>
-        <translation>Selecione itens. Clique em itens sonoros para ouvi-los.</translation>
-    </message>
-    <message>
-        <source>%1. North: %2, West: %3, South: %4, East: %5.</source>
-        <translation>%1. Norte: %2, Oeste: %3, Sul: %4, Leste: %5.</translation>
-    </message>
-    <message>
-        <source>
-Enharmonic: %1</source>
-        <translation>
-Enarmonia: %1</translation>
-    </message>
-    <message>
-        <source>Percussion item. Occupies this layer and the layer above. Click it on the grid to preview its sound.</source>
-        <translation>Item de percussão. Ocupa esta camada e a de cima. Clique nele na grade para ouvir o som.</translation>
-    </message>
-    <message>
-        <source>Place on top of a railway track.</source>
-        <translation>Coloque sobre um trilho.</translation>
-    </message>
-    <message>
-        <source>Beam range: 2 tiles. Activation range: 1 orthogonal tile on this layer and adjacent layers.</source>
-        <translation>Alcance do feixe: 2 tiles. Alcance de ativação: 1 tile ortogonal nesta camada e nas adjacentes.</translation>
-    </message>
-    <message>
-        <source>Does not make sound. Triggered by laser activation ranges; activates lasers whose beams cover it.</source>
-        <translation>Não emite som. É acionado pelo alcance de ativação dos lasers; ativa os lasers cujos feixes o cobrem.</translation>
-    </message>
-    <message>
-        <source>Rail shape is generated from adjacent railway tracks.</source>
-        <translation>O formato do trilho é gerado a partir dos trilhos adjacentes.</translation>
     </message>
     <message>
         <source>File</source>
@@ -424,14 +497,6 @@ Enarmonia: %1</translation>
         <translation>Mostrar contagem de disparos</translation>
     </message>
     <message>
-        <source>Trigger count overlay enabled.</source>
-        <translation>Contagem de disparos ativada.</translation>
-    </message>
-    <message>
-        <source>Trigger count overlay disabled.</source>
-        <translation>Contagem de disparos desativada.</translation>
-    </message>
-    <message>
         <source>Transport</source>
         <translation>Reprodução</translation>
     </message>
@@ -464,14 +529,6 @@ Enarmonia: %1</translation>
         <translation>Norte do mapa:</translation>
     </message>
     <message>
-        <source>Stop playback before changing map north.</source>
-        <translation>Pare a reprodução antes de mudar o norte do mapa.</translation>
-    </message>
-    <message>
-        <source>Map north set to %1. Music mat rotations updated.</source>
-        <translation>Norte do mapa definido como %1. Rotações dos tapetes atualizadas.</translation>
-    </message>
-    <message>
         <source>Speed (ms/tile):</source>
         <translation>Velocidade (ms/tile):</translation>
     </message>
@@ -486,6 +543,398 @@ Enarmonia: %1</translation>
     <message>
         <source>Stop</source>
         <translation>Parar</translation>
+    </message>
+    <message>
+        <source>Cannot Play</source>
+        <translation>Não é possível reproduzir</translation>
+    </message>
+    <message>
+        <source>Stop playback before importing MIDI.</source>
+        <translation>Pare a reprodução antes de importar MIDI.</translation>
+    </message>
+    <message>
+        <source>Import MIDI</source>
+        <translation>Importar MIDI</translation>
+    </message>
+    <message>
+        <source>The current map will be replaced by the generated track. Continue?</source>
+        <translation>O mapa atual será substituído pela pista gerada. Continuar?</translation>
+    </message>
+    <message>
+        <source>Applying the track to the Planner…</source>
+        <translation>Aplicando a pista no Planner…</translation>
+    </message>
+    <message>
+        <source>Apply to Planner</source>
+        <translation>Aplicar no Planner</translation>
+    </message>
+    <message>
+        <source>Building the map of the generated track…</source>
+        <translation>Montando o mapa da pista gerada…</translation>
+    </message>
+    <message>
+        <source>MIDI import failed</source>
+        <translation>Falha ao importar MIDI</translation>
+    </message>
+    <message>
+        <source>Track imported from MIDI.</source>
+        <translation>Pista importada do MIDI.</translation>
+    </message>
+    <message>
+        <source>Export Layout</source>
+        <translation>Exportar layout</translation>
+    </message>
+    <message>
+        <source>Pokopia track (*.pktrack.json);;JSON (*.json)</source>
+        <translation>Pista Pokopia (*.pktrack.json);;JSON (*.json)</translation>
+    </message>
+    <message>
+        <source>Export Failed</source>
+        <translation>Falha ao exportar</translation>
+    </message>
+    <message>
+        <source>Export Map as PNG</source>
+        <translation>Exportar mapa como PNG</translation>
+    </message>
+    <message>
+        <source>PNG Image (*.png)</source>
+        <translation>Imagem PNG (*.png)</translation>
+    </message>
+    <message>
+        <source>Map exported as PNG.</source>
+        <translation>Mapa exportado como PNG.</translation>
+    </message>
+    <message>
+        <source>Could not save layer %1.</source>
+        <translation>Não foi possível salvar a camada %1.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Exported %n map layer(s) as PNG.</source>
+        <translation>
+            <numerusform>%n camada do mapa exportada como PNG.</numerusform>
+            <numerusform>%n camadas do mapa exportadas como PNG.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Discard Unsaved Changes?</source>
+        <translation>Descartar alterações não salvas?</translation>
+    </message>
+    <message>
+        <source>Discard unsaved changes and import another layout?</source>
+        <translation>Descartar as alterações não salvas e importar outro layout?</translation>
+    </message>
+    <message>
+        <source>Import Layout</source>
+        <translation>Importar layout</translation>
+    </message>
+    <message>
+        <source>Could not save the PNG image.</source>
+        <translation>Não foi possível salvar a imagem PNG.</translation>
+    </message>
+</context>
+<context>
+    <name>MapRenderer</name>
+    <message>
+        <source>BOO</source>
+        <translation>BOO</translation>
+    </message>
+    <message>
+        <source>DRUM</source>
+        <translation>DRUM</translation>
+    </message>
+    <message>
+        <source>Beams hit head-on by the cart may fire before the others in game.</source>
+        <translation>Feixes acionados de frente pelo carrinho podem disparar antes dos demais no jogo.</translation>
+    </message>
+    <message>
+        <source>N</source>
+        <comment>Compass: north</comment>
+        <translation>N</translation>
+    </message>
+</context>
+<context>
+    <name>MidiImportController</name>
+    <message>
+        <source>No MIDI loaded.</source>
+        <translation>Nenhum MIDI carregado.</translation>
+    </message>
+    <message>
+        <source>BPM %1 · %2 · %3 notes · %4 tracks</source>
+        <translation>BPM %1 · %2 · %3 notas · %4 faixas</translation>
+    </message>
+    <message>
+        <source>Track %1</source>
+        <translation>Faixa %1</translation>
+    </message>
+    <message>
+        <source>Load a MIDI file first.</source>
+        <translation>Carregue um arquivo MIDI primeiro.</translation>
+    </message>
+    <message>
+        <source>Steps with notes: %1
+Tiles: %2
+Notes: %3
+Dropped: %4
+Max. polyphony: %5
+Duration: %6 s</source>
+        <translation>Steps com notas: %1
+Tiles: %2
+Notas: %3
+Descartadas: %4
+Polifonia máx: %5
+Duração: %6 s</translation>
+    </message>
+    <message>
+        <source>Rails: %1 · Lasers: %2 · Mats: %3
+Percussion: %4 · Pinwheels: %5
+Notes placed: %6/%7 · Events: %8 · %9 s</source>
+        <translation>Trilhos: %1 · Lasers: %2 · Tapetes: %3
+Percussão: %4 · Pinwheels: %5
+Notas colocadas: %6/%7 · Eventos: %8 · %9 s</translation>
+    </message>
+    <message>
+        <source>No generated track to apply.</source>
+        <translation>Nenhuma pista gerada para aplicar.</translation>
+    </message>
+</context>
+<context>
+    <name>MidiImportPage</name>
+    <message>
+        <source>Import MIDI</source>
+        <translation>Importar MIDI</translation>
+    </message>
+    <message>
+        <source>Choose MIDI file…</source>
+        <translation>Escolher arquivo MIDI…</translation>
+    </message>
+    <message>
+        <source>%1 · %2 notes · %3</source>
+        <translation>%1 · %2 notas · %3</translation>
+    </message>
+    <message>
+        <source>Melody</source>
+        <translation>Melodia</translation>
+    </message>
+    <message>
+        <source>Accomp.</source>
+        <translation>Acomp.</translation>
+    </message>
+    <message>
+        <source>Bass</source>
+        <translation>Baixo</translation>
+    </message>
+    <message>
+        <source>Perc.</source>
+        <translation>Perc.</translation>
+    </message>
+    <message>
+        <source>ms/tile</source>
+        <translation>ms/tile</translation>
+    </message>
+    <message>
+        <source>Grid divisor</source>
+        <translation>Divisor da grade</translation>
+    </message>
+    <message>
+        <source>Transposition</source>
+        <translation>Transposição</translation>
+    </message>
+    <message>
+        <source>Fold into playable range</source>
+        <translation>Dobrar para tessitura tocável</translation>
+    </message>
+    <message>
+        <source>Outer voices only</source>
+        <translation>Só vozes externas</translation>
+    </message>
+    <message>
+        <source>Max. notes per step</source>
+        <translation>Máx. notas por step</translation>
+    </message>
+    <message>
+        <source>Map kick → Big Drum</source>
+        <translation>Mapear bumbo → Big Drum</translation>
+    </message>
+    <message>
+        <source>Map snare → Boo Box</source>
+        <translation>Mapear caixa → Boo Box</translation>
+    </message>
+    <message>
+        <source>Geometry</source>
+        <translation>Geometria</translation>
+    </message>
+    <message>
+        <source>Linear</source>
+        <translation>Linear</translation>
+    </message>
+    <message>
+        <source>Rectangular</source>
+        <translation>Retangular</translation>
+    </message>
+    <message>
+        <source>Zigzag</source>
+        <translation>Zigue-zague</translation>
+    </message>
+    <message>
+        <source>Pinwheel depth</source>
+        <translation>Profundidade de pinwheels</translation>
+    </message>
+    <message>
+        <source>Quantization</source>
+        <translation>Quantização</translation>
+    </message>
+    <message>
+        <source>Not quantized yet.</source>
+        <translation>Ainda não quantizado.</translation>
+    </message>
+    <message>
+        <source>Quantize</source>
+        <translation>Quantizar</translation>
+    </message>
+    <message>
+        <source>Generation</source>
+        <translation>Geração</translation>
+    </message>
+    <message>
+        <source>Not generated yet.</source>
+        <translation>Ainda não gerado.</translation>
+    </message>
+    <message>
+        <source>Generate track</source>
+        <translation>Gerar pista</translation>
+    </message>
+    <message>
+        <source>Apply to planner</source>
+        <translation>Aplicar no planner</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Voltar</translation>
+    </message>
+    <message>
+        <source>%1 / 4</source>
+        <translation>%1 / 4</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Fechar</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation>Avançar</translation>
+    </message>
+    <message>
+        <source>Open MIDI</source>
+        <translation>Abrir MIDI</translation>
+    </message>
+    <message>
+        <source>MIDI (*.mid *.midi)</source>
+        <translation>MIDI (*.mid *.midi)</translation>
+    </message>
+    <message>
+        <source>MIDI error</source>
+        <translation>Erro MIDI</translation>
+    </message>
+</context>
+<context>
+    <name>MidiImportWizard</name>
+    <message>
+        <source>Pokopia MIDI Import Wizard</source>
+        <translation>Assistente de Importação MIDI do Pokopia</translation>
+    </message>
+    <message>
+        <source>Finish</source>
+        <translation>Concluir</translation>
+    </message>
+    <message>
+        <source>Next &gt;</source>
+        <translation>Avançar &gt;</translation>
+    </message>
+    <message>
+        <source>&lt; Back</source>
+        <translation>&lt; Voltar</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Cancelar</translation>
+    </message>
+    <message>
+        <source>Apply to Planner</source>
+        <translation>Aplicar no Planner</translation>
+    </message>
+    <message>
+        <source>Incomplete generation</source>
+        <translation>Geração incompleta</translation>
+    </message>
+    <message>
+        <source>Generate a valid track before finishing.</source>
+        <translation>Gere uma pista válida antes de concluir.</translation>
+    </message>
+</context>
+<context>
+    <name>MidiSong</name>
+    <message>
+        <source>Melody</source>
+        <translation>Melodia</translation>
+    </message>
+    <message>
+        <source>Accompaniment</source>
+        <translation>Acompanhamento</translation>
+    </message>
+    <message>
+        <source>Bass</source>
+        <translation>Baixo</translation>
+    </message>
+    <message>
+        <source>Percussion</source>
+        <translation>Percussão</translation>
+    </message>
+    <message>
+        <source>The MIDI file contains no notes.</source>
+        <translation>O arquivo MIDI não contém notas.</translation>
+    </message>
+    <message>
+        <source>Could not read the MIDI file (%1).</source>
+        <translation>Não foi possível ler o arquivo MIDI (%1).</translation>
+    </message>
+    <message>
+        <source>The MIDI file is empty or inaccessible.</source>
+        <translation>O arquivo MIDI está vazio ou inacessível.</translation>
+    </message>
+    <message>
+        <source>Could not parse the MIDI file.</source>
+        <translation>Não foi possível interpretar o arquivo MIDI.</translation>
+    </message>
+</context>
+<context>
+    <name>PlannerSession</name>
+    <message>
+        <source>Stop playback before changing map north.</source>
+        <translation>Pare a reprodução antes de mudar o norte do mapa.</translation>
+    </message>
+    <message>
+        <source>Map north set to %1. Music mat rotations updated.</source>
+        <translation>Norte do mapa definido como %1. Rotações dos tapetes atualizadas.</translation>
+    </message>
+    <message>
+        <source>Trigger count overlay enabled.</source>
+        <translation>Contagem de disparos ativada.</translation>
+    </message>
+    <message>
+        <source>Trigger count overlay disabled.</source>
+        <translation>Contagem de disparos desativada.</translation>
+    </message>
+    <message>
+        <source>Select / Preview</source>
+        <translation>Selecionar / Ouvir</translation>
+    </message>
+    <message>
+        <source>Select items. Tap sound items to preview them.</source>
+        <translation>Selecione itens. Toque em itens sonoros para ouvi-los.</translation>
+    </message>
+    <message>
+        <source>%1. North: %2, West: %3, South: %4, East: %5.</source>
+        <translation>%1. Norte: %2, Oeste: %3, Sul: %4, Leste: %5.</translation>
     </message>
     <message>
         <source>Layer %1 selected.</source>
@@ -596,10 +1045,6 @@ Enarmonia: %1</translation>
         </translation>
     </message>
     <message>
-        <source>Cannot Play</source>
-        <translation>Não é possível reproduzir</translation>
-    </message>
-    <message>
         <source>Playing.</source>
         <translation>Reproduzindo.</translation>
     </message>
@@ -616,52 +1061,20 @@ Enarmonia: %1</translation>
         <translation>Reprodução encerrada no fim dos trilhos.</translation>
     </message>
     <message>
-        <source>Stop playback before importing MIDI.</source>
-        <translation>Pare a reprodução antes de importar MIDI.</translation>
+        <source>Import Failed</source>
+        <translation>Falha ao importar</translation>
     </message>
     <message>
-        <source>Import MIDI</source>
-        <translation>Importar MIDI</translation>
+        <source>The file is not valid JSON.</source>
+        <translation>O arquivo não é um JSON válido.</translation>
     </message>
     <message>
-        <source>The current map will be replaced by the generated track. Continue?</source>
-        <translation>O mapa atual será substituído pela pista gerada. Continuar?</translation>
-    </message>
-    <message>
-        <source>Applying the track to the Planner…</source>
-        <translation>Aplicando a pista no Planner…</translation>
-    </message>
-    <message>
-        <source>Apply to Planner</source>
-        <translation>Aplicar no Planner</translation>
-    </message>
-    <message>
-        <source>Building the map of the generated track…</source>
-        <translation>Montando o mapa da pista gerada…</translation>
-    </message>
-    <message>
-        <source>MIDI import failed</source>
-        <translation>Falha ao importar MIDI</translation>
-    </message>
-    <message>
-        <source>Track imported from MIDI.</source>
-        <translation>Pista importada do MIDI.</translation>
-    </message>
-    <message>
-        <source>Export Layout</source>
-        <translation>Exportar layout</translation>
-    </message>
-    <message>
-        <source>Pokopia track (*.pktrack.json);;JSON (*.json)</source>
-        <translation>Pista Pokopia (*.pktrack.json);;JSON (*.json)</translation>
+        <source>Layout imported.</source>
+        <translation>Layout importado.</translation>
     </message>
     <message>
         <source>Export Failed</source>
         <translation>Falha ao exportar</translation>
-    </message>
-    <message>
-        <source>Could not open the file for writing.</source>
-        <translation>Não foi possível abrir o arquivo para gravação.</translation>
     </message>
     <message>
         <source>Could not save the file.</source>
@@ -672,113 +1085,8 @@ Enarmonia: %1</translation>
         <translation>Layout exportado.</translation>
     </message>
     <message>
-        <source>Export Map as PNG</source>
-        <translation>Exportar mapa como PNG</translation>
-    </message>
-    <message>
-        <source>PNG Image (*.png)</source>
-        <translation>Imagem PNG (*.png)</translation>
-    </message>
-    <message>
-        <source>Map exported as PNG.</source>
-        <translation>Mapa exportado como PNG.</translation>
-    </message>
-    <message>
-        <source>Could not save layer %1.</source>
-        <translation>Não foi possível salvar a camada %1.</translation>
-    </message>
-    <message numerus="yes">
-        <source>Exported %n map layer(s) as PNG.</source>
-        <translation>
-            <numerusform>%n camada do mapa exportada como PNG.</numerusform>
-            <numerusform>%n camadas do mapa exportadas como PNG.</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>Discard Unsaved Changes?</source>
-        <translation>Descartar alterações não salvas?</translation>
-    </message>
-    <message>
-        <source>Discard unsaved changes and import another layout?</source>
-        <translation>Descartar as alterações não salvas e importar outro layout?</translation>
-    </message>
-    <message>
-        <source>Import Layout</source>
-        <translation>Importar layout</translation>
-    </message>
-    <message>
-        <source>Could not open the file.</source>
-        <translation>Não foi possível abrir o arquivo.</translation>
-    </message>
-    <message>
-        <source>The file is not valid JSON.</source>
-        <translation>O arquivo não é um JSON válido.</translation>
-    </message>
-    <message>
-        <source>Layout imported.</source>
-        <translation>Layout importado.</translation>
-    </message>
-</context>
-<context>
-    <name>MidiImportWizard</name>
-    <message>
-        <source>Pokopia MIDI Import Wizard</source>
-        <translation>Assistente de Importação MIDI do Pokopia</translation>
-    </message>
-    <message>
-        <source>Finish</source>
-        <translation>Concluir</translation>
-    </message>
-    <message>
-        <source>Next &gt;</source>
-        <translation>Avançar &gt;</translation>
-    </message>
-    <message>
-        <source>&lt; Back</source>
-        <translation>&lt; Voltar</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation>Cancelar</translation>
-    </message>
-    <message>
-        <source>Apply to Planner</source>
-        <translation>Aplicar no Planner</translation>
-    </message>
-    <message>
-        <source>Incomplete generation</source>
-        <translation>Geração incompleta</translation>
-    </message>
-    <message>
-        <source>Generate a valid track before finishing.</source>
-        <translation>Gere uma pista válida antes de concluir.</translation>
-    </message>
-</context>
-<context>
-    <name>MidiSong</name>
-    <message>
-        <source>Melody</source>
-        <translation>Melodia</translation>
-    </message>
-    <message>
-        <source>Accompaniment</source>
-        <translation>Acompanhamento</translation>
-    </message>
-    <message>
-        <source>Bass</source>
-        <translation>Baixo</translation>
-    </message>
-    <message>
-        <source>Percussion</source>
-        <translation>Percussão</translation>
-    </message>
-    <message>
-        <source>Could not read the MIDI file.</source>
-        <translation>Não foi possível ler o arquivo MIDI.</translation>
-    </message>
-    <message>
-        <source>The MIDI file contains no notes.</source>
-        <translation>O arquivo MIDI não contém notas.</translation>
+        <source>Ready.</source>
+        <translation>Pronto.</translation>
     </message>
 </context>
 <context>
