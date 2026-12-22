@@ -1226,6 +1226,8 @@ void TestPktracks::midiFileEndToEnd()
     MidiSong song;
     QString error;
     QVERIFY2(song.load(midiPath, &error), qPrintable(error));
+    // The wizard relies on the full path to detect reloads and suggest the save folder.
+    QCOMPARE(song.path, midiPath);
     QCOMPARE(song.ppq, 480);
     QCOMPARE(song.initialBpm, 120.0);
     QCOMPARE(song.notes.size(), 12);
