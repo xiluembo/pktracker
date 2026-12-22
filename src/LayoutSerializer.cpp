@@ -9,8 +9,28 @@
 #include <QtCore/QJsonParseError>
 #include <QtCore/QJsonValue>
 #include <QtCore/QSaveFile>
+#include <QtCore/QUrl>
 
 #include <algorithm>
+
+namespace {
+
+QString openableFileName(const QString& pathOrUrl)
+{
+    if (!pathOrUrl.contains(QLatin1String("://"))) {
+        return pathOrUrl;
+    }
+    const QUrl url(pathOrUrl);
+    if (url.scheme() == QLatin1String("file")) {
+        return url.toLocalFile();
+    }
+    if (url.scheme() == QLatin1String("content") || url.scheme() == QLatin1String("assets")) {
+        return url.toString(QUrl::FullyEncoded);
+    }
+    return pathOrUrl;
+}
+
+} // namespace
 
 QJsonObject layoutToJson(const TrackLayout& layout)
 {
@@ -128,12 +148,24 @@ bool buildGridModelFromLayout(const TrackLayout& layout, GridModel* model, QStri
 
 bool saveLayoutFile(const TrackLayout& layout, const QString& path, QString* error)
 {
-    QSaveFile file(path);
+    const QString openName = openableFileName(path);
+    QSaveFile file(openName);
     if (!file.open(QIODevice::WriteOnly)) {
-        if (error) {
-            *error = "Could not open the file for writing.";
+        // content:// nem sempre aceita QSaveFile; tenta QFile direto.
+        QFile fallback(openName);
+        if (!fallback.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+            if (error) {
+                *error = "Could not open the file for writing.";
+            }
+            return false;
         }
-        return false;
+        if (fallback.write(QJsonDocument(layoutToJson(layout)).toJson(QJsonDocument::Indented)) < 0) {
+            if (error) {
+                *error = "Could not save the file.";
+            }
+            return false;
+        }
+        return true;
     }
     file.write(QJsonDocument(layoutToJson(layout)).toJson(QJsonDocument::Indented));
     if (!file.commit()) {
@@ -147,7 +179,7 @@ bool saveLayoutFile(const TrackLayout& layout, const QString& path, QString* err
 
 bool loadLayoutFile(const QString& path, TrackLayout* layout, QString* error)
 {
-    QFile file(path);
+    QFile file(openableFileName(path));
     if (!file.open(QIODevice::ReadOnly)) {
         if (error) {
             *error = "Could not open the file.";

@@ -13,6 +13,8 @@
 
 namespace {
 
+constexpr int kVoicePoolSize = 8;
+
 double smoothStep(double x)
 {
     x = std::clamp(x, 0.0, 1.0);
@@ -24,9 +26,25 @@ double smoothStep(double x)
 AudioEngine::AudioEngine(QObject* parent)
     : QObject(parent)
 {
-    m_format.setSampleRate(44100);
+    m_format.setSampleRate(22050);
     m_format.setChannelCount(1);
     m_format.setSampleFormat(QAudioFormat::Int16);
+}
+
+AudioEngine::~AudioEngine()
+{
+    for (Voice* voice : m_voices) {
+        if (!voice) {
+            continue;
+        }
+        if (voice->sink) {
+            voice->sink->stop();
+            delete voice->sink;
+        }
+        delete voice->buffer;
+        delete voice;
+    }
+    m_voices.clear();
 }
 
 void AudioEngine::prewarm()
@@ -51,6 +69,7 @@ void AudioEngine::prewarm()
     }
     percussionPcm(PercussionKind::BooBox);
     percussionPcm(PercussionKind::BigDrum);
+    ensureVoicePool();
     m_prewarmed = true;
 }
 
@@ -70,7 +89,7 @@ const QByteArray& AudioEngine::toneForMidi(int midi)
     if (it != m_toneCache.end()) {
         return it.value();
     }
-    it = m_toneCache.insert(midi, renderTone(midiToFrequency(midi), 320, 0.20));
+    it = m_toneCache.insert(midi, renderTone(midiToFrequency(midi), 280, 0.20));
     return it.value();
 }
 
@@ -86,31 +105,80 @@ const QByteArray& AudioEngine::percussionPcm(PercussionKind kind)
     return it.value();
 }
 
+void AudioEngine::ensureVoicePool()
+{
+    if (m_poolReady) {
+        return;
+    }
+    m_voices.reserve(kVoicePoolSize);
+    for (int i = 0; i < kVoicePoolSize; ++i) {
+        auto* voice = new Voice;
+        voice->buffer = new QBuffer;
+        voice->sink = new QAudioSink(m_format, this);
+        voice->sink->setBufferSize(m_format.bytesForDuration(40'000));
+        connect(voice->sink, &QAudioSink::stateChanged, this, [this, voice](QAudio::State state) {
+            if (state == QAudio::IdleState || state == QAudio::StoppedState) {
+                releaseVoice(voice);
+            }
+        });
+        m_voices.push_back(voice);
+    }
+    m_poolReady = true;
+}
+
+AudioEngine::Voice* AudioEngine::acquireVoice()
+{
+    ensureVoicePool();
+    for (Voice* voice : m_voices) {
+        if (!voice->busy) {
+            return voice;
+        }
+    }
+    if (m_voices.isEmpty()) {
+        return nullptr;
+    }
+    // Pool cheio: reutiliza a primeira voz (stop síncrono no mesmo thread).
+    Voice* stolen = m_voices.first();
+    stolen->sink->stop();
+    if (stolen->buffer && stolen->buffer->isOpen()) {
+        stolen->buffer->close();
+    }
+    stolen->pcm.clear();
+    stolen->busy = false;
+    return stolen;
+}
+
+void AudioEngine::releaseVoice(Voice* voice)
+{
+    if (!voice || !voice->busy) {
+        return;
+    }
+    voice->busy = false;
+    if (voice->buffer && voice->buffer->isOpen()) {
+        voice->buffer->close();
+    }
+    voice->pcm.clear();
+}
+
 void AudioEngine::playPcm(const QByteArray& pcm)
 {
-    auto* playback = new Playback;
-    playback->pcm = pcm;
-    playback->buffer = new QBuffer;
-    playback->buffer->setData(playback->pcm);
-    playback->buffer->open(QIODevice::ReadOnly);
-    playback->sink = new QAudioSink(m_format, this);
-    connect(playback->sink, &QAudioSink::stateChanged, this, [playback](QAudio::State state) {
-        if (state == QAudio::IdleState) {
-            playback->sink->stop();
-            playback->buffer->close();
-            playback->sink->deleteLater();
-            playback->buffer->deleteLater();
-            delete playback;
-        }
-    });
-    playback->sink->start(playback->buffer);
+    Voice* voice = acquireVoice();
+    if (!voice || !voice->sink || !voice->buffer) {
+        return;
+    }
+
+    voice->busy = true;
+    voice->pcm = pcm;
+    voice->buffer->close();
+    voice->buffer->setData(voice->pcm);
+    voice->buffer->open(QIODevice::ReadOnly);
+    voice->sink->start(voice->buffer);
 }
 
 QByteArray AudioEngine::allocatePcm(int sampleCount) const
 {
     QByteArray data;
     data.resize(sampleCount * static_cast<int>(sizeof(qint16)));
-    // QByteArray::resize does not zero-fill; leftover bytes become audible clicks.
     std::memset(data.data(), 0, static_cast<size_t>(data.size()));
     return data;
 }
@@ -126,13 +194,13 @@ void AudioEngine::writeSample(QByteArray& data, int index, double value) const
 QByteArray AudioEngine::renderTone(double frequency, int durationMs, double volume) const
 {
     const int noteSamples = (m_format.sampleRate() * durationMs) / 1000;
-    const int tailSilenceSamples = (m_format.sampleRate() * 12) / 1000;
+    const int tailSilenceSamples = (m_format.sampleRate() * 10) / 1000;
     QByteArray data = allocatePcm(noteSamples + tailSilenceSamples);
 
-    const int attackSamples = std::max(1, (m_format.sampleRate() * 6) / 1000);
-    const int releaseSamples = std::max(1, (m_format.sampleRate() * 90) / 1000);
+    const int attackSamples = std::max(1, (m_format.sampleRate() * 5) / 1000);
+    const int releaseSamples = std::max(1, (m_format.sampleRate() * 70) / 1000);
     const int releaseStart = std::max(0, noteSamples - releaseSamples);
-    const std::array<double, 7> harmonicWeights = {1.00, 0.48, 0.28, 0.16, 0.09, 0.055, 0.03};
+    const std::array<double, 5> harmonicWeights = {1.00, 0.45, 0.24, 0.12, 0.06};
 
     for (int i = 0; i < noteSamples; ++i) {
         const double t = static_cast<double>(i) / m_format.sampleRate();
@@ -151,7 +219,6 @@ QByteArray AudioEngine::renderTone(double frequency, int durationMs, double volu
             weightSum += weight;
         }
         pianoWave /= std::max(0.0001, weightSum);
-        // Hammer transient stays under the attack envelope so onset cannot spike.
         const double hammerClick = std::sin(2.0 * kPi * frequency * 9.0 * t) * std::exp(-95.0 * t) * 0.035;
         const double value = (pianoWave + hammerClick) * envelope * volume;
         writeSample(data, i, value);
