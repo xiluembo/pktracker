@@ -327,6 +327,9 @@ void MainWindow::wireSession()
         updatePaletteCounts();
     });
     connect(&m_session, &PlannerSession::cartMoved, this, [this](int, int, int) {
+        // Playback emite cartMoved (não modelChanged) a cada tile — atualizar o canvas aqui.
+        m_canvas->setCurrentLayer(m_session.currentLayer());
+        m_canvas->setSimulationCart(m_session.simulationCart());
         scrollToCartIfOffscreen();
     });
     connect(&m_session, &PlannerSession::playBlocked, this, [this](const QString& message) {
