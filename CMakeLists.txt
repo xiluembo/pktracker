@@ -212,3 +212,15 @@ if(NOT ANDROID AND Qt6Test_FOUND)
     target_compile_definitions(pktracks_tests PRIVATE PKTRACKS_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")
     add_test(NAME pktracks_tests COMMAND pktracks_tests)
 endif()
+
+# ---- main window tests (desktop) ----
+if(NOT ANDROID AND Qt6Test_FOUND)
+    qt_add_executable(pktracks_window_tests
+        tests/tst_main_window.cpp
+        src/MainWindow.cpp
+        src/MainWindow.h
+    )
+    target_link_libraries(pktracks_window_tests PRIVATE pktracks_wizard Qt6::Test)
+    add_test(NAME pktracks_window_tests COMMAND pktracks_window_tests)
+    set_tests_properties(pktracks_window_tests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endif()

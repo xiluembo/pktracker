@@ -9,7 +9,7 @@ Page {
     title: qsTr("Import MIDI")
 
     signal closeRequested()
-    signal applied()
+    signal applyRequested()
 
     header: ToolBar {
         RowLayout {
@@ -227,10 +227,7 @@ Page {
                     Layout.fillWidth: true
                     enabled: midiImport.hasResult && !midiImport.busy
                     highlighted: true
-                    onClicked: {
-                        if (midiImport.applyToSession(plannerSession))
-                            page.applied()
-                    }
+                    onClicked: page.applyRequested()
                 }
                 BusyIndicator {
                     running: midiImport.busy
