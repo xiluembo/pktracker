@@ -2,6 +2,7 @@
 
 #include "GridModel.h"
 
+#include <QtCore/QCoreApplication>
 #include <QtCore/QFile>
 #include <QtCore/QIODevice>
 #include <QtCore/QJsonArray>
@@ -43,19 +44,19 @@ bool layoutFromJson(const QJsonObject& root, TrackLayout* layout, QString* error
 {
     if (root.value("format").toString() != "pktracks-layout") {
         if (error) {
-            *error = "This file is not a Pokopia track layout.";
+            *error = QCoreApplication::translate("LayoutSerializer", "This file is not a Pokopia track layout.");
         }
         return false;
     }
     if (root.value("formatVersion").toInt() != 1) {
         if (error) {
-            *error = "Unsupported layout format version.";
+            *error = QCoreApplication::translate("LayoutSerializer", "Unsupported layout format version.");
         }
         return false;
     }
     if (!root.value("items").isArray()) {
         if (error) {
-            *error = "The layout does not contain an item list.";
+            *error = QCoreApplication::translate("LayoutSerializer", "The layout does not contain an item list.");
         }
         return false;
     }
@@ -65,7 +66,7 @@ bool layoutFromJson(const QJsonObject& root, TrackLayout* layout, QString* error
     for (const QJsonValue& value : items) {
         if (!value.isObject()) {
             if (error) {
-                *error = "An item entry is not an object.";
+                *error = QCoreApplication::translate("LayoutSerializer", "An item entry is not an object.");
             }
             return false;
         }
@@ -73,7 +74,7 @@ bool layoutFromJson(const QJsonObject& root, TrackLayout* layout, QString* error
         const auto kind = itemKindFromKey(object.value("kind").toString());
         if (!kind.has_value()) {
             if (error) {
-                *error = "The layout contains an unknown item kind.";
+                *error = QCoreApplication::translate("LayoutSerializer", "The layout contains an unknown item kind.");
             }
             return false;
         }
@@ -109,7 +110,7 @@ bool buildGridModelFromLayout(const TrackLayout& layout, GridModel* model, QStri
             QString reason;
             if (!nextModel.addItem(item.kind, item.anchor, item.layer, item.rotationQuarters, nullptr, &reason)) {
                 if (error) {
-                    *error = QString("Invalid item placement for %1: %2").arg(itemDisplayName(item.kind), reason);
+                    *error = QCoreApplication::translate("LayoutSerializer", "Invalid item placement for %1: %2").arg(itemDisplayName(item.kind), reason);
                 }
                 return false;
             }
@@ -131,14 +132,14 @@ bool saveLayoutFile(const TrackLayout& layout, const QString& path, QString* err
     QSaveFile file(path);
     if (!file.open(QIODevice::WriteOnly)) {
         if (error) {
-            *error = "Could not open the file for writing.";
+            *error = QCoreApplication::translate("LayoutSerializer", "Could not open the file for writing.");
         }
         return false;
     }
     file.write(QJsonDocument(layoutToJson(layout)).toJson(QJsonDocument::Indented));
     if (!file.commit()) {
         if (error) {
-            *error = "Could not save the file.";
+            *error = QCoreApplication::translate("LayoutSerializer", "Could not save the file.");
         }
         return false;
     }
@@ -150,7 +151,7 @@ bool loadLayoutFile(const QString& path, TrackLayout* layout, QString* error)
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly)) {
         if (error) {
-            *error = "Could not open the file.";
+            *error = QCoreApplication::translate("LayoutSerializer", "Could not open the file.");
         }
         return false;
     }
@@ -159,7 +160,7 @@ bool loadLayoutFile(const QString& path, TrackLayout* layout, QString* error)
     const QJsonDocument document = QJsonDocument::fromJson(file.readAll(), &parseError);
     if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
         if (error) {
-            *error = "The file is not valid JSON.";
+            *error = QCoreApplication::translate("LayoutSerializer", "The file is not valid JSON.");
         }
         return false;
     }

@@ -8,6 +8,7 @@
 #include <QtCore/QVector>
 #include <QtCore/Qt>
 #include <QtGui/QImage>
+#include <QtCore/QCoreApplication>
 #include <QtWidgets/QWidget>
 
 #include <functional>
@@ -29,6 +30,8 @@ struct MapRenderOptions {
 };
 
 class GridCanvas : public QWidget {
+    Q_DECLARE_TR_FUNCTIONS(GridCanvas)
+
 public:
     explicit GridCanvas(GridModel* model, QWidget* parent = nullptr);
 

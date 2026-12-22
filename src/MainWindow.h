@@ -14,6 +14,7 @@
 #include <QtCore/QTimer>
 #include <QtCore/QVector>
 #include <QtCore/Qt>
+#include <QtCore/QCoreApplication>
 #include <QtWidgets/QMainWindow>
 
 #include <optional>
@@ -25,6 +26,8 @@ class QScrollArea;
 class QSpinBox;
 
 class MainWindow : public QMainWindow {
+    Q_DECLARE_TR_FUNCTIONS(MainWindow)
+
 public:
     MainWindow();
 

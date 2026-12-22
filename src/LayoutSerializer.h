@@ -19,7 +19,7 @@ struct TrackLayout {
 QJsonObject layoutToJson(const TrackLayout& layout);
 bool layoutFromJson(const QJsonObject& root, TrackLayout* layout, QString* error);
 
-// Reconstrói um GridModel validando cada item (handcars por último).
+// Rebuilds a GridModel, validating every item (handcars last).
 bool buildGridModelFromLayout(const TrackLayout& layout, GridModel* model, QString* error);
 
 bool saveLayoutFile(const TrackLayout& layout, const QString& path, QString* error);

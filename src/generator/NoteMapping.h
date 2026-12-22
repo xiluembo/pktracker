@@ -11,18 +11,37 @@
 #include <optional>
 
 struct StepNote {
-    int midi = 0;              // já transposto/dobrado (48..73) quando melódico
+    int midi = 0;              // already transposed/folded (48..73) when melodic
     ItemKind kind = ItemKind::MusicLowDo;
-    int rotationQuarters = 0;  // rotação de tela para mapNorth = North
+    int rotationQuarters = 0;  // screen rotation for mapNorth = North
     bool percussion = false;
     int priority = 0;
     int sourceTrack = 0;
 };
 
+enum class DropReason {
+    UnmappedPercussion,
+    Ornament,
+    OctaveDouble,
+    InnerVoice,
+    OutOfRange,
+    BassAboveMelody,
+    NoMat,
+    AboveNoteCap,
+    PedalMerged,
+    RectangleCorner,
+    NoFreeSide,
+    SideCapacity,
+    SideConflict,
+};
+
+// Translated description of a drop reason, for the UI.
+QString dropReasonText(DropReason reason);
+
 struct DroppedNote {
     int step = 0;
     int midi = 0;
-    QString reason;
+    DropReason reason = DropReason::NoMat;
 };
 
 struct QuantizedSong {
@@ -35,10 +54,10 @@ struct QuantizedSong {
 int foldMidiToPlayableRange(int midi);
 bool midiInPlayableRange(int midi);
 
-// Recoloca alturas já transpostas em C3..C#5 (48..73) preservando o contorno:
-// um deslocamento de oitava comum por frase e, no que ainda sobra, a oitava
-// tocável mais próxima do intervalo original. phraseGapMs é o silêncio mínimo
-// que separa frases (e reinicia o registro).
+// Places already transposed pitches back into C3..C#5 (48..73) keeping the
+// contour: one common octave shift per phrase and, for whatever still doesn't
+// fit, the playable octave closest to the original interval. phraseGapMs is the
+// minimum silence that separates phrases (and resets the register).
 QVector<int> mapPitchesToPlayableRange(
     const QVector<int>& transposedMidi,
     const QVector<double>& startMs,
@@ -46,12 +65,12 @@ QVector<int> mapPitchesToPlayableRange(
     double phraseGapMs,
     double registerCenter = 60.5);
 
-// (kind, rotationQuarters) do tapete que toca a nota, com mapNorth = North.
+// (kind, rotationQuarters) of the mat that plays the note, with mapNorth = North.
 std::optional<QPair<ItemKind, int>> matForMidi(int midi);
 
 QuantizedSong quantizeSong(const MidiSong& song, const ImportProfile& profile);
 
-// Estatísticas da prévia rítmica (sem UI), usadas pelo wizard e pelos testes.
+// Rhythmic preview statistics (no UI), used by the wizard and the tests.
 struct QuantizationPreviewStats {
     int stepsWithNotes = 0;
     int tileCount = 0;
@@ -60,14 +79,14 @@ struct QuantizationPreviewStats {
     int maxPolyphony = 0;
     int stepsOverCap = 0;
     double durationSeconds = 0.0;
-    // Fidelidade / percepção da melodia.
-    double polyStepPercent = 0.0;   // % dos steps com ≥2 notas
-    double avgTopMidi = 0.0;        // média da voz de topo
-    int octaveDoubleSteps = 0;      // steps com intervalo ≥12 entre topo e grave
+    // Melody fidelity / perception.
+    double polyStepPercent = 0.0;   // % of steps with ≥2 notes
+    double avgTopMidi = 0.0;        // average of the top voice
+    int octaveDoubleSteps = 0;      // steps with an interval ≥12 between top and bottom
     int ornamentDrops = 0;
     int pedalMergeDrops = 0;
-    QMap<QString, int> dropsByReason;
-    QVector<int> notesPerStep; // índice = step; 0 nos steps silenciosos
+    QMap<DropReason, int> dropsByReason;
+    QVector<int> notesPerStep; // index = step; 0 on silent steps
 };
 
 QuantizationPreviewStats buildQuantizationPreviewStats(

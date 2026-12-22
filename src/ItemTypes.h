@@ -64,7 +64,8 @@ Direction musicalDirectionFromScreen(int screenRotationQuarters, Direction mapNo
 int screenRotationFromMusical(Direction musicalDirection, Direction mapNorth);
 int remapScreenRotationForMapNorthChange(int screenRotationQuarters, Direction oldMapNorth, Direction newMapNorth);
 QPoint directionDelta(Direction direction);
-QString directionName(Direction direction);
+QString directionName(Direction direction);        // stable key used in layout files
+QString directionDisplayName(Direction direction); // translated, for the UI
 std::optional<Direction> directionFromName(const QString& text);
 
 bool isMusicMat(ItemKind kind);

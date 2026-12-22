@@ -55,7 +55,7 @@ MainWindow::MainWindow()
     : m_canvas(new GridCanvas(&m_model, this))
     , m_audio(this)
 {
-    setWindowTitle("Pokopia Music Track Planner");
+    setWindowTitle(tr("Pokopia Music Track Planner"));
     resize(1100, 760);
 
     m_scrollArea = new QScrollArea(this);
@@ -84,20 +84,20 @@ MainWindow::MainWindow()
         stepSimulation();
     });
 
-    statusBar()->showMessage("Ready.");
+    statusBar()->showMessage(tr("Ready."));
     m_canvas->setMapNorth(m_mapNorth);
     updatePlayAvailability();
 }
 
 void MainWindow::createPalette()
 {
-    auto* dock = new QDockWidget("Palette", this);
+    auto* dock = new QDockWidget(tr("Palette"), this);
     dock->setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);
     m_palette = new QListWidget(dock);
     dock->setWidget(m_palette);
     addDockWidget(Qt::LeftDockWidgetArea, dock);
 
-    addPaletteItem("Select / Preview", std::nullopt, "Select items. Click sound items to preview them.");
+    addPaletteItem(tr("Select / Preview"), std::nullopt, tr("Select items. Click sound items to preview them."));
     for (ItemKind kind : {
              ItemKind::MusicLowDo,
              ItemKind::MusicRe,
@@ -165,7 +165,7 @@ void MainWindow::updatePaletteCounts()
 QString MainWindow::paletteTooltip(ItemKind kind) const
 {
     if (isMusicMat(kind)) {
-        QString tooltip = QString("%1. North: %2, West: %3, South: %4, East: %5.")
+        QString tooltip = tr("%1. North: %2, West: %3, South: %4, East: %5.")
                               .arg(itemDisplayName(kind))
                               .arg(pitchName(playedMidi(kind, Direction::North)))
                               .arg(pitchName(playedMidi(kind, Direction::West)))
@@ -175,106 +175,106 @@ QString MainWindow::paletteTooltip(ItemKind kind) const
         for (Direction direction : {Direction::North, Direction::East, Direction::South, Direction::West}) {
             const QString hint = enharmonicHint(kind, direction);
             if (!hint.isEmpty()) {
-                hints.push_back(directionName(direction) + ": " + hint);
+                hints.push_back(directionDisplayName(direction) + ": " + hint);
             }
         }
         if (!hints.isEmpty()) {
-            tooltip += "\nEnharmonic: " + hints.join(" ");
+            tooltip += tr("\nEnharmonic: %1").arg(hints.join(" "));
         }
         return tooltip;
     }
     if (kind == ItemKind::BooBox || kind == ItemKind::BigDrum) {
-        return "Percussion item. Occupies this layer and the layer above. Click it on the grid to preview its sound.";
+        return tr("Percussion item. Occupies this layer and the layer above. Click it on the grid to preview its sound.");
     }
     if (kind == ItemKind::Handcar) {
-        return "Place on top of a railway track.";
+        return tr("Place on top of a railway track.");
     }
     if (kind == ItemKind::Laser) {
-        return "Beam range: 2 tiles. Activation range: 1 orthogonal tile on this layer and adjacent layers.";
+        return tr("Beam range: 2 tiles. Activation range: 1 orthogonal tile on this layer and adjacent layers.");
     }
     if (kind == ItemKind::Pinwheel) {
-        return "Does not make sound. Triggered by laser activation ranges; activates lasers whose beams cover it.";
+        return tr("Does not make sound. Triggered by laser activation ranges; activates lasers whose beams cover it.");
     }
-    return "Rail shape is generated from adjacent railway tracks.";
+    return tr("Rail shape is generated from adjacent railway tracks.");
 }
 
 void MainWindow::createMenus()
 {
-    QMenu* fileMenu = menuBar()->addMenu("File");
-    QAction* exportAction = fileMenu->addAction("Export...");
+    QMenu* fileMenu = menuBar()->addMenu(tr("File"));
+    QAction* exportAction = fileMenu->addAction(tr("Export..."));
     exportAction->setShortcut(QKeySequence("Ctrl+Shift+S"));
     connect(exportAction, &QAction::triggered, this, [this]() {
         exportLayout();
     });
 
-    QAction* exportPngAction = fileMenu->addAction("Export Map as PNG...");
+    QAction* exportPngAction = fileMenu->addAction(tr("Export Map as PNG..."));
     exportPngAction->setShortcut(QKeySequence("Ctrl+Shift+E"));
     connect(exportPngAction, &QAction::triggered, this, [this]() {
         exportMapAsPng();
     });
 
-    QAction* importAction = fileMenu->addAction("Import...");
+    QAction* importAction = fileMenu->addAction(tr("Import..."));
     importAction->setShortcut(QKeySequence("Ctrl+O"));
     connect(importAction, &QAction::triggered, this, [this]() {
         importLayout();
     });
 
-    QAction* importMidiAction = fileMenu->addAction("Import MIDI...");
+    QAction* importMidiAction = fileMenu->addAction(tr("Import MIDI..."));
     importMidiAction->setShortcut(QKeySequence("Ctrl+Shift+I"));
     connect(importMidiAction, &QAction::triggered, this, [this]() {
         importMidi();
     });
 
     fileMenu->addSeparator();
-    QAction* quitAction = fileMenu->addAction("Quit");
+    QAction* quitAction = fileMenu->addAction(tr("Quit"));
     quitAction->setShortcut(QKeySequence::Quit);
     connect(quitAction, &QAction::triggered, this, &QWidget::close);
 
-    QMenu* editMenu = menuBar()->addMenu("Edit");
-    m_cutAction = editMenu->addAction("Cut");
+    QMenu* editMenu = menuBar()->addMenu(tr("Edit"));
+    m_cutAction = editMenu->addAction(tr("Cut"));
     m_cutAction->setShortcut(QKeySequence::Cut);
     connect(m_cutAction, &QAction::triggered, this, [this]() {
         cutSelection();
     });
 
-    m_copyAction = editMenu->addAction("Copy");
+    m_copyAction = editMenu->addAction(tr("Copy"));
     m_copyAction->setShortcut(QKeySequence::Copy);
     connect(m_copyAction, &QAction::triggered, this, [this]() {
         copySelection();
     });
 
-    m_pasteAction = editMenu->addAction("Paste");
+    m_pasteAction = editMenu->addAction(tr("Paste"));
     m_pasteAction->setShortcut(QKeySequence::Paste);
     connect(m_pasteAction, &QAction::triggered, this, [this]() {
         pasteClipboard();
     });
 
-    QMenu* viewMenu = menuBar()->addMenu("View");
-    m_triggerCountOverlayAction = viewMenu->addAction("Show Trigger Counts");
+    QMenu* viewMenu = menuBar()->addMenu(tr("View"));
+    m_triggerCountOverlayAction = viewMenu->addAction(tr("Show Trigger Counts"));
     m_triggerCountOverlayAction->setCheckable(true);
     connect(m_triggerCountOverlayAction, &QAction::toggled, this, [this](bool checked) {
         m_canvas->setTriggerCountOverlayVisible(checked);
-        statusBar()->showMessage(checked ? "Trigger count overlay enabled." : "Trigger count overlay disabled.");
+        statusBar()->showMessage(checked ? tr("Trigger count overlay enabled.") : tr("Trigger count overlay disabled."));
     });
 }
 
 void MainWindow::createTransportBar()
 {
-    QToolBar* toolbar = addToolBar("Transport");
+    QToolBar* toolbar = addToolBar(tr("Transport"));
     toolbar->setMovable(false);
 
-    m_deleteAction = toolbar->addAction("Delete");
+    m_deleteAction = toolbar->addAction(tr("Delete"));
     connect(m_deleteAction, &QAction::triggered, this, [this]() {
         deleteSelectedItem();
     });
 
-    m_rotateAction = toolbar->addAction("Rotate");
+    m_rotateAction = toolbar->addAction(tr("Rotate"));
     connect(m_rotateAction, &QAction::triggered, this, [this]() {
         rotateSelectedItem();
     });
 
     toolbar->addSeparator();
-    toolbar->addWidget(new QLabel("Layer:"));
+    toolbar->addWidget(new QLabel(tr("Layer:")));
     m_layerSpin = new QSpinBox(toolbar);
     m_layerSpin->setRange(0, 0);
     m_layerSpin->setValue(0);
@@ -282,20 +282,20 @@ void MainWindow::createTransportBar()
     connect(m_layerSpin, &QSpinBox::valueChanged, this, [this](int layer) {
         setCurrentLayer(layer);
     });
-    m_addTopLayerAction = toolbar->addAction("Add Top Layer");
+    m_addTopLayerAction = toolbar->addAction(tr("Add Top Layer"));
     connect(m_addTopLayerAction, &QAction::triggered, this, [this]() {
         addTopLayer();
     });
-    m_addBottomLayerAction = toolbar->addAction("Add Bottom Layer");
+    m_addBottomLayerAction = toolbar->addAction(tr("Add Bottom Layer"));
     connect(m_addBottomLayerAction, &QAction::triggered, this, [this]() {
         addBottomLayer();
     });
 
     toolbar->addSeparator();
-    toolbar->addWidget(new QLabel("Initial direction:"));
+    toolbar->addWidget(new QLabel(tr("Initial direction:")));
     m_directionCombo = new QComboBox(toolbar);
     for (Direction direction : {Direction::North, Direction::East, Direction::South, Direction::West}) {
-        m_directionCombo->addItem(directionName(direction), directionToRotation(direction));
+        m_directionCombo->addItem(directionDisplayName(direction), directionToRotation(direction));
     }
     toolbar->addWidget(m_directionCombo);
     connect(m_directionCombo, &QComboBox::currentIndexChanged, this, [this]() {
@@ -303,10 +303,10 @@ void MainWindow::createTransportBar()
     });
 
     toolbar->addSeparator();
-    toolbar->addWidget(new QLabel("Map north:"));
+    toolbar->addWidget(new QLabel(tr("Map north:")));
     m_mapNorthCombo = new QComboBox(toolbar);
     for (Direction direction : {Direction::North, Direction::East, Direction::South, Direction::West}) {
-        m_mapNorthCombo->addItem(directionName(direction), directionToRotation(direction));
+        m_mapNorthCombo->addItem(directionDisplayName(direction), directionToRotation(direction));
     }
     toolbar->addWidget(m_mapNorthCombo);
     connect(m_mapNorthCombo, &QComboBox::currentIndexChanged, this, [this]() {
@@ -317,15 +317,15 @@ void MainWindow::createTransportBar()
         if (m_stepTimer.isActive()) {
             const QSignalBlocker blocker(m_mapNorthCombo);
             m_mapNorthCombo->setCurrentIndex(directionToRotation(m_mapNorth));
-            statusBar()->showMessage("Stop playback before changing map north.");
+            statusBar()->showMessage(tr("Stop playback before changing map north."));
             return;
         }
         setMapNorth(newNorth, true);
         updatePlayAvailability();
-        statusBar()->showMessage(QString("Map north set to %1. Music mat rotations updated.").arg(directionName(m_mapNorth)));
+        statusBar()->showMessage(tr("Map north set to %1. Music mat rotations updated.").arg(directionDisplayName(m_mapNorth)));
     });
 
-    toolbar->addWidget(new QLabel("Speed (ms/tile):"));
+    toolbar->addWidget(new QLabel(tr("Speed (ms/tile):")));
     m_speedSpin = new QSpinBox(toolbar);
     m_speedSpin->setRange(1, 5000);
     m_speedSpin->setSingleStep(50);
@@ -333,15 +333,15 @@ void MainWindow::createTransportBar()
     toolbar->addWidget(m_speedSpin);
 
     toolbar->addSeparator();
-    m_playAction = toolbar->addAction("Play");
+    m_playAction = toolbar->addAction(tr("Play"));
     connect(m_playAction, &QAction::triggered, this, [this]() {
         play();
     });
-    m_pauseAction = toolbar->addAction("Pause");
+    m_pauseAction = toolbar->addAction(tr("Pause"));
     connect(m_pauseAction, &QAction::triggered, this, [this]() {
         pause();
     });
-    m_stopAction = toolbar->addAction("Stop");
+    m_stopAction = toolbar->addAction(tr("Stop"));
     connect(m_stopAction, &QAction::triggered, this, [this]() {
         stop();
     });
@@ -403,25 +403,25 @@ void MainWindow::setCurrentLayer(int layer)
     m_selectionAnchorCell.reset();
     m_canvas->setCurrentLayer(m_currentLayer);
     syncLayerControls();
-    statusBar()->showMessage(QString("Layer %1 selected.").arg(m_currentLayer));
+    statusBar()->showMessage(tr("Layer %1 selected.").arg(m_currentLayer));
 }
 
 void MainWindow::addTopLayer()
 {
     if (m_stepTimer.isActive()) {
-        statusBar()->showMessage("Stop playback before adding a layer.");
+        statusBar()->showMessage(tr("Stop playback before adding a layer."));
         return;
     }
     ++m_maxLayer;
     syncLayerControls();
     setCurrentLayer(m_maxLayer);
-    statusBar()->showMessage(QString("Top layer %1 added.").arg(m_currentLayer));
+    statusBar()->showMessage(tr("Top layer %1 added.").arg(m_currentLayer));
 }
 
 void MainWindow::addBottomLayer()
 {
     if (m_stepTimer.isActive()) {
-        statusBar()->showMessage("Stop playback before adding a layer.");
+        statusBar()->showMessage(tr("Stop playback before adding a layer."));
         return;
     }
     m_model.shiftLayersUp(0);
@@ -430,7 +430,7 @@ void MainWindow::addBottomLayer()
     m_canvas->refreshGeometry();
     setCurrentLayer(0);
     updatePlayAvailability();
-    statusBar()->showMessage("Bottom layer 0 added.");
+    statusBar()->showMessage(tr("Bottom layer 0 added."));
 }
 
 void MainWindow::syncLayerControls()
@@ -446,7 +446,7 @@ void MainWindow::syncLayerControls()
 void MainWindow::handleCellClicked(const QPoint& cell, std::optional<ItemKind> tool, Qt::KeyboardModifiers modifiers)
 {
     if (m_stepTimer.isActive()) {
-        statusBar()->showMessage("Stop playback before editing.");
+        statusBar()->showMessage(tr("Stop playback before editing."));
         return;
     }
 
@@ -459,7 +459,7 @@ void MainWindow::handleCellClicked(const QPoint& cell, std::optional<ItemKind> t
         if (m_model.addItem(*tool, cell, selectedLayer(), placementRotation, &newId, &reason)) {
             setSelectedItem(newId);
             m_canvas->refreshGeometry();
-            statusBar()->showMessage(itemDisplayName(*tool) + " placed.");
+            statusBar()->showMessage(tr("%1 placed.").arg(itemDisplayName(*tool)));
             previewItemById(newId);
         } else {
             statusBar()->showMessage(reason);
@@ -478,7 +478,7 @@ void MainWindow::handleCellClicked(const QPoint& cell, std::optional<ItemKind> t
     if (modifiers & Qt::ControlModifier) {
         if (!item) {
             if (m_hasClipboard) {
-                statusBar()->showMessage(QString("Paste target set to (%1, %2).").arg(cell.x()).arg(cell.y()));
+                statusBar()->showMessage(tr("Paste target set to (%1, %2).").arg(cell.x()).arg(cell.y()));
             }
             return;
         }
@@ -491,7 +491,7 @@ void MainWindow::handleCellClicked(const QPoint& cell, std::optional<ItemKind> t
         }
         m_selectionAnchorCell = cell;
         setSelectedItems(ids);
-        statusBar()->showMessage(QString("%1 item(s) selected.").arg(m_selectedItemIds.size()));
+        statusBar()->showMessage(tr("%n item(s) selected.", nullptr, m_selectedItemIds.size()));
         previewSoundAt(cell);
         return;
     }
@@ -499,7 +499,7 @@ void MainWindow::handleCellClicked(const QPoint& cell, std::optional<ItemKind> t
     m_selectionAnchorCell = cell;
     setSelectedItem(item ? item->id : 0);
     if (!item && m_hasClipboard) {
-        statusBar()->showMessage(QString("Paste target set to (%1, %2).").arg(cell.x()).arg(cell.y()));
+        statusBar()->showMessage(tr("Paste target set to (%1, %2).").arg(cell.x()).arg(cell.y()));
         return;
     }
     previewSoundAt(cell);
@@ -508,7 +508,7 @@ void MainWindow::handleCellClicked(const QPoint& cell, std::optional<ItemKind> t
 bool MainWindow::handleItemDragged(int itemId, const QPoint& targetAnchor)
 {
     if (m_stepTimer.isActive()) {
-        statusBar()->showMessage("Stop playback before editing.");
+        statusBar()->showMessage(tr("Stop playback before editing."));
         return false;
     }
 
@@ -531,14 +531,14 @@ bool MainWindow::handleItemDragged(int itemId, const QPoint& targetAnchor)
     setSelectedItems(movingIds);
     m_canvas->refreshGeometry();
     updatePlayAvailability();
-    statusBar()->showMessage(movingIds.size() == 1 ? "Item moved." : "Selection moved.");
+    statusBar()->showMessage(movingIds.size() == 1 ? tr("Item moved.") : tr("Selection moved."));
     return true;
 }
 
 void MainWindow::handleRectSelectionFinished(const QRect& rect)
 {
     if (m_stepTimer.isActive()) {
-        statusBar()->showMessage("Stop playback before editing.");
+        statusBar()->showMessage(tr("Stop playback before editing."));
         return;
     }
 
@@ -547,9 +547,9 @@ void MainWindow::handleRectSelectionFinished(const QRect& rect)
     const QVector<int> ids = m_model.itemIdsInRect(rect, selectedLayer());
     setSelectedItems(ids);
     if (ids.isEmpty()) {
-        statusBar()->showMessage("No items selected.");
+        statusBar()->showMessage(tr("No items selected."));
     } else {
-        statusBar()->showMessage(QString("%1 item(s) selected.").arg(ids.size()));
+        statusBar()->showMessage(tr("%n item(s) selected.", nullptr, ids.size()));
     }
 }
 
@@ -558,13 +558,13 @@ void MainWindow::setSelectedItem(int id)
     setSelectedItems(id == 0 ? QVector<int>{} : QVector<int>{id});
     const Item* item = m_model.findItem(id);
     if (!item) {
-        statusBar()->showMessage("No item selected.");
+        statusBar()->showMessage(tr("No item selected."));
         return;
     }
-    QString message = itemDisplayName(item->kind) + " selected.";
+    QString message = tr("%1 selected.").arg(itemDisplayName(item->kind));
     if (isMusicMat(item->kind)) {
         const Direction musical = musicalDirectionFromScreen(item->rotationQuarters, m_mapNorth);
-        message += QString(" Sounds: %1.").arg(pitchName(playedMidiForItem(item->kind, item->rotationQuarters, m_mapNorth)));
+        message += tr(" Sounds: %1.").arg(pitchName(playedMidiForItem(item->kind, item->rotationQuarters, m_mapNorth)));
         const QString hint = enharmonicHint(item->kind, musical);
         if (!hint.isEmpty()) {
             message += " " + hint;
@@ -619,7 +619,7 @@ void MainWindow::playSoundForItem(const Item& item)
 void MainWindow::deleteSelectedItem()
 {
     if (m_selectedItemIds.isEmpty()) {
-        statusBar()->showMessage("No item is selected.");
+        statusBar()->showMessage(tr("No item is selected."));
         return;
     }
     const int deletedCount = m_selectedItemIds.size();
@@ -627,7 +627,7 @@ void MainWindow::deleteSelectedItem()
         setSelectedItems({});
         m_selectionAnchorCell.reset();
         m_canvas->refreshGeometry();
-        statusBar()->showMessage(deletedCount == 1 ? "Item deleted." : QString("%1 items deleted.").arg(deletedCount));
+        statusBar()->showMessage(deletedCount == 1 ? tr("Item deleted.") : tr("%n items deleted.", nullptr, deletedCount));
         updatePlayAvailability();
     }
 }
@@ -635,7 +635,7 @@ void MainWindow::deleteSelectedItem()
 void MainWindow::rotateSelectedItem()
 {
     if (m_selectedItemIds.size() > 1) {
-        statusBar()->showMessage("Rotate supports one selected item at a time.");
+        statusBar()->showMessage(tr("Rotate supports one selected item at a time."));
         return;
     }
     QString reason;
@@ -645,25 +645,25 @@ void MainWindow::rotateSelectedItem()
     }
     m_canvas->refreshGeometry();
     previewItemById(m_selectedItemId);
-    statusBar()->showMessage("Item rotated.");
+    statusBar()->showMessage(tr("Item rotated."));
     updatePlayAvailability();
 }
 
 void MainWindow::cutSelection()
 {
     if (m_selectedItemIds.isEmpty()) {
-        statusBar()->showMessage("No item is selected.");
+        statusBar()->showMessage(tr("No item is selected."));
         return;
     }
     copySelection();
     deleteSelectedItem();
-    statusBar()->showMessage("Selection cut.");
+    statusBar()->showMessage(tr("Selection cut."));
 }
 
 void MainWindow::copySelection()
 {
     if (m_selectedItemIds.isEmpty()) {
-        statusBar()->showMessage("No item is selected.");
+        statusBar()->showMessage(tr("No item is selected."));
         return;
     }
 
@@ -676,7 +676,7 @@ void MainWindow::copySelection()
 
     if (m_clipboardItems.isEmpty()) {
         m_hasClipboard = false;
-        statusBar()->showMessage("No item is selected.");
+        statusBar()->showMessage(tr("No item is selected."));
         return;
     }
 
@@ -685,13 +685,13 @@ void MainWindow::copySelection()
     m_nextPasteOrigin = m_clipboardOrigin + QPoint(1, 1);
     m_pasteTargetCell.reset();
     m_hasClipboard = true;
-    statusBar()->showMessage(QString("%1 item(s) copied. Click a grid cell to set the paste target.").arg(m_clipboardItems.size()));
+    statusBar()->showMessage(tr("%n item(s) copied. Click a grid cell to set the paste target.", nullptr, m_clipboardItems.size()));
 }
 
 void MainWindow::pasteClipboard()
 {
     if (!m_hasClipboard || m_clipboardItems.isEmpty()) {
-        statusBar()->showMessage("Clipboard is empty.");
+        statusBar()->showMessage(tr("Clipboard is empty."));
         return;
     }
 
@@ -724,7 +724,7 @@ void MainWindow::pasteClipboard()
 
     QString reason;
     if (!addPasted(false, &reason) || !addPasted(true, &reason)) {
-        statusBar()->showMessage("Cannot paste: " + reason);
+        statusBar()->showMessage(tr("Cannot paste: %1").arg(reason));
         return;
     }
 
@@ -734,7 +734,7 @@ void MainWindow::pasteClipboard()
     m_pasteTargetCell = m_nextPasteOrigin;
     m_canvas->refreshGeometry();
     updatePlayAvailability();
-    statusBar()->showMessage(QString("%1 item(s) pasted.").arg(newIds.size()));
+    statusBar()->showMessage(tr("%n item(s) pasted.", nullptr, newIds.size()));
 }
 
 QRect MainWindow::selectedItemsBounds() const
@@ -778,7 +778,7 @@ void MainWindow::play()
 {
     const QString message = m_model.playValidationMessage(selectedDirection());
     if (!message.isEmpty()) {
-        QMessageBox::warning(this, "Cannot Play", message);
+        QMessageBox::warning(this, tr("Cannot Play"), message);
         updatePlayAvailability();
         return;
     }
@@ -808,7 +808,7 @@ void MainWindow::play()
     m_playAction->setEnabled(false);
     m_pauseAction->setEnabled(true);
     m_stopAction->setEnabled(true);
-    statusBar()->showMessage("Playing.");
+    statusBar()->showMessage(tr("Playing."));
     if (!resuming) {
         triggerLasersForCart(*m_simulationCart);
     }
@@ -825,7 +825,7 @@ void MainWindow::pause()
     m_playAction->setEnabled(true);
     m_pauseAction->setEnabled(false);
     m_stopAction->setEnabled(true);
-    statusBar()->showMessage("Paused.");
+    statusBar()->showMessage(tr("Paused."));
 }
 
 void MainWindow::stop()
@@ -843,7 +843,7 @@ void MainWindow::stop()
     m_pauseAction->setEnabled(false);
     m_stopAction->setEnabled(false);
     updatePlayAvailability();
-    statusBar()->showMessage("Stopped.");
+    statusBar()->showMessage(tr("Stopped."));
 }
 
 void MainWindow::scrollToCartIfOffscreen()
@@ -897,7 +897,7 @@ bool MainWindow::advanceSimulationStep()
     const std::optional<LayerCell> next = nextRailCell(*m_simulationCart);
     if (!next.has_value()) {
         stop();
-        statusBar()->showMessage("Playback stopped at the end of the railway track.");
+        statusBar()->showMessage(tr("Playback stopped at the end of the railway track."));
         return false;
     }
 
@@ -1008,14 +1008,14 @@ bool MainWindow::loadLayoutFromPath(const QString& path, QString* error)
 void MainWindow::importMidi()
 {
     if (m_stepTimer.isActive()) {
-        statusBar()->showMessage("Stop playback before importing MIDI.");
+        statusBar()->showMessage(tr("Stop playback before importing MIDI."));
         return;
     }
     if (!m_model.items().isEmpty()) {
         const auto answer = QMessageBox::question(
             this,
-            "Import MIDI",
-            "O mapa atual será substituído pela pista gerada. Continuar?",
+            tr("Import MIDI"),
+            tr("The current map will be replaced by the generated track. Continue?"),
             QMessageBox::Yes | QMessageBox::No,
             QMessageBox::No);
         if (answer != QMessageBox::Yes) {
@@ -1029,8 +1029,8 @@ void MainWindow::importMidi()
         return;
     }
 
-    QProgressDialog progress("Aplicando a pista no Planner…", QString(), 0, 0, this);
-    progress.setWindowTitle("Aplicar no Planner");
+    QProgressDialog progress(tr("Applying the track to the Planner…"), QString(), 0, 0, this);
+    progress.setWindowTitle(tr("Apply to Planner"));
     progress.setWindowModality(Qt::ApplicationModal);
     progress.setCancelButton(nullptr);
     progress.setMinimumDuration(0);
@@ -1050,8 +1050,8 @@ void MainWindow::importMidi()
         };
         const Built built = runWithBusyProgress<Built>(
             this,
-            "Aplicar no Planner",
-            "Montando o mapa da pista gerada…",
+            tr("Apply to Planner"),
+            tr("Building the map of the generated track…"),
             [layout]() {
                 Built result;
                 result.ok = buildGridModelFromLayout(layout, &result.model, &result.error);
@@ -1059,40 +1059,40 @@ void MainWindow::importMidi()
             });
         if (!built.ok) {
             progress.close();
-            QMessageBox::warning(this, "Falha ao importar MIDI", built.error);
+            QMessageBox::warning(this, tr("MIDI import failed"), built.error);
             return;
         }
         nextModel = std::move(built.model);
     }
 
     installGridModel(std::move(nextModel), wizard.result.layout, true);
-    statusBar()->showMessage("Pista importada do MIDI.");
+    statusBar()->showMessage(tr("Track imported from MIDI."));
 }
 
 void MainWindow::exportLayout()
 {
-    const QString path = QFileDialog::getSaveFileName(this, "Export Layout", QString(), "Pokopia track (*.pktrack.json);;JSON (*.json)");
+    const QString path = QFileDialog::getSaveFileName(this, tr("Export Layout"), QString(), tr("Pokopia track (*.pktrack.json);;JSON (*.json)"));
     if (path.isEmpty()) {
         return;
     }
 
     QSaveFile file(path);
     if (!file.open(QIODevice::WriteOnly)) {
-        QMessageBox::warning(this, "Export Failed", "Could not open the file for writing.");
+        QMessageBox::warning(this, tr("Export Failed"), tr("Could not open the file for writing."));
         return;
     }
     file.write(QJsonDocument(layoutJson()).toJson(QJsonDocument::Indented));
     if (!file.commit()) {
-        QMessageBox::warning(this, "Export Failed", "Could not save the file.");
+        QMessageBox::warning(this, tr("Export Failed"), tr("Could not save the file."));
         return;
     }
     m_model.setDirty(false);
-    statusBar()->showMessage("Layout exported.");
+    statusBar()->showMessage(tr("Layout exported."));
 }
 
 void MainWindow::exportMapAsPng()
 {
-    const QString path = QFileDialog::getSaveFileName(this, "Export Map as PNG", QString(), "PNG Image (*.png)");
+    const QString path = QFileDialog::getSaveFileName(this, tr("Export Map as PNG"), QString(), tr("PNG Image (*.png)"));
     if (path.isEmpty()) {
         return;
     }
@@ -1111,10 +1111,10 @@ void MainWindow::exportMapAsPng()
     if (layerCount == 1) {
         const QImage image = m_canvas->renderLayerToImage(0, options);
         if (image.isNull() || !image.save(path, "PNG")) {
-            QMessageBox::warning(this, "Export Failed", "Could not save the PNG image.");
+            QMessageBox::warning(this, tr("Export Failed"), "Could not save the PNG image.");
             return;
         }
-        statusBar()->showMessage("Map exported as PNG.");
+        statusBar()->showMessage(tr("Map exported as PNG."));
         return;
     }
 
@@ -1129,47 +1129,47 @@ void MainWindow::exportMapAsPng()
         const QString layerPath = QStringLiteral("%1/%2_layer%3.%4").arg(dir, baseName).arg(layer).arg(suffix);
         const QImage image = m_canvas->renderLayerToImage(layer, options);
         if (image.isNull() || !image.save(layerPath, "PNG")) {
-            QMessageBox::warning(this, "Export Failed", QStringLiteral("Could not save layer %1.").arg(layer));
+            QMessageBox::warning(this, tr("Export Failed"), tr("Could not save layer %1.").arg(layer));
             return;
         }
         ++saved;
     }
-    statusBar()->showMessage(QStringLiteral("Exported %1 map layer(s) as PNG.").arg(saved));
+    statusBar()->showMessage(tr("Exported %n map layer(s) as PNG.", nullptr, saved));
 }
 
 void MainWindow::importLayout()
 {
     if (m_model.isDirty()) {
-        const auto answer = QMessageBox::question(this, "Discard Unsaved Changes?", "Discard unsaved changes and import another layout?");
+        const auto answer = QMessageBox::question(this, tr("Discard Unsaved Changes?"), tr("Discard unsaved changes and import another layout?"));
         if (answer != QMessageBox::Yes) {
             return;
         }
     }
 
-    const QString path = QFileDialog::getOpenFileName(this, "Import Layout", QString(), "Pokopia track (*.pktrack.json);;JSON (*.json)");
+    const QString path = QFileDialog::getOpenFileName(this, tr("Import Layout"), QString(), tr("Pokopia track (*.pktrack.json);;JSON (*.json)"));
     if (path.isEmpty()) {
         return;
     }
 
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly)) {
-        QMessageBox::warning(this, "Import Failed", "Could not open the file.");
+        QMessageBox::warning(this, tr("Import Failed"), tr("Could not open the file."));
         return;
     }
 
     QJsonParseError parseError;
     const QJsonDocument document = QJsonDocument::fromJson(file.readAll(), &parseError);
     if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
-        QMessageBox::warning(this, "Import Failed", "The file is not valid JSON.");
+        QMessageBox::warning(this, tr("Import Failed"), tr("The file is not valid JSON."));
         return;
     }
 
     QString error;
     if (!loadLayoutJson(document.object(), &error)) {
-        QMessageBox::warning(this, "Import Failed", error);
+        QMessageBox::warning(this, tr("Import Failed"), error);
         return;
     }
-    statusBar()->showMessage("Layout imported.");
+    statusBar()->showMessage(tr("Layout imported."));
 }
 
 

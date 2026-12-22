@@ -479,7 +479,7 @@ void GridCanvas::drawBooBox(QPainter& painter, QRect rect) const
     painter.setPen(QPen(QColor("#333333"), 2));
     painter.drawLine(rect.center().x(), rect.top() + 4, rect.center().x(), rect.bottom() - 4);
     painter.setFont(QFont("Arial", 7, QFont::Bold));
-    painter.drawText(rect, Qt::AlignCenter, "BOO");
+    painter.drawText(rect, Qt::AlignCenter, tr("BOO"));
     painter.restore();
 }
 
@@ -503,7 +503,7 @@ void GridCanvas::drawBigDrum(QPainter& painter, const Item& item, const QRect& b
     painter.setBrush(QColor("#f6d186"));
     painter.drawEllipse(drum);
     painter.setFont(QFont("Arial", 7, QFont::Bold));
-    painter.drawText(drum, Qt::AlignCenter, "DRUM");
+    painter.drawText(drum, Qt::AlignCenter, tr("DRUM"));
     painter.restore();
 }
 
@@ -652,7 +652,7 @@ void GridCanvas::drawWarnings(QPainter& painter, const QRect& bounds, int layer,
     painter.setFont(QFont("Arial", 8));
     const QRect textRect(panelRect.left() + 40, panelRect.top(), panelRect.width() - 48, panelRect.height());
     painter.drawText(textRect, Qt::AlignVCenter | Qt::TextWordWrap,
-        "Feixes acionados de frente pelo carrinho podem disparar antes dos demais no jogo.");
+        tr("Beams hit head-on by the cart may fire before the others in game."));
     painter.restore();
 }
 
@@ -791,6 +791,6 @@ void GridCanvas::drawMapNorthIndicator(QPainter& painter, const QSize& canvasSiz
     painter.rotate(-directionToRotation(m_mapNorth) * 90.0);
     painter.setPen(QColor("#333333"));
     painter.setFont(QFont("Arial", 8, QFont::Bold));
-    painter.drawText(QRect(-20, 6, 40, 14), Qt::AlignCenter, "N");
+    painter.drawText(QRect(-20, 6, 40, 14), Qt::AlignCenter, tr("N", "Compass: north"));
     painter.restore();
 }

@@ -115,8 +115,8 @@ void TestPktracks::midiMapCoversPlayableRange()
 {
     for (int midi = 48; midi <= 73; ++midi) {
         const auto mat = matForMidi(midi);
-        QVERIFY2(mat.has_value(), qPrintable(QString("sem tapete para %1").arg(midi)));
-        // O tapete com essa rotação precisa tocar exatamente essa nota.
+        QVERIFY2(mat.has_value(), qPrintable(QString("no mat for %1").arg(midi)));
+        // The mat with this rotation must play exactly this note.
         QCOMPARE(playedMidiForItem(mat->first, mat->second, Direction::North), midi);
     }
     QVERIFY(!matForMidi(47).has_value());
@@ -133,29 +133,29 @@ void TestPktracks::foldKeepsRange()
 
 void TestPktracks::foldPreservesPhraseContour()
 {
-    // Pico acima de C#5: a frase inteira desce uma oitava em vez de só o pico.
+    // Peak above C#5: the whole phrase moves down an octave instead of just the peak.
     const QVector<int> pitches = {65, 68, 72, 76, 72, 68};
     const QVector<double> starts = {0, 120, 240, 360, 480, 600};
     const QVector<double> durs = {100, 100, 100, 100, 100, 100};
     QCOMPARE(mapPitchesToPlayableRange(pitches, starts, durs, 1000.0),
              QVector<int>({53, 56, 60, 64, 60, 56}));
 
-    // Frase larga demais para um único deslocamento: depois do teto, continua
-    // na oitava dobrada em vez de voltar a pular.
+    // Phrase too wide for a single shift: past the cap, it stays on the folded
+    // octave instead of jumping back.
     const QVector<int> wide = {48, 60, 72, 76, 72};
     const QVector<double> wideStarts = {0, 120, 240, 360, 480};
     const QVector<double> wideDurs = {100, 100, 100, 100, 100};
     QCOMPARE(mapPitchesToPlayableRange(wide, wideStarts, wideDurs, 1000.0),
              QVector<int>({48, 60, 72, 64, 60}));
 
-    // Nota isolada fora do range continua na dobra ingênua.
+    // An isolated out-of-range note still gets the naive fold.
     QCOMPARE(mapPitchesToPlayableRange({84}, {0.0}, {100.0}, 1000.0), QVector<int>({72}));
     QCOMPARE(mapPitchesToPlayableRange({30}, {0.0}, {100.0}, 1000.0), QVector<int>({54}));
 }
 
 void TestPktracks::foldResetsRegisterAfterRest()
 {
-    // Clímax dobrado, depois silêncio de frase: o registro volta ao natural.
+    // Folded climax, then a phrase rest: the register returns to natural.
     const QVector<int> pitches = {72, 76, 60};
     const QVector<double> starts = {0.0, 120.0, 3000.0};
     const QVector<double> durs = {100.0, 100.0, 100.0};
@@ -165,8 +165,8 @@ void TestPktracks::foldResetsRegisterAfterRest()
 
 void TestPktracks::foldSplitsLongPhraseIntoWindows()
 {
-    // Frase contínua que não cabe num único offset: gap=500ms → janela=1000ms.
-    // Janela 1 (aguda) desce −24; janela 2 recomeça no registro natural.
+    // Continuous phrase that doesn't fit a single offset: gap=500ms → window=1000ms.
+    // Window 1 (high) goes down −24; window 2 restarts in the natural register.
     const QVector<int> pitches = {72, 84, 96, 55, 57};
     const QVector<double> starts = {0.0, 250.0, 500.0, 1100.0, 1300.0};
     const QVector<double> durs = {100.0, 100.0, 100.0, 100.0, 100.0};
@@ -176,13 +176,13 @@ void TestPktracks::foldSplitsLongPhraseIntoWindows()
 
 void TestPktracks::foldMapsChordAsBlock()
 {
-    // Duas notas no mesmo onset (±15 ms): compartilham o delta do topo.
+    // Two notes on the same onset (±15 ms): they share the top note's delta.
     const QVector<int> pitches = {36, 48, 60};
     const QVector<double> starts = {0.0, 8.0, 300.0};
     const QVector<double> durs = {100.0, 100.0, 100.0};
     const QVector<int> mapped = mapPitchesToPlayableRange(pitches, starts, durs, 1000.0);
     QCOMPARE(mapped.size(), 3);
-    // Acorde 36+48 sobe +12 em bloco → 48+60 (intervalo 12 preservado).
+    // Chord 36+48 moves up +12 as a block → 48+60 (interval of 12 preserved).
     QCOMPARE(mapped[0], 48);
     QCOMPARE(mapped[1], 60);
     QCOMPARE(mapped[1] - mapped[0], 12);
@@ -216,7 +216,7 @@ void TestPktracks::assignSuggestedRolesPrefersHighTessitura()
     QCOMPARE(tracks[1].suggestedRole, TrackRole::Melody);
     QCOMPARE(tracks[2].suggestedRole, TrackRole::Percussion);
 
-    // Empate de avgMidi: nome Piano vence a faixa sem nome melódico.
+    // avgMidi tie: the Piano name beats the track without a melodic name.
     QVector<MidiTrackInfo> tied(2);
     tied[0].index = 0;
     tied[0].name = "Strings";
@@ -270,7 +270,7 @@ void TestPktracks::suggestGridDivisorPrefersCoarseWhenAligned()
 {
     MidiSong song;
     song.ppq = 480;
-    // Onsets só em colcheias (ppq/2): grade 1/8 basta.
+    // Onsets only on eighth notes (ppq/2): a 1/8 grid is enough.
     for (int i = 0; i < 16; ++i) {
         song.notes.push_back(MidiNote{0, 0, 60, 100, i * 240L, 100, 0.0, 100.0});
     }
@@ -281,7 +281,7 @@ void TestPktracks::suggestGridDivisorDetectsSixteenths()
 {
     MidiSong song;
     song.ppq = 480;
-    // Onsets em semicolcheias (ppq/4): precisa de 1/16.
+    // Onsets on sixteenth notes (ppq/4): needs 1/16.
     for (int i = 0; i < 32; ++i) {
         song.notes.push_back(MidiNote{0, 0, 60, 100, i * 120L, 50, 0.0, 50.0});
     }
@@ -292,7 +292,7 @@ void TestPktracks::suggestGridDivisorDetectsTriplets()
 {
     MidiSong song;
     song.ppq = 480;
-    // Onsets em tercinas de colcheia (ppq/3).
+    // Onsets on eighth-note triplets (ppq/3).
     for (int i = 0; i < 24; ++i) {
         song.notes.push_back(MidiNote{0, 0, 60, 100, i * 160L, 50, 0.0, 50.0});
     }
@@ -301,14 +301,14 @@ void TestPktracks::suggestGridDivisorDetectsTriplets()
 
 void TestPktracks::suggestTransposeWeightsMelody()
 {
-    // Contagem bruta favorece o acompanhamento grave (+12); com pesos a
-    // melodia aguda vence (−12) porque Melodia=4 × notas > Acomp.=1 × notas.
+    // A raw count favors the low accompaniment (+12); with weights the high
+    // melody wins (−12) because Melody=4 × notes > Accomp.=1 × notes.
     QVector<MidiNote> notes;
     for (int i = 0; i < 10; ++i) {
         notes.push_back(MidiNote{0, 0, 36, 100, i * 10L, 5, 0.0, 5.0}); // acc
     }
     for (int i = 0; i < 5; ++i) {
-        // 85: só −12 (→73) cabe; −11 (→74) fica fora — evita empate de score.
+        // 85: only −12 (→73) fits; −11 (→74) is out — avoids a score tie.
         notes.push_back(MidiNote{1, 0, 85, 100, i * 10L, 5, 0.0, 5.0});
     }
     const int unweighted = suggestTranspose(notes, {0, 1});
@@ -317,7 +317,7 @@ void TestPktracks::suggestTransposeWeightsMelody()
     roles.insert(1, TrackRole::Melody);
     const int weighted = suggestTranspose(notes, {0, 1}, roles);
     QCOMPARE(unweighted, 12);
-    // Pico 85: prefere pousar em C5 (84→72) a enfiar 73 sem dobra.
+    // Peak 85: prefers landing on C5 (84→72) over squeezing in 73 unfolded.
     QVERIFY(weighted < 0);
     const int foldedPeak = [](int midi) {
         while (midi < 48) {
@@ -333,7 +333,7 @@ void TestPktracks::suggestTransposeWeightsMelody()
 
 void TestPktracks::suggestTransposePrefersMelodyNearC5()
 {
-    // 4 hands no ataque: 88/76/64/52. t=-4 → 84/72 (C5); t=-11 → 65 (F4).
+    // 4 hands on the attack: 88/76/64/52. t=-4 → 84/72 (C5); t=-11 → 65 (F4).
     QVector<MidiNote> notes;
     for (int i = 0; i < 24; ++i) {
         notes.push_back(MidiNote{0, 0, 88, 100, i * 10L, 5, 0.0, 5.0});
@@ -352,7 +352,7 @@ void TestPktracks::suggestTransposePrefersMelodyNearC5()
 
 void TestPktracks::suggestGridBpmUsesCodaFinalTempo()
 {
-    // Como o Tico-Tico: ~104 bpm quase toda a peça, 70 só no coda.
+    // Like Tico-Tico: ~104 bpm for almost the whole piece, 70 only in the coda.
     MidiSong song;
     song.initialBpm = 104.0;
     song.totalMs = 100000.0;
@@ -362,7 +362,7 @@ void TestPktracks::suggestGridBpmUsesCodaFinalTempo()
     };
     QCOMPARE(suggestGridBpm(song), 70.0);
 
-    // Mudança no meio → segmento mais longo.
+    // Change in the middle → longest segment.
     song.tempoChanges = {
         MidiTempoChange{0, 0.0, 120.0},
         MidiTempoChange{1000, 20000.0, 90.0},
@@ -408,9 +408,9 @@ void TestPktracks::quantizeOuterVoicesOnlyKeepsExtremes()
 
 void TestPktracks::quantizeOuterVoicesKeepsOctaveDoubling()
 {
-    // Tico-Tico: 4 oitavas no ataque + baixo que depois desce a 28.
-    // A dobra por frase do grave inteiro subiria +24 e viraria uníssono;
-    // max+min + dobra nota a nota no grave → 72 e 48.
+    // Tico-Tico: 4 octaves on the attack + a bass that later goes down to 28.
+    // Folding the whole low voice by phrase would go up +24 and become unison;
+    // max+min + note-by-note folding on the low voice → 72 and 48.
     MidiSong song;
     song.ppq = 480;
     song.initialBpm = 70.0;
@@ -452,7 +452,7 @@ void TestPktracks::quantizeOuterVoicesKeepsOctaveDoubling()
 
 void TestPktracks::quantizeDoesNotFoldBassAboveMelody()
 {
-    // Melodia no chão do range (50); baixo 45 dobra para 57 e ficaria acima.
+    // Melody at the bottom of the range (50); bass 45 folds to 57 and would sit above.
     MidiSong song;
     song.ppq = 480;
     song.initialBpm = 120.0;
@@ -484,7 +484,7 @@ void TestPktracks::suggestUniqueBarRangesSkipsRepeats()
     MidiSong song;
     song.ppq = 480;
     song.initialBpm = 120.0;
-    // 4 compassos de tema + 4 de reprise idêntica + 2 novos.
+    // 4 bars of theme + 4 of identical reprise + 2 new ones.
     const QVector<QVector<int>> theme = {
         {60, 61, 62, 63},
         {64, 65, 66, 67},
@@ -513,7 +513,7 @@ void TestPktracks::suggestUniqueBarRangesSkipsRepeats()
     for (const auto& r : ranges) {
         kept += r.second - r.first;
     }
-    // Tema + material novo (~60%); a reprise de 4 compassos some.
+    // Theme + new material (~60%); the 4-bar reprise goes away.
     QVERIFY(kept < song.totalMs * 0.75);
     QVERIFY(kept > song.totalMs * 0.45);
 }
@@ -530,8 +530,8 @@ void TestPktracks::suggestUniqueBarRangesKeepsShortEchoes()
         {57, 55, 53, 52},
         {60, 64, 67, 72},
         {71, 69, 67, 65},
-        {64, 62, 60, 59}, // eco de 2
-        {57, 55, 53, 52}, // eco de 3
+        {64, 62, 60, 59}, // 2-bar echo
+        {57, 55, 53, 52}, // 3-bar echo
     };
     for (int bar = 0; bar < bars.size(); ++bar) {
         for (int i = 0; i < bars[bar].size(); ++i) {
@@ -546,7 +546,7 @@ void TestPktracks::suggestUniqueBarRangesKeepsShortEchoes()
     for (const auto& r : ranges) {
         kept += r.second - r.first;
     }
-    // Eco interno de 2 compassos não é reprise: a forma inteira permanece.
+    // An internal 2-bar echo is not a reprise: the whole form stays.
     QVERIFY(kept > song.totalMs * 0.90);
 }
 
@@ -573,7 +573,7 @@ void TestPktracks::suggestUniqueBarRangesKeepsBridgeAfterReprise()
     for (int bar = 0; bar < 4; ++bar) {
         addBar(4 + bar, theme[bar]);
     }
-    addBar(8, theme[2]); // ponte de 2 compassos (como Tico 47–48)
+    addBar(8, theme[2]); // 2-bar bridge (like Tico 47–48)
     addBar(9, theme[3]);
     addBar(10, {72, 74, 76, 79});
     song.totalMs = 11 * 4 * (60000.0 / 120.0);
@@ -583,7 +583,7 @@ void TestPktracks::suggestUniqueBarRangesKeepsBridgeAfterReprise()
     for (const auto& r : ranges) {
         kept += r.second - r.first;
     }
-    // Reprise 4–7 some; ponte (9) e o material novo (10) ficam, com o tema.
+    // Reprise 4–7 goes away; the bridge (9) and new material (10) stay, with the theme.
     QVERIFY(kept > song.totalMs * 0.45);
     QVERIFY(kept < song.totalMs * 0.75);
 }
@@ -593,7 +593,7 @@ void TestPktracks::suggestUniqueBarsDropsTicoRepriseTails()
     const QString midiPath = QStringLiteral(
         "D:/Downloads/Telegram Desktop/Tico_Tico_no_fub_for__Hands__1781297373595.mid");
     if (!QFile::exists(midiPath)) {
-        QSKIP("MIDI do Tico-Tico não encontrado");
+        QSKIP("Tico-Tico MIDI file not found");
     }
     MidiSong song;
     QString error;
@@ -605,8 +605,8 @@ void TestPktracks::suggestUniqueBarsDropsTicoRepriseTails()
         }
     }
     const QVector<int> bars = suggestUniqueBars(song, enabled, 4);
-    // Forma A+B+C+final; sem rabos 16/49/56. O fuzzy fingerprint pode
-    // absorver a ponte 48 quando ela é ~igual a material anterior.
+    // Form A+B+C+ending; without tails 16/49/56. The fuzzy fingerprint may
+    // absorb bridge 48 when it is ~equal to earlier material.
     QVERIFY(!bars.contains(16));
     QVERIFY(!bars.contains(49));
     QVERIFY(!bars.contains(56));
@@ -636,7 +636,7 @@ void TestPktracks::barTicksUsesTimeSignature()
     song.timeSignatureNumerator = 2;
     song.timeSignatureDenominator = 4;
     QCOMPARE(barTicksForSong(song), 960L);
-    QCOMPARE(sectionBarTicksForSong(song), 1920L); // hipermedida para reprises
+    QCOMPARE(sectionBarTicksForSong(song), 1920L); // hypermeasure for reprises
 }
 
 void TestPktracks::suggestUniqueBarsToleratesSmallVariation()
@@ -656,11 +656,11 @@ void TestPktracks::suggestUniqueBarsToleratesSmallVariation()
             song.notes.push_back(MidiNote{0, 0, midi, 100, tick, 50, 0.0, 50.0});
         }
     };
-    // Tema 0–3 e material 4–7 (conteúdos distintos).
+    // Theme 0–3 and material 4–7 (distinct contents).
     for (int bar = 0; bar < 8; ++bar) {
         addBarContent(bar, bar, -1);
     }
-    // Reprise 8–11 ≈ tema 0–3 (distância 8); bar 9 tem 1 célula diferente.
+    // Reprise 8–11 ≈ theme 0–3 (distance 8); bar 9 has 1 differing cell.
     for (int bar = 0; bar < 4; ++bar) {
         addBarContent(8 + bar, bar, bar == 1 ? 4 : -1);
     }
@@ -680,7 +680,7 @@ void TestPktracks::quantizeDropsOrnaments()
     song.ppq = 480;
     song.initialBpm = 120.0;
     song.totalMs = 1000.0;
-    // Nota normal no grid + grace fora do grid (tick 30, dur 20).
+    // Regular on-grid note + off-grid grace note (tick 30, dur 20).
     song.notes = {
         MidiNote{0, 0, 72, 100, 0, 120, 0.0, 100.0},
         MidiNote{0, 0, 74, 40, 30, 20, 62.0, 10.0},
@@ -700,19 +700,19 @@ void TestPktracks::quantizeDropsOrnaments()
 
 void TestPktracks::quantizeSkylinePrefersLouderTop()
 {
-    // Acompanhamento fraco acima da melodia forte: skyline escolhe a melodia.
+    // Weak accompaniment above a strong melody: skyline picks the melody.
     MidiSong song;
     song.ppq = 480;
     song.totalMs = 500.0;
     song.notes = {
-        MidiNote{0, 0, 67, 110, 0, 200, 0.0, 200.0}, // melodia
-        MidiNote{1, 0, 72, 30, 0, 40, 0.0, 40.0},    // arpejo fraco acima
-        MidiNote{2, 0, 48, 90, 0, 200, 0.0, 200.0},  // baixo
+        MidiNote{0, 0, 67, 110, 0, 200, 0.0, 200.0}, // melody
+        MidiNote{1, 0, 72, 30, 0, 40, 0.0, 40.0},    // weak arpeggio above
+        MidiNote{2, 0, 48, 90, 0, 200, 0.0, 200.0},  // bass
     };
     ImportProfile profile;
     profile.gridDivisor = 4;
     profile.outerVoicesOnly = true;
-    profile.dropOrnaments = false; // duração do arpejo pode ser < meio step
+    profile.dropOrnaments = false; // the arpeggio's duration may be < half a step
     profile.mergePedalRepeats = false;
     profile.tracks = {
         TrackImportSettings{0, true, 0, TrackRole::Melody},
@@ -736,7 +736,7 @@ void TestPktracks::quantizeMergesPedalRepeats()
     song.ppq = 480;
     song.initialBpm = 120.0;
     song.totalMs = 2000.0;
-    // Melodia muda + baixo pedal na mesma altura em 8 steps.
+    // Changing melody + pedal bass on the same pitch over 8 steps.
     for (int i = 0; i < 8; ++i) {
         song.notes.push_back(MidiNote{0, 0, 72 - (i % 3), 100, i * 120L, 100, i * 125.0, 100.0});
         song.notes.push_back(MidiNote{1, 0, 48, 100, i * 120L, 100, i * 125.0, 100.0});
@@ -761,7 +761,7 @@ void TestPktracks::quantizeMergesPedalRepeats()
             }
         }
     }
-    // Pedal 48 só a cada tempo (2 hits em 8 steps), melodia intacta.
+    // Pedal 48 only once per beat (2 hits in 8 steps), melody intact.
     QCOMPARE(bassHits, 2);
     QVERIFY(quantized.steps.size() >= 6);
 }
@@ -772,7 +772,7 @@ void TestPktracks::suggestBarGridOffsetAlignsHumanized()
     song.ppq = 480;
     song.timeSignatureNumerator = 4;
     song.timeSignatureDenominator = 4;
-    // Ataques humanizados perto do tempo 1 (tick 480), não do 0.
+    // Humanized attacks close to beat 1 (tick 480), not 0.
     for (int bar = 0; bar < 4; ++bar) {
         const long down = bar * 1920L + 480L;
         song.notes.push_back(MidiNote{0, 0, 60, 100, down - 12, 100, 0.0, 100.0});
@@ -790,7 +790,7 @@ void TestPktracks::quantizeCollapsesOctaveDoubles()
     song.totalMs = 500.0;
     song.notes = {
         MidiNote{0, 0, 72, 110, 0, 200, 0.0, 200.0},
-        MidiNote{0, 0, 60, 90, 0, 200, 0.0, 200.0},  // +12 abaixo
+        MidiNote{0, 0, 60, 90, 0, 200, 0.0, 200.0},  // +12 below
         MidiNote{1, 0, 48, 100, 0, 200, 0.0, 200.0},
     };
     ImportProfile profile;
@@ -815,14 +815,14 @@ void TestPktracks::quantizeCollapsesOctaveDoubles()
 
 void TestPktracks::quantizeOuterVoicesPrefersMelodyAndBassRoles()
 {
-    // Acompanhamento acima da melodia: com papéis, o topo vem da Melodia.
+    // Accompaniment above the melody: with roles, the top comes from the Melody.
     MidiSong song;
     song.ppq = 480;
     song.totalMs = 500.0;
     song.notes = {
-        MidiNote{0, 0, 67, 100, 0, 200, 0.0, 200.0}, // melodia
-        MidiNote{1, 0, 79, 100, 0, 200, 0.0, 200.0}, // acomp. acima
-        MidiNote{2, 0, 48, 100, 0, 200, 0.0, 200.0}, // baixo
+        MidiNote{0, 0, 67, 100, 0, 200, 0.0, 200.0}, // melody
+        MidiNote{1, 0, 79, 100, 0, 200, 0.0, 200.0}, // accomp. above
+        MidiNote{2, 0, 48, 100, 0, 200, 0.0, 200.0}, // bass
     };
     ImportProfile profile;
     profile.outerVoicesOnly = true;
@@ -869,13 +869,13 @@ void TestPktracks::quantizeMergesAndDedupes()
     song.ppq = 480;
     song.initialBpm = 120.0;
     song.totalMs = 5000.0;
-    // Duas faixas com a mesma nota no mesmo instante + notas isoladas fora do range.
-    // Grade: ticksPerStep = 480/4 = 120 → steps 0, 20, 32.
+    // Two tracks with the same note at the same instant + isolated out-of-range notes.
+    // Grid: ticksPerStep = 480/4 = 120 → steps 0, 20, 32.
     song.notes = {
         MidiNote{0, 0, 60, 100, 0, 100, 0.0, 100.0},
         MidiNote{1, 1, 60, 100, 0, 100, 0.0, 100.0},
-        MidiNote{0, 0, 84, 100, 2400, 100, 2500.0, 100.0}, // 84 dobra para 72
-        MidiNote{1, 1, 30, 100, 3840, 100, 4000.0, 100.0}, // 30 dobra para 54
+        MidiNote{0, 0, 84, 100, 2400, 100, 2500.0, 100.0}, // 84 folds to 72
+        MidiNote{1, 1, 30, 100, 3840, 100, 4000.0, 100.0}, // 30 folds to 54
     };
 
     ImportProfile profile;
@@ -887,7 +887,7 @@ void TestPktracks::quantizeMergesAndDedupes()
     };
 
     const QuantizedSong quantized = quantizeSong(song, profile);
-    QCOMPARE(quantized.steps.value(0).size(), 1); // dedupe da nota 60
+    QCOMPARE(quantized.steps.value(0).size(), 1); // note 60 deduplicated
     QCOMPARE(quantized.steps.value(0).first().priority, 0);
     QCOMPARE(quantized.steps.value(20).first().midi, 72);
     QCOMPARE(quantized.steps.value(32).first().midi, 54);
@@ -900,7 +900,7 @@ void TestPktracks::quantizePreservesMelodyContour()
     song.ppq = 480;
     song.initialBpm = 120.0;
     song.totalMs = 2000.0;
-    // Semicolcheias em ticks; msPerTile não define a grade.
+    // Sixteenth notes in ticks; msPerTile does not define the grid.
     song.notes = {
         MidiNote{0, 0, 65, 100, 0, 100, 0.0, 100.0},
         MidiNote{0, 0, 68, 100, 120, 100, 125.0, 100.0},
@@ -910,7 +910,7 @@ void TestPktracks::quantizePreservesMelodyContour()
         MidiNote{0, 0, 68, 100, 600, 100, 625.0, 100.0},
     };
     ImportProfile profile;
-    profile.msPerTile = 214; // playback lento não deve fundir steps
+    profile.msPerTile = 214; // slow playback must not merge steps
     profile.gridDivisor = 4;
     profile.tracks = {TrackImportSettings{0, true, 0, TrackRole::Melody}};
 
@@ -927,7 +927,7 @@ void TestPktracks::quantizeUsesGlobalTranspose()
     MidiSong song;
     song.totalMs = 500.0;
     song.notes = {
-        MidiNote{0, 0, 72, 100, 0, 100, 0.0, 100.0}, // +12 → 84 → dobra para 72
+        MidiNote{0, 0, 72, 100, 0, 100, 0.0, 100.0}, // +12 → 84 → folds to 72
     };
     ImportProfile profile;
     profile.msPerTile = 125;
@@ -946,10 +946,10 @@ void TestPktracks::quantizeRangesConcatenate()
     song.ppq = 480;
     song.initialBpm = 120.0;
     song.totalMs = 10000.0;
-    // 120 bpm: 1 ms → 0.96 ticks; notas em 0 ms e 8000 ms.
+    // 120 bpm: 1 ms → 0.96 ticks; notes at 0 ms and 8000 ms.
     song.notes = {
         MidiNote{0, 0, 60, 100, 0, 100, 0.0, 100.0},
-        MidiNote{0, 0, 62, 100, 4800, 100, 5000.0, 100.0}, // fora dos trechos
+        MidiNote{0, 0, 62, 100, 4800, 100, 5000.0, 100.0}, // outside the ranges
         MidiNote{0, 0, 64, 100, 7680, 100, 8000.0, 100.0},
     };
     ImportProfile profile;
@@ -961,7 +961,7 @@ void TestPktracks::quantizeRangesConcatenate()
     const QuantizedSong quantized = quantizeSong(song, profile);
     QCOMPARE(quantized.totalNotes, 2);
     QVERIFY(quantized.steps.contains(0));
-    // 1º trecho: 0..960 ticks → 8 steps; 2º: tick 7680 com âncora 7584 → step local 1
+    // 1st range: 0..960 ticks → 8 steps; 2nd: tick 7680 with anchor 7584 → local step 1
     QVERIFY(quantized.steps.contains(8 + 1));
 }
 
@@ -972,7 +972,7 @@ void TestPktracks::quantizeMsPerTileDoesNotChangeSteps()
     song.initialBpm = 104.0;
     song.totalMs = 2000.0;
     for (int i = 0; i < 8; ++i) {
-        const long tick = i * 120L; // semicolcheias
+        const long tick = i * 120L; // sixteenth notes
         song.notes.push_back(MidiNote{0, 0, 72 - i, 100, tick, 60, i * 144.0, 60.0});
     }
     ImportProfile a;
@@ -1006,8 +1006,8 @@ void TestPktracks::quantizationPreviewStats()
     });
     song.totalNotes = 3 + 1 + 7;
     song.dropped = {
-        DroppedNote{1, 72, "acima do máximo de notas por step"},
-        DroppedNote{3, 74, "fora do range C3..C#5"},
+        DroppedNote{1, 72, DropReason::AboveNoteCap},
+        DroppedNote{3, 74, DropReason::OutOfRange},
     };
 
     const QuantizationPreviewStats stats = buildQuantizationPreviewStats(song, 125, 6);
@@ -1019,8 +1019,8 @@ void TestPktracks::quantizationPreviewStats()
     QCOMPARE(stats.stepsOverCap, 1);
     QCOMPARE(stats.durationSeconds, 0.625);
     QCOMPARE(stats.notesPerStep, (QVector<int>{3, 0, 1, 0, 7}));
-    QCOMPARE(stats.dropsByReason.value("acima do máximo de notas por step"), 1);
-    QCOMPARE(stats.dropsByReason.value("fora do range C3..C#5"), 1);
+    QCOMPARE(stats.dropsByReason.value(DropReason::AboveNoteCap), 1);
+    QCOMPARE(stats.dropsByReason.value(DropReason::OutOfRange), 1);
     QVERIFY(stats.polyStepPercent > 50.0);
     QVERIFY(stats.avgTopMidi > 0.0);
 }
@@ -1048,7 +1048,7 @@ void TestPktracks::linearGenerationMatchesSimulation()
 
 void TestPktracks::linearPolyphonyUsesPinwheelChain()
 {
-    // 7 notas num único step: 4 num lado (3 slots + cadeia) e 3 no outro.
+    // 7 notes in a single step: 4 on one side (3 slots + chain) and 3 on the other.
     QMap<int, QVector<int>> steps;
     steps[0] = {48, 50, 52, 53, 55, 57, 59};
     const QuantizedSong song = songFromSteps(steps);
@@ -1079,7 +1079,7 @@ void TestPktracks::pinwheelDepthZeroDropsInsteadOfChaining()
     const GenerationResult result = generateTrack(song, profile);
     QVERIFY2(result.ok, qPrintable(result.error));
     QCOMPARE(result.stats.pinwheels, 0);
-    // Cada lado comporta 3 notas (atrás L0, atrás L1, âncora L1) sem cadeia.
+    // Each side holds 3 notes (behind L0, behind L1, anchor L1) without a chain.
     QCOMPARE(result.stats.placedNotes, 6);
     QCOMPARE(result.dropped.size(), 2);
 }
@@ -1091,7 +1091,7 @@ void TestPktracks::rectangularGenerationLoops()
         steps[s] = {48 + (s % 24)};
     }
     QuantizedSong song = songFromSteps(steps);
-    song.lastStep = 39; // período par de 40 steps
+    song.lastStep = 39; // even period of 40 steps
 
     ImportProfile profile;
     profile.geometry = TrackGeometry::Rectangular;
@@ -1103,7 +1103,7 @@ void TestPktracks::rectangularGenerationLoops()
     QCOMPARE(result.stats.placedNotes, song.totalNotes);
     QCOMPARE(result.stats.pathTiles, 40);
 
-    // O circuito precisa fechar: todo trilho com grau 2.
+    // The circuit must close: every rail with degree 2.
     GridModel model;
     QString error;
     QVERIFY(buildGridModelFromLayout(result.layout, &model, &error));
@@ -1161,9 +1161,9 @@ void TestPktracks::zigzagGenerationMatchesSimulation()
     QVERIFY2(result.warnings.isEmpty(), qPrintable(result.warnings.join("; ")));
     QVERIFY(result.stats.rows >= 2);
     QVERIFY(result.stats.placedNotes > 0);
-    // Zigzag deve conseguir colocar quase tudo; tolera poucos descartes.
+    // Zigzag should place almost everything; a few drops are tolerated.
     QVERIFY2(result.stats.placedNotes >= song.totalNotes * 9 / 10,
-        qPrintable(QString("colocadas %1 de %2").arg(result.stats.placedNotes).arg(song.totalNotes)));
+        qPrintable(QString("placed %1 of %2").arg(result.stats.placedNotes).arg(song.totalNotes)));
 }
 
 void TestPktracks::percussionGeneration()
@@ -1199,8 +1199,8 @@ void TestPktracks::percussionGeneration()
 
 void TestPktracks::midiFileEndToEnd()
 {
-    // Grava um MIDI real (melodia + bateria) e roda o pipeline completo:
-    // leitura, análise, quantização e geração linear.
+    // Writes a real MIDI file (melody + drums) and runs the full pipeline:
+    // reading, analysis, quantization and linear generation.
     QTemporaryDir dir;
     QVERIFY(dir.isValid());
     const QString midiPath = dir.filePath("song.mid");
@@ -1235,7 +1235,7 @@ void TestPktracks::midiFileEndToEnd()
     QCOMPARE(song.tracks[2].suggestedRole, TrackRole::Percussion);
 
     ImportProfile profile;
-    profile.msPerTile = 125; // semínima @ 120 bpm = 500ms = 4 steps
+    profile.msPerTile = 125; // quarter note @ 120 bpm = 500ms = 4 steps
     profile.tracks = {
         TrackImportSettings{1, true, 0, TrackRole::Melody},
         TrackImportSettings{2, true, 1, TrackRole::Percussion},
@@ -1267,7 +1267,7 @@ void TestPktracks::ticoTicoImportMatchesSimplified()
         }
     }
     if (midiPath.isEmpty()) {
-        QSKIP("MIDI do Tico-Tico não encontrado");
+        QSKIP("Tico-Tico MIDI file not found");
     }
 
     MidiSong song;
@@ -1334,7 +1334,7 @@ void TestPktracks::ticoTicoImportMatchesSimplified()
     QVERIFY(first.contains(72));
     QVERIFY(first.contains(48));
     QVERIFY2(quantized.lastStep >= 450 && quantized.lastStep <= 500,
-        qPrintable(QString("lastStep=%1 (alvo ~476)").arg(quantized.lastStep)));
+        qPrintable(QString("lastStep=%1 (target ~476)").arg(quantized.lastStep)));
 }
 
 void TestPktracks::regressionExistingLayouts()
@@ -1345,7 +1345,7 @@ void TestPktracks::regressionExistingLayouts()
     };
     for (const QString& file : files) {
         if (!QFile::exists(file)) {
-            QSKIP("layout de regressão não encontrado");
+            QSKIP("regression layout not found");
         }
         TrackLayout layout;
         QString error;
@@ -1482,7 +1482,7 @@ void TestPktracks::playbackHotPathKeepsPace()
 {
     const QString path = QStringLiteral(PKTRACKS_ROOT "/canon_rock.pktrack.json");
     if (!QFile::exists(path)) {
-        QSKIP("canon_rock.pktrack.json não encontrado");
+        QSKIP("canon_rock.pktrack.json not found");
     }
 
     TrackLayout layout;
@@ -1493,7 +1493,7 @@ void TestPktracks::playbackHotPathKeepsPace()
     QVERIFY2(buildGridModelFromLayout(layout, &model, &error), qPrintable(error));
 
     const int msPerTile = std::max(1, layout.msPerTile);
-    const int targetSteps = std::max(1, 60000 / msPerTile); // ~60s nominais
+    const int targetSteps = std::max(1, 60000 / msPerTile); // ~60s nominal
     const auto handcar = model.firstHandcarCell();
     QVERIFY(handcar.has_value());
 
@@ -1519,7 +1519,7 @@ void TestPktracks::playbackHotPathKeepsPace()
     const qint64 budgetMs = static_cast<qint64>(targetSteps) * msPerTile;
 
     QVERIFY2(elapsedMs < budgetMs,
-             qPrintable(QString("hot path lento: %1 ms para %2 tiles (orçamento %3 ms, sons=%4)")
+             qPrintable(QString("slow hot path: %1 ms for %2 tiles (budget %3 ms, sounds=%4)")
                             .arg(elapsedMs)
                             .arg(targetSteps)
                             .arg(budgetMs)

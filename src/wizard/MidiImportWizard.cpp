@@ -64,7 +64,7 @@ QString formatSeconds(double ms)
 MidiImportWizard::MidiImportWizard(QWidget* parent)
     : QWizard(parent)
 {
-    setWindowTitle("Pokopia MIDI Import Wizard");
+    setWindowTitle(tr("Pokopia MIDI Import Wizard"));
     setWizardStyle(QWizard::ModernStyle);
     resize(980, 720);
 
@@ -75,16 +75,16 @@ MidiImportWizard::MidiImportWizard(QWidget* parent)
     addPage(new QuantizationPreviewPage(this));
     addPage(new PreviewPage(this));
 
-    setButtonText(QWizard::FinishButton, "Concluir");
-    setButtonText(QWizard::NextButton, "Avançar >");
-    setButtonText(QWizard::BackButton, "< Voltar");
-    setButtonText(QWizard::CancelButton, "Cancelar");
+    setButtonText(QWizard::FinishButton, tr("Finish"));
+    setButtonText(QWizard::NextButton, tr("Next >"));
+    setButtonText(QWizard::BackButton, tr("< Back"));
+    setButtonText(QWizard::CancelButton, tr("Cancel"));
 }
 
 void MidiImportWizard::setEmbedded(bool embedded)
 {
     m_embedded = embedded;
-    setButtonText(QWizard::FinishButton, embedded ? "Aplicar no Planner" : "Concluir");
+    setButtonText(QWizard::FinishButton, embedded ? tr("Apply to Planner") : tr("Finish"));
 }
 
 bool MidiImportWizard::isEmbedded() const
@@ -95,8 +95,8 @@ bool MidiImportWizard::isEmbedded() const
 void MidiImportWizard::accept()
 {
     if (!result.ok) {
-        QMessageBox::warning(this, "Geração incompleta",
-            result.error.isEmpty() ? "Gere uma pista válida antes de concluir." : result.error);
+        QMessageBox::warning(this, tr("Incomplete generation"),
+            result.error.isEmpty() ? tr("Generate a valid track before finishing.") : result.error);
         return;
     }
     QWizard::accept();
@@ -107,14 +107,14 @@ void MidiImportWizard::accept()
 FilePage::FilePage(MidiImportWizard* wizard)
     : m_wizard(wizard)
 {
-    setTitle("Arquivo MIDI");
-    setSubTitle("Escolha o arquivo MIDI que será adaptado para uma pista.");
+    setTitle(tr("MIDI file"));
+    setSubTitle(tr("Choose the MIDI file to adapt into a track."));
 
     auto* layout = new QVBoxLayout(this);
     auto* row = new QHBoxLayout();
     m_pathEdit = new QLineEdit(this);
-    m_pathEdit->setPlaceholderText("Caminho do arquivo .mid");
-    auto* browseButton = new QPushButton("Procurar...", this);
+    m_pathEdit->setPlaceholderText(tr("Path to the .mid file"));
+    auto* browseButton = new QPushButton(tr("Browse..."), this);
     row->addWidget(m_pathEdit, 1);
     row->addWidget(browseButton);
     layout->addLayout(row);
@@ -136,7 +136,7 @@ FilePage::FilePage(MidiImportWizard* wizard)
 void FilePage::browse()
 {
     const QString path = QFileDialog::getOpenFileName(
-        this, "Abrir MIDI", QString(), "MIDI (*.mid *.midi);;Todos os arquivos (*)");
+        this, tr("Open MIDI"), QString(), tr("MIDI (*.mid *.midi);;All files (*)"));
     if (!path.isEmpty()) {
         m_pathEdit->setText(path);
     }
@@ -156,12 +156,12 @@ bool FilePage::validatePage()
 
     QString error;
     if (!m_wizard->song.load(path, &error)) {
-        QMessageBox::warning(this, "Falha na leitura", error);
+        QMessageBox::warning(this, tr("Read error"), error);
         return false;
     }
     m_loaded = true;
 
-    // Perfil default a partir da análise.
+    // Default profile from the analysis.
     m_wizard->profile = ImportProfile();
     for (const MidiTrackInfo& track : m_wizard->song.tracks) {
         if (track.noteCount == 0) {
@@ -205,9 +205,7 @@ bool FilePage::validatePage()
             ++usableTracks;
         }
     }
-    m_summaryLabel->setText(QString(
-        "PPQ: %1\nBPM inicial: %2\nBPM da grade: %3\nCompasso: %4/%5\nDuração: %6\nNotas: %7\nFaixas com notas: %8\n"
-        "Mudanças de andamento: %9\nMarcadores: %10")
+    m_summaryLabel->setText(tr("PPQ: %1\nInitial BPM: %2\nGrid BPM: %3\nTime signature: %4/%5\nDuration: %6\nNotes: %7\nTracks with notes: %8\nTempo changes: %9\nMarkers: %10")
             .arg(m_wizard->song.ppq)
             .arg(m_wizard->song.initialBpm, 0, 'f', 1)
             .arg(gridBpm, 0, 'f', 1)
@@ -226,15 +224,14 @@ bool FilePage::validatePage()
 TracksPage::TracksPage(MidiImportWizard* wizard)
     : m_wizard(wizard)
 {
-    setTitle("Faixas e instrumentos");
-    setSubTitle("Selecione as faixas, o papel musical e a prioridade de cada uma. "
-                "Prioridade menor descarta por último quando faltar espaço.");
+    setTitle(tr("Tracks and instruments"));
+    setSubTitle(tr("Select the tracks and set the musical role and priority of each one. Lower priority numbers are dropped last when space runs out."));
 
     auto* layout = new QVBoxLayout(this);
     m_table = new QTableWidget(this);
     m_table->setColumnCount(8);
     m_table->setHorizontalHeaderLabels(
-        {"Usar", "Faixa", "Nome", "Papel", "Prioridade", "Notas", "Tessitura", "Acordes"});
+        {tr("Use"), tr("Track"), tr("Name"), tr("Role"), tr("Priority"), tr("Notes"), tr("Range"), tr("Chords")});
     m_table->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Stretch);
     m_table->verticalHeader()->setVisible(false);
     m_table->setSelectionMode(QAbstractItemView::NoSelection);
@@ -280,7 +277,7 @@ void TracksPage::initializePage()
             name += name.isEmpty() ? track.instrumentName : " / " + track.instrumentName;
         }
         if (track.isPercussion) {
-            name += name.isEmpty() ? "(canal 10)" : " (canal 10)";
+            name += name.isEmpty() ? tr("(channel 10)") : " " + tr("(channel 10)");
         }
         auto* nameItem = new QTableWidgetItem(name);
         nameItem->setFlags(Qt::ItemIsEnabled);
@@ -336,7 +333,7 @@ bool TracksPage::validatePage()
         settings.push_back(entry);
     }
     if (!anyEnabled) {
-        QMessageBox::warning(this, "Nenhuma faixa", "Habilite pelo menos uma faixa.");
+        QMessageBox::warning(this, tr("No tracks"), tr("Enable at least one track."));
         return false;
     }
     m_wizard->profile.tracks = settings;
@@ -349,28 +346,25 @@ bool TracksPage::validatePage()
 RangePage::RangePage(MidiImportWizard* wizard)
     : m_wizard(wizard)
 {
-    setTitle("Trechos da música");
-    setSubTitle("Escolha um ou mais trechos (em segundos) que serão concatenados na pista. "
-                "Os marcadores do MIDI podem ajudar a localizar as seções.");
+    setTitle(tr("Song sections"));
+    setSubTitle(tr("Choose one or more sections (in seconds) to be concatenated into the track. The MIDI markers can help you find them."));
 
     auto* layout = new QHBoxLayout(this);
 
     auto* leftLayout = new QVBoxLayout();
     m_rangesTable = new QTableWidget(this);
     m_rangesTable->setColumnCount(2);
-    m_rangesTable->setHorizontalHeaderLabels({"Início (s)", "Fim (s)"});
+    m_rangesTable->setHorizontalHeaderLabels({tr("Start (s)"), tr("End (s)")});
     m_rangesTable->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
     m_rangesTable->verticalHeader()->setVisible(false);
     leftLayout->addWidget(m_rangesTable, 1);
 
     auto* buttonsRow = new QHBoxLayout();
-    auto* addButton = new QPushButton("Adicionar trecho", this);
-    auto* removeButton = new QPushButton("Remover selecionado", this);
-    auto* uniqueButton = new QPushButton("Só compassos únicos", this);
+    auto* addButton = new QPushButton(tr("Add section"), this);
+    auto* removeButton = new QPushButton(tr("Remove selected"), this);
+    auto* uniqueButton = new QPushButton(tr("Unique bars only"), this);
     uniqueButton->setToolTip(
-        "Omite compassos (fórmula do arquivo) que repetem um trecho anterior "
-        "(≥90% iguais, reprise ≥8 compassos atrás). Ecos curtos e pontes "
-        "ficam; rabos de reprise saem.");
+        tr("Omits bars (using the file's time signature) that repeat an earlier passage (≥90% identical, reprise ≥8 bars behind). Short echoes and bridges stay; reprise tails are removed."));
     buttonsRow->addWidget(addButton);
     buttonsRow->addWidget(removeButton);
     buttonsRow->addWidget(uniqueButton);
@@ -383,7 +377,7 @@ RangePage::RangePage(MidiImportWizard* wizard)
     layout->addLayout(leftLayout, 3);
 
     auto* rightLayout = new QVBoxLayout();
-    rightLayout->addWidget(new QLabel("Marcadores do MIDI:", this));
+    rightLayout->addWidget(new QLabel(tr("MIDI markers:"), this));
     m_markersList = new QListWidget(this);
     rightLayout->addWidget(m_markersList, 1);
     layout->addLayout(rightLayout, 2);
@@ -420,8 +414,8 @@ void RangePage::applyUniqueBars()
     const int divisor = std::max(1, m_wizard->profile.gridDivisor);
     const auto suggested = suggestUniqueBarRangesMs(m_wizard->song, enabled, divisor);
     if (suggested.isEmpty()) {
-        QMessageBox::information(this, "Compassos únicos",
-            "Não foi possível detectar compassos para filtrar.");
+        QMessageBox::information(this, tr("Unique bars"),
+            tr("Could not detect any bars to filter."));
         return;
     }
     m_rangesTable->setRowCount(0);
@@ -432,8 +426,7 @@ void RangePage::applyUniqueBars()
     }
     const double total = std::max(1.0, m_wizard->song.totalMs);
     m_uniqueHintLabel->setText(
-        QString("%1 trecho(s) sem compassos repetidos (~%2% da duração original).")
-            .arg(suggested.size())
+        tr("%n section(s) without repeated bars (~%1% of the original duration).", nullptr, suggested.size())
             .arg(qRound(100.0 * keptMs / total)));
 }
 
@@ -469,7 +462,7 @@ void RangePage::initializePage()
         m_markersList->addItem(QString("%1  %2").arg(formatSeconds(marker.ms), marker.text));
     }
     if (m_wizard->song.markers.isEmpty()) {
-        m_markersList->addItem("(nenhum marcador no arquivo)");
+        m_markersList->addItem(tr("(no markers in the file)"));
     }
 }
 
@@ -482,17 +475,17 @@ bool RangePage::validatePage()
         const double startMs = startSpin->value() * 1000.0;
         const double endMs = endSpin->value() * 1000.0;
         if (endMs <= startMs) {
-            QMessageBox::warning(this, "Trecho inválido",
-                QString("O trecho da linha %1 termina antes de começar.").arg(row + 1));
+            QMessageBox::warning(this, tr("Invalid section"),
+                tr("The section on row %1 ends before it starts.").arg(row + 1));
             return false;
         }
         ranges.push_back({startMs, endMs});
     }
     if (ranges.isEmpty()) {
-        QMessageBox::warning(this, "Nenhum trecho", "Adicione pelo menos um trecho.");
+        QMessageBox::warning(this, tr("No sections"), tr("Add at least one section."));
         return false;
     }
-    // Trecho único cobrindo tudo equivale à música inteira.
+    // A single range covering everything is the same as the whole song.
     if (ranges.size() == 1 && ranges[0].startMs <= 0.0 && ranges[0].endMs >= m_wizard->song.totalMs) {
         ranges.clear();
     }
@@ -506,99 +499,93 @@ bool RangePage::validatePage()
 SettingsPage::SettingsPage(MidiImportWizard* wizard)
     : m_wizard(wizard)
 {
-    setTitle("Parâmetros da pista");
-    setSubTitle("Ajuste ritmo, transposição, percussão e a geometria do circuito.");
+    setTitle(tr("Track settings"));
+    setSubTitle(tr("Adjust rhythm, transposition, percussion and circuit geometry."));
 
     auto* layout = new QFormLayout(this);
 
     auto* gridRow = new QHBoxLayout();
     m_gridCombo = new QComboBox(this);
-    m_gridCombo->addItem("Semicolcheia (1/16)", 4);
-    m_gridCombo->addItem("Colcheia (1/8)", 2);
-    m_gridCombo->addItem("Tercina de colcheia (1/12)", 3);
-    m_gridCombo->addItem("Fusa (1/32)", 8);
+    m_gridCombo->addItem(tr("Sixteenth note (1/16)"), 4);
+    m_gridCombo->addItem(tr("Eighth note (1/8)"), 2);
+    m_gridCombo->addItem(tr("Eighth-note triplet (1/12)"), 3);
+    m_gridCombo->addItem(tr("Thirty-second note (1/32)"), 8);
     m_gridHintLabel = new QLabel(this);
     m_gridHintLabel->setStyleSheet("color: palette(mid);");
     gridRow->addWidget(m_gridCombo);
     gridRow->addWidget(m_gridHintLabel, 1);
-    layout->addRow("Grade rítmica:", gridRow);
+    layout->addRow(tr("Rhythmic grid:"), gridRow);
 
     m_msPerTileSpin = new QSpinBox(this);
     m_msPerTileSpin->setRange(1, 5000);
-    m_msPerTileSpin->setSuffix(" ms");
+    m_msPerTileSpin->setSuffix(tr(" ms"));
     m_msPerTileSpin->setToolTip(
-        "Velocidade de playback (ms por trilho). A grade musical vem dos ticks "
-        "do MIDI + divisor; mudar isto não funde nem espalha notas. "
-        "Sugestão: 60000/BPM/divisor (BPM da grade).");
-    layout->addRow("Tempo por tile (playback):", m_msPerTileSpin);
+        tr("Playback speed (ms per rail). The musical grid comes from the MIDI ticks + divisor; changing this neither merges nor spreads notes. Suggestion: 60000/BPM/divisor (grid BPM)."));
+    layout->addRow(tr("Time per tile (playback):"), m_msPerTileSpin);
 
     auto* transposeRow = new QHBoxLayout();
     m_transposeSpin = new QSpinBox(this);
     m_transposeSpin->setRange(-48, 48);
-    m_suggestTransposeButton = new QPushButton("Sugerir", this);
+    m_suggestTransposeButton = new QPushButton(tr("Suggest"), this);
     m_suggestTransposeButton->setToolTip(
-        "Maximiza notas no range com peso Melodia>Baixo>Acompanhamento, "
-        "privilegiando a melodia no terço agudo (61..73).");
+        tr("Maximizes the notes in range, weighing Melody>Bass>Accompaniment and favoring the melody in the upper third (61..73)."));
     transposeRow->addWidget(m_transposeSpin);
     transposeRow->addWidget(m_suggestTransposeButton);
     transposeRow->addStretch(1);
-    layout->addRow("Transposição (semitons):", transposeRow);
+    layout->addRow(tr("Transposition (semitones):"), transposeRow);
 
-    m_foldCheck = new QCheckBox("Dobrar oitavas para caber em C3..C#5", this);
+    m_foldCheck = new QCheckBox(tr("Fold octaves to fit C3..C#5"), this);
     m_foldCheck->setChecked(true);
     m_foldCheck->setToolTip(
-        "Desloca a frase inteira em oitavas quando isso faz todas as notas caberem; "
-        "o que ainda fica fora é dobrado escolhendo a oitava que preserva o contorno da melodia.");
+        tr("Shifts the whole phrase by octaves when that makes every note fit; whatever is still outside is folded into the octave that best preserves the melody contour."));
     layout->addRow(QString(), m_foldCheck);
 
-    m_outerVoicesCheck = new QCheckBox("Só melodia e baixo (agudo + grave por step)", this);
+    m_outerVoicesCheck = new QCheckBox(tr("Melody and bass only (highest + lowest per step)"), this);
     m_outerVoicesCheck->setToolTip(
-        "Descarta vozes internas no MIDI cru (antes da dobra): em cada step "
-        "ficam o agudo da Melodia e o grave do Baixo (piano RH/LH). "
-        "Dobras de oitava (±12/±24) são colapsadas. O grave dobra rumo ao C3.");
+        tr("Drops inner voices from the raw MIDI (before folding): each step keeps the top of the Melody and the bottom of the Bass (piano RH/LH). Octave doublings (±12/±24) are collapsed. The bass folds towards C3."));
     layout->addRow(QString(), m_outerVoicesCheck);
 
     m_maxNotesSpin = new QSpinBox(this);
     m_maxNotesSpin->setRange(1, 12);
-    layout->addRow("Máximo de notas por step:", m_maxNotesSpin);
+    layout->addRow(tr("Maximum notes per step:"), m_maxNotesSpin);
 
-    m_kickCheck = new QCheckBox("Bumbo (GM 35/36) vira Big drum", this);
-    m_snareCheck = new QCheckBox("Caixa (GM 38/40) vira Boo-in-the-box", this);
-    layout->addRow("Percussão:", m_kickCheck);
+    m_kickCheck = new QCheckBox(tr("Kick (GM 35/36) becomes Big drum"), this);
+    m_snareCheck = new QCheckBox(tr("Snare (GM 38/40) becomes Boo-in-the-box"), this);
+    layout->addRow(tr("Percussion:"), m_kickCheck);
     layout->addRow(QString(), m_snareCheck);
 
     m_geometryCombo = new QComboBox(this);
-    m_geometryCombo->addItem("Linear", static_cast<int>(TrackGeometry::Linear));
-    m_geometryCombo->addItem("Loop retangular", static_cast<int>(TrackGeometry::Rectangular));
-    m_geometryCombo->addItem("Zigzag", static_cast<int>(TrackGeometry::Zigzag));
-    layout->addRow("Geometria:", m_geometryCombo);
+    m_geometryCombo->addItem(tr("Linear"), static_cast<int>(TrackGeometry::Linear));
+    m_geometryCombo->addItem(tr("Rectangular loop"), static_cast<int>(TrackGeometry::Rectangular));
+    m_geometryCombo->addItem(tr("Zigzag"), static_cast<int>(TrackGeometry::Zigzag));
+    layout->addRow(tr("Geometry:"), m_geometryCombo);
 
     auto* squarenessRow = new QHBoxLayout();
     m_squarenessSlider = new QSlider(Qt::Horizontal, this);
     m_squarenessSlider->setRange(0, 100);
     m_squarenessSlider->setValue(100);
-    m_squarenessLabel = new QLabel("quadrado", this);
+    m_squarenessLabel = new QLabel(tr("square"), this);
     squarenessRow->addWidget(m_squarenessSlider, 1);
     squarenessRow->addWidget(m_squarenessLabel);
-    layout->addRow("Formato do retângulo:", squarenessRow);
+    layout->addRow(tr("Rectangle shape:"), squarenessRow);
 
     m_aspectSpin = new QDoubleSpinBox(this);
     m_aspectSpin->setRange(0.3, 4.0);
     m_aspectSpin->setSingleStep(0.1);
     m_aspectSpin->setValue(1.0);
-    layout->addRow("Proporção do zigzag (L/A):", m_aspectSpin);
+    layout->addRow(tr("Zigzag aspect ratio (W/H):"), m_aspectSpin);
 
     m_rowGapSpin = new QSpinBox(this);
     m_rowGapSpin->setRange(5, 12);
     m_rowGapSpin->setValue(7);
-    layout->addRow("Espaço entre fileiras do zigzag:", m_rowGapSpin);
+    layout->addRow(tr("Zigzag row spacing:"), m_rowGapSpin);
 
     m_pinwheelDepthSpin = new QSpinBox(this);
     m_pinwheelDepthSpin->setRange(0, 4);
     m_pinwheelDepthSpin->setValue(1);
     m_pinwheelDepthSpin->setToolTip(
-        "Os 3 níveis do laser são usados primeiro; pinwheels só entram quando esgotam. 0 proíbe pinwheels.");
-    layout->addRow("Aninhamento máximo de pinwheels:", m_pinwheelDepthSpin);
+        tr("The laser's 3 levels are used first; pinwheels are only added once they run out. 0 forbids pinwheels."));
+    layout->addRow(tr("Maximum pinwheel nesting:"), m_pinwheelDepthSpin);
 
     connect(m_gridCombo, &QComboBox::currentIndexChanged, this, [this]() {
         const int divisor = m_gridCombo->currentData().toInt();
@@ -606,7 +593,7 @@ SettingsPage::SettingsPage(MidiImportWizard* wizard)
         m_msPerTileSpin->setValue(msPerTileFromBpm(gridBpm, divisor));
         if (m_gridHintLabel) {
             m_gridHintLabel->setText(
-                QString("playback · BPM %1").arg(gridBpm, 0, 'f', 1));
+                tr("playback · BPM %1").arg(gridBpm, 0, 'f', 1));
         }
     });
     connect(m_suggestTransposeButton, &QPushButton::clicked, this, [this]() {
@@ -625,7 +612,7 @@ SettingsPage::SettingsPage(MidiImportWizard* wizard)
         updateGeometryControls();
     });
     connect(m_squarenessSlider, &QSlider::valueChanged, this, [this](int value) {
-        m_squarenessLabel->setText(value >= 66 ? "quadrado" : value >= 33 ? "intermediário" : "achatado");
+        m_squarenessLabel->setText(value >= 66 ? tr("square") : value >= 33 ? tr("intermediate") : tr("flat"));
     });
 }
 
@@ -664,7 +651,7 @@ void SettingsPage::applySuggestedGrid()
     }
     m_msPerTileSpin->setValue(m_wizard->profile.msPerTile);
     m_gridHintLabel->setText(
-        QString("sugerida · BPM %1 · %2 ms/tile")
+        tr("suggested · BPM %1 · %2 ms/tile")
             .arg(gridBpm, 0, 'f', 1)
             .arg(m_wizard->profile.msPerTile));
 }
@@ -686,7 +673,7 @@ void SettingsPage::initializePage()
     m_pinwheelDepthSpin->setValue(profile.maxPinwheelDepth);
     updateGeometryControls();
 
-    // Auto-sugere a grade com base nas faixas atualmente habilitadas.
+    // Auto-suggest the grid from the currently enabled tracks.
     applySuggestedGrid();
 }
 
@@ -715,15 +702,14 @@ bool SettingsPage::validatePage()
 QuantizationPreviewPage::QuantizationPreviewPage(MidiImportWizard* wizard)
     : m_wizard(wizard)
 {
-    setTitle("Prévia rítmica");
-    setSubTitle("Confira a quantização (densidade por step e notas descartadas) antes de gerar a pista. "
-                "Volte aos parâmetros se quiser ajustar grade, tempo ou polifonia.");
+    setTitle(tr("Rhythm preview"));
+    setSubTitle(tr("Check the quantization (density per step and dropped notes) before generating the track. Go back to the settings to adjust grid, tempo or polyphony."));
 
     auto* layout = new QVBoxLayout(this);
     m_busyBar = new QProgressBar(this);
     m_busyBar->setRange(0, 0);
     m_busyBar->setTextVisible(true);
-    m_busyBar->setFormat("Quantizando o MIDI…");
+    m_busyBar->setFormat(tr("Quantizing the MIDI…"));
     m_busyBar->hide();
     layout->addWidget(m_busyBar);
 
@@ -744,7 +730,7 @@ void QuantizationPreviewPage::initializePage()
 {
     m_ready = false;
     emit completeChanged();
-    m_summaryLabel->setText("Quantizando o MIDI e montando a prévia rítmica…");
+    m_summaryLabel->setText(tr("Quantizing the MIDI and building the rhythm preview…"));
     m_reportEdit->clear();
     m_busyBar->show();
     QTimer::singleShot(0, this, [this]() {
@@ -769,8 +755,8 @@ void QuantizationPreviewPage::refreshPreview()
 
     const Outcome outcome = runWithBusyProgress<Outcome>(
         wizard(),
-        "Prévia rítmica",
-        "Quantizando notas e montando o mapa de densidade…",
+        tr("Rhythm preview"),
+        tr("Quantizing notes and building the density map…"),
         [song, profile]() {
             Outcome result;
             result.quantized = quantizeSong(song, profile);
@@ -786,20 +772,14 @@ void QuantizationPreviewPage::refreshPreview()
     m_busyBar->hide();
 
     if (!m_ready) {
-        m_summaryLabel->setText("Nenhuma nota restante após a quantização. "
-                                "Volte e habilite faixas/trechos ou ajuste a grade.");
+        m_summaryLabel->setText(tr("No notes left after quantization. Go back and enable tracks/sections or adjust the grid."));
         m_heatmap->setPreview(stats, m_wizard->profile.maxNotesPerStep);
         m_reportEdit->setPlainText(QString());
         emit completeChanged();
         return;
     }
 
-    m_summaryLabel->setText(QString(
-        "Steps com notas: %1 | Tiles: %2 | Notas: %3 | Descartes: %4\n"
-        "Polifonia máx.: %5 | Steps polifônicos: %6% | Topo médio: MIDI %7 | "
-        "Dobras de oitava: %8\n"
-        "Ornamentos removidos: %9 | Pedal/trêmulo fundido: %10 | "
-        "Steps acima do teto (%11): %12 | Duração: %13s @ %14 ms/tile")
+    m_summaryLabel->setText(tr("Steps with notes: %1 | Tiles: %2 | Notes: %3 | Dropped: %4\nMax. polyphony: %5 | Polyphonic steps: %6% | Average top: MIDI %7 | Octave doublings: %8\nOrnaments removed: %9 | Pedal/tremolo merged: %10 | Steps above the cap (%11): %12 | Duration: %13s @ %14 ms/tile")
             .arg(stats.stepsWithNotes)
             .arg(stats.tileCount)
             .arg(stats.totalNotes)
@@ -819,11 +799,11 @@ void QuantizationPreviewPage::refreshPreview()
 
     QStringList report;
     if (stats.droppedNotes == 0) {
-        report << "Nenhuma nota descartada na quantização.";
+        report << tr("No notes dropped during quantization.");
     } else {
-        report << QString("Descartes na quantização (%1):").arg(stats.droppedNotes);
+        report << tr("Dropped during quantization (%1):").arg(stats.droppedNotes);
         for (auto it = stats.dropsByReason.constBegin(); it != stats.dropsByReason.constEnd(); ++it) {
-            report << QString("  %1x %2").arg(it.value()).arg(it.key());
+            report << QString("  %1x %2").arg(it.value()).arg(dropReasonText(it.key()));
         }
     }
     m_reportEdit->setPlainText(report.join('\n'));
@@ -835,16 +815,15 @@ void QuantizationPreviewPage::refreshPreview()
 PreviewPage::PreviewPage(MidiImportWizard* wizard)
     : m_wizard(wizard)
 {
-    setTitle("Preview e exportação");
-    setSubTitle("Confira a pista gerada, as estatísticas e as notas descartadas. "
-                "Volte para ajustar parâmetros e gere novamente quando quiser.");
+    setTitle(tr("Preview and export"));
+    setSubTitle(tr("Check the generated track, the statistics and the dropped notes. Go back to adjust settings and generate again whenever you like."));
 
     auto* layout = new QVBoxLayout(this);
 
     auto* buttonsRow = new QHBoxLayout();
-    m_regenerateButton = new QPushButton("Gerar novamente", this);
-    m_exportButton = new QPushButton("Salvar .pktrack.json...", this);
-    m_openButton = new QPushButton("Salvar e abrir no Planner", this);
+    m_regenerateButton = new QPushButton(tr("Generate again"), this);
+    m_exportButton = new QPushButton(tr("Save .pktrack.json..."), this);
+    m_openButton = new QPushButton(tr("Save and open in Planner"), this);
     buttonsRow->addWidget(m_regenerateButton);
     buttonsRow->addStretch(1);
     buttonsRow->addWidget(m_exportButton);
@@ -854,7 +833,7 @@ PreviewPage::PreviewPage(MidiImportWizard* wizard)
     m_busyBar = new QProgressBar(this);
     m_busyBar->setRange(0, 0);
     m_busyBar->setTextVisible(true);
-    m_busyBar->setFormat("Gerando a pista…");
+    m_busyBar->setFormat(tr("Generating the track…"));
     m_busyBar->hide();
     layout->addWidget(m_busyBar);
 
@@ -894,7 +873,7 @@ void PreviewPage::initializePage()
     syncEmbeddedControls();
     m_generated = false;
     emit completeChanged();
-    m_statsLabel->setText("Gerando a pista a partir da prévia rítmica…");
+    m_statsLabel->setText(tr("Generating the track from the rhythm preview…"));
     m_busyBar->show();
     QTimer::singleShot(0, this, [this]() {
         regenerate();
@@ -929,8 +908,8 @@ void PreviewPage::regenerate()
 
     const Outcome outcome = runWithBusyProgress<Outcome>(
         wizard(),
-        "Geração da pista",
-        "Montando trilhos, lasers e tapetes…",
+        tr("Track generation"),
+        tr("Placing rails, lasers and mats…"),
         [song, profile, quantized, alreadyQuantized]() mutable {
             Outcome out;
             out.quantized = alreadyQuantized ? quantized : quantizeSong(song, profile);
@@ -938,7 +917,7 @@ void PreviewPage::regenerate()
             if (out.result.ok) {
                 if (!buildGridModelFromLayout(out.result.layout, &out.model, &out.buildError)) {
                     if (out.buildError.isEmpty()) {
-                        out.buildError = "Falha ao montar o modelo da pista.";
+                        out.buildError = PreviewPage::tr("Could not build the track model.");
                     }
                 }
             }
@@ -957,7 +936,7 @@ void PreviewPage::regenerate()
 
     if (!result.ok) {
         m_busyBar->hide();
-        m_statsLabel->setText("Falha na geração: " + result.error);
+        m_statsLabel->setText(tr("Generation failed: %1").arg(result.error));
         m_previewModel.clear();
         m_wizard->generatedModel.clear();
         m_canvas->refreshGeometry();
@@ -967,10 +946,7 @@ void PreviewPage::regenerate()
     }
 
     const GenerationStats& stats = result.stats;
-    m_statsLabel->setText(QString(
-        "Caminho: %1 tiles (%2x%3) | Trilhos: %4 | Lasers: %5 | Tapetes: %6 | "
-        "Percussão: %7 | Pinwheels: %8\nNotas colocadas: %9/%10 | Descartadas: %11 | "
-        "Disparos simulados: %12 | Duração: %13s @ %14 ms/tile")
+    m_statsLabel->setText(tr("Path: %1 tiles (%2x%3) | Rails: %4 | Lasers: %5 | Mats: %6 | Percussion: %7 | Pinwheels: %8\nNotes placed: %9/%10 | Dropped: %11 | Simulated triggers: %12 | Duration: %13s @ %14 ms/tile")
             .arg(stats.pathTiles)
             .arg(stats.width)
             .arg(stats.height)
@@ -999,30 +975,30 @@ void PreviewPage::regenerate()
 
     QStringList report;
     for (const QString& warning : result.warnings) {
-        report << "AVISO: " + warning;
+        report << tr("WARNING: %1").arg(warning);
     }
     if (!result.dropped.isEmpty()) {
-        report << QString("Notas descartadas (%1):").arg(result.dropped.size());
-        QMap<QString, int> byReason;
+        report << tr("Dropped notes (%1):").arg(result.dropped.size());
+        QMap<DropReason, int> byReason;
         for (const DroppedNote& note : result.dropped) {
             ++byReason[note.reason];
         }
         for (auto it = byReason.constBegin(); it != byReason.constEnd(); ++it) {
-            report << QString("  %1x %2").arg(it.value()).arg(it.key());
+            report << QString("  %1x %2").arg(it.value()).arg(dropReasonText(it.key()));
         }
         const int detailLimit = 50;
         int listed = 0;
         for (const DroppedNote& note : result.dropped) {
             if (listed >= detailLimit) {
-                report << QString("  ... e mais %1").arg(result.dropped.size() - detailLimit);
+                report << tr("  ... and %1 more").arg(result.dropped.size() - detailLimit);
                 break;
             }
-            report << QString("  step %1: %2 (%3)").arg(note.step).arg(pitchName(note.midi), note.reason);
+            report << QString("  step %1: %2 (%3)").arg(note.step).arg(pitchName(note.midi), dropReasonText(note.reason));
             ++listed;
         }
     }
     if (report.isEmpty()) {
-        report << "Nenhum aviso: todas as notas foram colocadas e a simulação confere.";
+        report << tr("No warnings: every note was placed and the simulation matches.");
     }
     m_reportEdit->setPlainText(report.join('\n'));
     m_busyBar->hide();
@@ -1038,13 +1014,13 @@ QString PreviewPage::saveToFile()
         suggested = info.absolutePath() + "/" + info.completeBaseName() + ".pktrack.json";
     }
     const QString path = QFileDialog::getSaveFileName(
-        this, "Salvar pista", suggested, "Pokopia track (*.pktrack.json);;JSON (*.json)");
+        this, tr("Save track"), suggested, tr("Pokopia track (*.pktrack.json);;JSON (*.json)"));
     if (path.isEmpty()) {
         return QString();
     }
     QString error;
     if (!saveLayoutFile(m_wizard->result.layout, path, &error)) {
-        QMessageBox::warning(this, "Falha ao salvar", error);
+        QMessageBox::warning(this, tr("Save failed"), error);
         return QString();
     }
     return path;
@@ -1054,7 +1030,7 @@ void PreviewPage::exportLayout()
 {
     const QString path = saveToFile();
     if (!path.isEmpty()) {
-        QMessageBox::information(this, "Pista salva", "Layout exportado para:\n" + path);
+        QMessageBox::information(this, tr("Track saved"), tr("Layout exported to:\n%1").arg(path));
     }
 }
 
@@ -1066,8 +1042,8 @@ void PreviewPage::exportAndOpenInPlanner()
     }
     const QString plannerPath = QCoreApplication::applicationDirPath() + "/PokopiaTrackPlanner.exe";
     if (!QFileInfo::exists(plannerPath)) {
-        QMessageBox::warning(this, "Planner não encontrado",
-            "O executável PokopiaTrackPlanner não está na mesma pasta do wizard.\nA pista foi salva em:\n" + path);
+        QMessageBox::warning(this, tr("Planner not found"),
+            tr("The PokopiaTrackPlanner executable is not in the wizard's folder.\nThe track was saved to:\n%1").arg(path));
         return;
     }
     QProcess::startDetached(plannerPath, {path});

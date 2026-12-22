@@ -32,7 +32,7 @@ struct GenerationResult {
     QStringList warnings;
 };
 
-// Gera a pista completa a partir das notas quantizadas: caminho da geometria
-// escolhida, lasers/tapetes/percussão/pinwheels, handcar, validação pelo
-// GridModel e simulação de disparos idêntica ao app.
+// Generates the full track from the quantized notes: path of the chosen
+// geometry, lasers/mats/percussion/pinwheels, handcar, validation through
+// GridModel and a trigger simulation identical to the app's.
 GenerationResult generateTrack(const QuantizedSong& song, const ImportProfile& profile);

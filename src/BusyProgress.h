@@ -10,8 +10,8 @@
 #include <functional>
 #include <utility>
 
-// Executa trabalho pesado fora da thread da UI e mantém um indicador
-// indeterminado animado (a UI continua pintando enquanto a tarefa roda).
+// Runs heavy work off the UI thread while keeping an animated indeterminate
+// indicator on screen (the UI keeps repainting while the task runs).
 template<typename Result>
 Result runWithBusyProgress(QWidget* parent, const QString& title, const QString& text, std::function<Result()> work)
 {

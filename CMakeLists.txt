@@ -5,14 +5,14 @@ project(PokopiaTrackPlanner VERSION 0.1.0 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-find_package(Qt6 REQUIRED COMPONENTS Widgets Multimedia)
+find_package(Qt6 REQUIRED COMPONENTS Widgets Multimedia LinguistTools)
 find_package(Qt6 COMPONENTS Test)
 
 qt_standard_project_setup()
 
-# ---- midifile (leitor de Standard MIDI Files, BSD-2) ----
-# SOURCE_SUBDIR aponta para um diretório inexistente de propósito: o CMakeLists
-# do midifile é legado, então compilamos a biblioteca nós mesmos.
+# ---- midifile (Standard MIDI File reader, BSD-2) ----
+# SOURCE_SUBDIR points to a non-existent directory on purpose: midifile ships a
+# legacy CMakeLists, so we build the library ourselves.
 include(FetchContent)
 FetchContent_Declare(midifile
     URL https://github.com/craigsapp/midifile/archive/98917df5b1bf0d6e8d4c0e5fff86d6b05343e793.zip
@@ -34,7 +34,7 @@ if(MSVC)
     target_compile_definitions(midifile_lib PRIVATE _CRT_SECURE_NO_WARNINGS)
 endif()
 
-# ---- núcleo compartilhado (modelo, serialização, simulação) ----
+# ---- shared core (model, serialization, simulation) ----
 qt_add_library(pktracks_core STATIC
     src/AppConstants.h
     src/GridModel.cpp
@@ -51,7 +51,7 @@ qt_add_library(pktracks_core STATIC
 target_include_directories(pktracks_core PUBLIC src)
 target_link_libraries(pktracks_core PUBLIC Qt6::Core Qt6::Gui)
 
-# ---- pipeline MIDI + geradores de pista ----
+# ---- MIDI pipeline + track generators ----
 qt_add_library(pktracks_midigen STATIC
     src/midi/MidiSong.cpp
     src/midi/MidiSong.h
@@ -63,16 +63,18 @@ qt_add_library(pktracks_midigen STATIC
 )
 target_link_libraries(pktracks_midigen PUBLIC pktracks_core PRIVATE midifile_lib)
 
-# ---- UI compartilhada (canvas, áudio) ----
+# ---- shared UI (canvas, audio) ----
 qt_add_library(pktracks_ui STATIC
     src/AudioEngine.cpp
     src/AudioEngine.h
     src/GridCanvas.cpp
     src/GridCanvas.h
+    src/Translations.cpp
+    src/Translations.h
 )
 target_link_libraries(pktracks_ui PUBLIC pktracks_core Qt6::Widgets Qt6::Multimedia)
 
-# ---- wizard de importação MIDI (UI) ----
+# ---- MIDI import wizard (UI) ----
 qt_add_library(pktracks_wizard STATIC
     src/wizard/MidiImportWizard.cpp
     src/wizard/MidiImportWizard.h
@@ -90,14 +92,35 @@ qt_add_executable(PokopiaTrackPlanner
 )
 target_link_libraries(PokopiaTrackPlanner PRIVATE pktracks_wizard)
 
-# ---- wizard standalone ----
+# ---- standalone wizard ----
 qt_add_executable(PokopiaMidiWizard
     WIN32
     src/wizard/WizardMain.cpp
 )
 target_link_libraries(PokopiaMidiWizard PRIVATE pktracks_wizard)
 
-# ---- testes ----
+# ---- translations (source language: English) ----
+set(PKTRACKS_TS_FILES ${CMAKE_CURRENT_SOURCE_DIR}/translations/pktracks_pt_BR.ts)
+qt_add_lrelease(pktracks_ui
+    TS_FILES ${PKTRACKS_TS_FILES}
+    QM_FILES_OUTPUT_VARIABLE PKTRACKS_QM_FILES
+)
+foreach(app_target PokopiaTrackPlanner PokopiaMidiWizard)
+    qt_add_resources(${app_target} "translations"
+        PREFIX /i18n
+        BASE ${CMAKE_CURRENT_BINARY_DIR}
+        FILES ${PKTRACKS_QM_FILES}
+    )
+endforeach()
+
+# Refresh the .ts files from the sources: cmake --build <dir> --target update_translations
+# (all of src/ is scanned because most strings live in the static libraries)
+add_custom_target(update_translations
+    COMMAND Qt6::lupdate ${CMAKE_CURRENT_SOURCE_DIR}/src -locations none -ts ${PKTRACKS_TS_FILES}
+    VERBATIM
+)
+
+# ---- tests ----
 if(Qt6Test_FOUND)
     enable_testing()
     qt_add_executable(pktracks_tests
