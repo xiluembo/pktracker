@@ -291,6 +291,8 @@ jobs:
 
       - name: Gerar APK
         run: |
+          # O kit armv7 é extraído sem permissão de execução nos scripts.
+          chmod +x "$QT_ROOT_DIR"/bin/*
           "$QT_ROOT_DIR/bin/qt-cmake" -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DQT_HOST_PATH="$HOST_QT" \
             -DANDROID_SDK_ROOT="$ANDROID_HOME" \
