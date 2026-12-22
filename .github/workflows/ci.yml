@@ -37,7 +37,9 @@ jobs:
             tools: 'tools_llvm_mingw2217'
     defaults:
       run:
-        shell: bash
+        # Caminho explícito: o pacote do LLVM-MinGW põe um bash (busybox) no
+        # PATH que não aceita as opções do shell "bash" padrão.
+        shell: '"C:\Program Files\Git\bin\bash.exe" --noprofile --norc -eo pipefail {0}'
     steps:
       - uses: actions/checkout@v7
 
