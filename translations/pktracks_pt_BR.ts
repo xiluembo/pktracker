@@ -874,6 +874,10 @@ Notas colocadas: %6/%7 · Eventos: %8 · %9 s</translation>
 <context>
     <name>MidiSong</name>
     <message>
+        <source>%1 (percussion)</source>
+        <translation>%1 (percussão)</translation>
+    </message>
+    <message>
         <source>Melody</source>
         <translation>Melodia</translation>
     </message>
