@@ -4,7 +4,6 @@
 #include <MidiFile.h>
 
 #include <QtCore/QFile>
-#include <QtCore/QFileInfo>
 #include <QtCore/QHash>
 #include <QtCore/QMap>
 #include <QtCore/QPair>
@@ -137,8 +136,7 @@ bool MidiSong::load(const QString& filePath, QString* error)
     file.linkNotePairs();
     file.doTimeAnalysis();
 
-    const QString displayName = QFileInfo(openName).fileName();
-    path = displayName.isEmpty() ? filePath : displayName;
+    path = filePath;
     ppq = file.getTicksPerQuarterNote();
     notes.clear();
     tracks.clear();
