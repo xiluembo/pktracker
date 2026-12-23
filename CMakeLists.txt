@@ -205,6 +205,17 @@ add_custom_target(update_translations
 # ---- tests (desktop) ----
 if(NOT ANDROID AND Qt6Test_FOUND)
     enable_testing()
+
+    qt_add_executable(pktracks_import_tests
+        tests/tst_midi_import_controller.cpp
+        src/mobile/MidiImportController.cpp
+        src/mobile/MidiImportController.h
+    )
+    target_include_directories(pktracks_import_tests PRIVATE src src/mobile)
+    target_link_libraries(pktracks_import_tests PRIVATE
+        pktracks_session pktracks_midigen midifile_lib Qt6::Test)
+    add_test(NAME pktracks_import_tests COMMAND pktracks_import_tests)
+
     qt_add_executable(pktracks_tests
         tests/tst_pktracks.cpp
     )
