@@ -5,6 +5,7 @@
 #ifdef Q_OS_ANDROID
 #  include <QCoreApplication>
 #  include <QJniObject>
+#  include <QNativeInterface>
 #endif
 
 #ifdef Q_OS_WIN
