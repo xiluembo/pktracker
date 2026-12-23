@@ -92,6 +92,8 @@ void PlannerSession::setMsPerTile(int ms)
     }
     m_msPerTile = ms;
     emit msPerTileChanged();
+    m_model.setDirty(true);
+    emit dirtyChanged();
 }
 
 Direction PlannerSession::initialDirectionEnum() const
@@ -112,6 +114,8 @@ void PlannerSession::setInitialDirection(int rotationQuarters)
     }
     m_initialDirection = direction;
     emit initialDirectionChanged();
+    m_model.setDirty(true);
+    emit dirtyChanged();
     updatePlayAvailability();
 }
 
@@ -147,6 +151,8 @@ void PlannerSession::setMapNorth(Direction mapNorth, bool remapMusicMats)
     m_renderState.mapNorth = mapNorth;
     emit mapNorthChanged();
     emit modelChanged();
+    m_model.setDirty(true);
+    emit dirtyChanged();
     updatePlayAvailability();
     setStatus(tr("Map north set to %1. Music mat rotations updated.").arg(directionDisplayName(m_mapNorth)));
 }
@@ -335,9 +341,16 @@ void PlannerSession::addBottomLayer()
     }
     m_model.shiftLayersUp(0);
     ++m_maxLayer;
+    // A paused cart must move up with the track it is on.
+    for (std::optional<LayerCell>* cell : {&m_simulationStart, &m_simulationCart, &m_previousCartCell}) {
+        if (cell->has_value()) {
+            ++(*cell)->layer;
+        }
+    }
     emit layerChanged();
     emit geometryChanged();
     emit modelChanged();
+    emit dirtyChanged(); // shiftLayersUp() marked the model as modified
     setCurrentLayer(0);
     updatePlayAvailability();
     setStatus(tr("Bottom layer 0 added."));
@@ -536,6 +549,10 @@ void PlannerSession::playSoundForItem(const Item& item)
 
 void PlannerSession::deleteSelected()
 {
+    if (m_stepTimer.isActive()) {
+        setStatus(tr("Stop playback before editing."));
+        return;
+    }
     if (m_selectedItemIds.isEmpty()) {
         setStatus(tr("No item is selected."));
         return;
@@ -555,6 +572,10 @@ void PlannerSession::deleteSelected()
 
 void PlannerSession::rotateSelected()
 {
+    if (m_stepTimer.isActive()) {
+        setStatus(tr("Stop playback before editing."));
+        return;
+    }
     if (m_selectedItemIds.size() > 1) {
         setStatus(tr("Rotate supports one selected item at a time."));
         return;
@@ -574,6 +595,10 @@ void PlannerSession::rotateSelected()
 
 void PlannerSession::cutSelection()
 {
+    if (m_stepTimer.isActive()) {
+        setStatus(tr("Stop playback before editing."));
+        return;
+    }
     if (m_selectedItemIds.isEmpty()) {
         setStatus(tr("No item is selected."));
         return;
@@ -615,6 +640,10 @@ void PlannerSession::copySelection()
 
 void PlannerSession::pasteClipboard()
 {
+    if (m_stepTimer.isActive()) {
+        setStatus(tr("Stop playback before editing."));
+        return;
+    }
     if (!m_hasClipboard || m_clipboardItems.isEmpty()) {
         setStatus(tr("Clipboard is empty."));
         return;
