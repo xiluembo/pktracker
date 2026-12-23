@@ -719,6 +719,10 @@ QString PlannerSession::playValidationMessage() const
 
 void PlannerSession::play()
 {
+    if (m_stepTimer.isActive()) {
+        return;
+    }
+
     const QString message = m_model.playValidationMessage(m_initialDirection);
     if (!message.isEmpty()) {
         emit playBlocked(message);
@@ -747,14 +751,16 @@ void PlannerSession::play()
         m_nextStepDueMs = m_msPerTile;
     }
 
-    emit playbackStateChanged();
-    emit playAvailabilityChanged();
-    setStatus(tr("Playing."));
     KeepScreenOn::setEnabled(true);
     if (!resuming) {
         triggerLasersForCart(*m_simulationCart);
     }
+    // Start the timer before notifying: isPlaying() reads it, and the UI
+    // queries that state from inside the signal handlers.
     scheduleNextStep();
+    emit playbackStateChanged();
+    updatePlayAvailability();
+    setStatus(tr("Playing."));
 }
 
 void PlannerSession::pause()
@@ -765,7 +771,7 @@ void PlannerSession::pause()
     m_pausedRemainingMs = std::max<qint64>(0, m_nextStepDueMs - playbackNowMs());
     m_stepTimer.stop();
     emit playbackStateChanged();
-    emit playAvailabilityChanged();
+    updatePlayAvailability();
     setStatus(tr("Paused."));
     // Keep the screen on while playback can be resumed (until Stop).
 }
