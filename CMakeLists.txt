@@ -202,6 +202,17 @@ add_custom_target(update_translations
     VERBATIM
 )
 
+# ---- wizard tests (desktop) ----
+if(NOT ANDROID AND Qt6Test_FOUND)
+    enable_testing()
+    qt_add_executable(pktracks_wizard_tests
+        tests/tst_midi_import_wizard.cpp
+    )
+    target_link_libraries(pktracks_wizard_tests PRIVATE pktracks_wizard midifile_lib Qt6::Test)
+    add_test(NAME pktracks_wizard_tests COMMAND pktracks_wizard_tests)
+    set_tests_properties(pktracks_wizard_tests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endif()
+
 # ---- tests (desktop) ----
 if(NOT ANDROID AND Qt6Test_FOUND)
     enable_testing()

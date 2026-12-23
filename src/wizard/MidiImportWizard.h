@@ -41,6 +41,8 @@ public:
     ImportProfile profile;
     QuantizedSong quantized;
     bool hasQuantized = false;
+    // Enabled tracks the rhythmic grid was last suggested for (empty = never).
+    QVector<int> gridSuggestedFor;
     GenerationResult result;
     GridModel generatedModel;
 
