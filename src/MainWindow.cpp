@@ -8,6 +8,7 @@
 #include <QtCore/QFileInfo>
 #include <QtCore/QSignalBlocker>
 #include <QtGui/QAction>
+#include <QtGui/QCloseEvent>
 #include <QtGui/QColor>
 #include <QtGui/QKeySequence>
 #include <QtGui/QShortcut>
@@ -479,13 +480,29 @@ void MainWindow::importMidi()
     statusBar()->showMessage(tr("Track imported from MIDI."));
 }
 
-void MainWindow::exportLayout()
+bool MainWindow::exportLayout()
 {
     const QString path = QFileDialog::getSaveFileName(this, tr("Export Layout"), QString(), tr("Pokopia track (*.pktrack.json);;JSON (*.json)"));
     if (path.isEmpty()) {
+        return false;
+    }
+    return m_session.saveLayoutToPath(path);
+}
+
+void MainWindow::closeEvent(QCloseEvent* event)
+{
+    if (!m_session.isDirty()) {
+        event->accept();
         return;
     }
-    m_session.saveLayoutToPath(path);
+    const auto answer = QMessageBox::warning(this, tr("Unsaved Changes"),
+        tr("Save the layout before closing?"),
+        QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel, QMessageBox::Save);
+    if (answer == QMessageBox::Discard || (answer == QMessageBox::Save && exportLayout())) {
+        event->accept();
+    } else {
+        event->ignore();
+    }
 }
 
 void MainWindow::exportMapAsPng()
