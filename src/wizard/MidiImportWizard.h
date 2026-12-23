@@ -6,6 +6,7 @@
 #include "generator/TrackGenerator.h"
 #include "midi/MidiSong.h"
 
+#include <QtCore/QCoreApplication>
 #include <QtWidgets/QWizard>
 #include <QtWidgets/QWizardPage>
 
@@ -26,11 +27,10 @@ class GridCanvas;
 class QuantizationPreviewWidget;
 
 class MidiImportWizard : public QWizard {
+    Q_DECLARE_TR_FUNCTIONS(MidiImportWizard)
+
 public:
     explicit MidiImportWizard(QWidget* parent = nullptr);
-
-    void setEmbedded(bool embedded);
-    bool isEmbedded() const;
 
     void accept() override;
 
@@ -38,14 +38,15 @@ public:
     ImportProfile profile;
     QuantizedSong quantized;
     bool hasQuantized = false;
+    // Enabled tracks the rhythmic grid was last suggested for (empty = never).
+    QVector<int> gridSuggestedFor;
     GenerationResult result;
     GridModel generatedModel;
-
-private:
-    bool m_embedded = false;
 };
 
 class FilePage : public QWizardPage {
+    Q_DECLARE_TR_FUNCTIONS(FilePage)
+
 public:
     explicit FilePage(MidiImportWizard* wizard);
 
@@ -62,6 +63,8 @@ private:
 };
 
 class TracksPage : public QWizardPage {
+    Q_DECLARE_TR_FUNCTIONS(TracksPage)
+
 public:
     explicit TracksPage(MidiImportWizard* wizard);
 
@@ -74,6 +77,8 @@ private:
 };
 
 class RangePage : public QWizardPage {
+    Q_DECLARE_TR_FUNCTIONS(RangePage)
+
 public:
     explicit RangePage(MidiImportWizard* wizard);
 
@@ -91,6 +96,8 @@ private:
 };
 
 class SettingsPage : public QWizardPage {
+    Q_DECLARE_TR_FUNCTIONS(SettingsPage)
+
 public:
     explicit SettingsPage(MidiImportWizard* wizard);
 
@@ -122,6 +129,8 @@ private:
 };
 
 class QuantizationPreviewPage : public QWizardPage {
+    Q_DECLARE_TR_FUNCTIONS(QuantizationPreviewPage)
+
 public:
     explicit QuantizationPreviewPage(MidiImportWizard* wizard);
 
@@ -140,6 +149,8 @@ private:
 };
 
 class PreviewPage : public QWizardPage {
+    Q_DECLARE_TR_FUNCTIONS(PreviewPage)
+
 public:
     explicit PreviewPage(MidiImportWizard* wizard);
 
@@ -149,9 +160,7 @@ public:
 private:
     void regenerate();
     void exportLayout();
-    void exportAndOpenInPlanner();
     QString saveToFile();
-    void syncEmbeddedControls();
 
     MidiImportWizard* m_wizard = nullptr;
     GridModel m_previewModel;
@@ -161,7 +170,6 @@ private:
     QPlainTextEdit* m_reportEdit = nullptr;
     QPushButton* m_regenerateButton = nullptr;
     QPushButton* m_exportButton = nullptr;
-    QPushButton* m_openButton = nullptr;
     QProgressBar* m_busyBar = nullptr;
     bool m_generated = false;
 };

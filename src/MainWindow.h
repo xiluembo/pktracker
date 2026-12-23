@@ -3,20 +3,27 @@
 #include "GridCanvas.h"
 #include "PlannerSession.h"
 
+#include <QtCore/QCoreApplication>
 #include <QtWidgets/QMainWindow>
 
 class QAction;
+class QCloseEvent;
 class QComboBox;
 class QListWidget;
 class QScrollArea;
 class QSpinBox;
 
 class MainWindow : public QMainWindow {
+    Q_DECLARE_TR_FUNCTIONS(MainWindow)
+
 public:
     MainWindow();
 
     bool loadLayoutFromPath(const QString& path, QString* error = nullptr);
     bool loadTrackLayout(const TrackLayout& layout, QString* error = nullptr);
+
+protected:
+    void closeEvent(QCloseEvent* event) override;
 
 private:
     void createPalette();
@@ -30,7 +37,7 @@ private:
     void updatePaletteCounts();
     void scrollToCartIfOffscreen();
     void importMidi();
-    void exportLayout();
+    bool exportLayout(); // false if cancelled or not saved
     void exportMapAsPng();
     void importLayout();
 

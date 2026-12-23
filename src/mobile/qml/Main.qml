@@ -15,6 +15,28 @@ ApplicationWindow {
     Material.accent: Material.Indigo
 
     property bool midiOpen: false
+    property var pendingAction: null
+    property bool closeConfirmed: false
+
+    // Runs the action, asking first if it would lose unsaved changes.
+    function confirmDiscard(action) {
+        if (!plannerSession.dirty) {
+            action()
+            return
+        }
+        pendingAction = action
+        discardDialog.open()
+    }
+
+    onClosing: (close) => {
+        if (closeConfirmed || !plannerSession.dirty)
+            return
+        close.accepted = false
+        confirmDiscard(() => {
+            closeConfirmed = true
+            root.close()
+        })
+    }
 
     header: ToolBar {
         RowLayout {
@@ -57,56 +79,56 @@ ApplicationWindow {
                 Menu {
                     id: overflowMenu
                     MenuItem {
-                        text: qsTr("Importar JSON…")
-                        onTriggered: openLayoutDialog.open()
+                        text: qsTr("Import JSON…")
+                        onTriggered: root.confirmDiscard(() => openLayoutDialog.open())
                     }
                     MenuItem {
-                        text: qsTr("Exportar JSON…")
+                        text: qsTr("Export JSON…")
                         onTriggered: saveLayoutDialog.open()
                     }
                     MenuItem {
-                        text: qsTr("Importar MIDI…")
+                        text: qsTr("Import MIDI…")
                         onTriggered: {
                             root.midiOpen = true
                             stack.push(midiPage)
                         }
                     }
                     MenuItem {
-                        text: qsTr("Contagem de triggers")
+                        text: qsTr("Trigger counts")
                         checkable: true
                         checked: plannerSession.triggerOverlayVisible
                         onTriggered: plannerSession.triggerOverlayVisible = checked
                     }
                     MenuSeparator {}
                     MenuItem {
-                        text: qsTr("Direção inicial")
+                        text: qsTr("Initial direction")
                         onTriggered: directionDialog.open()
                     }
                     MenuItem {
-                        text: qsTr("Norte do mapa")
+                        text: qsTr("Map north")
                         onTriggered: mapNorthDialog.open()
                     }
                     MenuItem {
-                        text: qsTr("Velocidade…")
+                        text: qsTr("Speed…")
                         onTriggered: speedDialog.open()
                     }
                     MenuSeparator {}
                     MenuItem {
-                        text: qsTr("Camada anterior")
+                        text: qsTr("Previous layer")
                         enabled: plannerSession.currentLayer > 0
                         onTriggered: plannerSession.currentLayer = plannerSession.currentLayer - 1
                     }
                     MenuItem {
-                        text: qsTr("Próxima camada")
+                        text: qsTr("Next layer")
                         enabled: plannerSession.currentLayer < plannerSession.maxLayer
                         onTriggered: plannerSession.currentLayer = plannerSession.currentLayer + 1
                     }
                     MenuItem {
-                        text: qsTr("Adicionar camada acima")
+                        text: qsTr("Add layer above")
                         onTriggered: plannerSession.addTopLayer()
                     }
                     MenuItem {
-                        text: qsTr("Adicionar camada abaixo")
+                        text: qsTr("Add layer below")
                         onTriggered: plannerSession.addBottomLayer()
                     }
                 }
@@ -115,7 +137,7 @@ ApplicationWindow {
     }
 
     footer: ToolBar {
-        // Duas linhas: edição + camadas (evita overflow ilegível no telefone).
+        // Two rows: editing + layers (avoids unreadable overflow on phones).
         height: layerBar.implicitHeight + editBar.implicitHeight + 12
         leftPadding: 6
         rightPadding: 6
@@ -132,13 +154,13 @@ ApplicationWindow {
                 spacing: 4
 
                 ToolButton {
-                    text: qsTr("Apagar")
+                    text: qsTr("Delete")
                     enabled: plannerSession.hasSelection
                     Layout.fillWidth: true
                     onClicked: plannerSession.deleteSelected()
                 }
                 ToolButton {
-                    text: qsTr("Girar")
+                    text: qsTr("Rotate")
                     enabled: plannerSession.hasSelection
                     Layout.fillWidth: true
                     onClicked: plannerSession.rotateSelected()
@@ -151,7 +173,7 @@ ApplicationWindow {
                 spacing: 2
 
                 Label {
-                    text: qsTr("Camada")
+                    text: qsTr("Layer")
                     font.pixelSize: 13
                     font.bold: true
                     Layout.leftMargin: 4
@@ -184,11 +206,11 @@ ApplicationWindow {
                 Item { Layout.fillWidth: true }
 
                 ToolButton {
-                    text: qsTr("+ acima")
+                    text: qsTr("+ above")
                     onClicked: plannerSession.addTopLayer()
                 }
                 ToolButton {
-                    text: qsTr("+ abaixo")
+                    text: qsTr("+ below")
                     onClicked: plannerSession.addBottomLayer()
                 }
             }
@@ -206,7 +228,7 @@ ApplicationWindow {
             spacing: 0
 
             Label {
-                text: qsTr("Paleta")
+                text: qsTr("Palette")
                 font.bold: true
                 padding: 16
                 Layout.fillWidth: true
@@ -365,16 +387,18 @@ ApplicationWindow {
                 root.midiOpen = false
                 stack.pop()
             }
-            onApplied: {
-                root.midiOpen = false
-                stack.pop()
-            }
+            onApplyRequested: root.confirmDiscard(() => {
+                if (midiImport.applyToSession(plannerSession)) {
+                    root.midiOpen = false
+                    stack.pop()
+                }
+            })
         }
     }
 
     FileDialog {
         id: openLayoutDialog
-        title: qsTr("Importar layout")
+        title: qsTr("Import layout")
         nameFilters: [qsTr("Pokopia track (*.pktrack.json *.json)")]
         fileMode: FileDialog.OpenFile
         options: FileDialog.ReadOnly
@@ -383,7 +407,7 @@ ApplicationWindow {
 
     FileDialog {
         id: saveLayoutDialog
-        title: qsTr("Exportar layout")
+        title: qsTr("Export layout")
         nameFilters: [qsTr("Pokopia track (*.pktrack.json)")]
         fileMode: FileDialog.SaveFile
         defaultSuffix: "pktrack.json"
@@ -392,7 +416,7 @@ ApplicationWindow {
 
     Dialog {
         id: directionDialog
-        title: qsTr("Direção inicial")
+        title: qsTr("Initial direction")
         standardButtons: Dialog.Ok
         anchors.centerIn: parent
         ComboBox {
@@ -405,7 +429,7 @@ ApplicationWindow {
 
     Dialog {
         id: mapNorthDialog
-        title: qsTr("Norte do mapa")
+        title: qsTr("Map north")
         standardButtons: Dialog.Ok
         anchors.centerIn: parent
         ComboBox {
@@ -417,7 +441,7 @@ ApplicationWindow {
 
     Dialog {
         id: speedDialog
-        title: qsTr("Velocidade (ms/tile)")
+        title: qsTr("Speed (ms/tile)")
         standardButtons: Dialog.Ok
         anchors.centerIn: parent
         SpinBox {
@@ -443,9 +467,29 @@ ApplicationWindow {
     }
 
     Dialog {
+        id: discardDialog
+        title: qsTr("Discard unsaved changes?")
+        modal: true
+        standardButtons: Dialog.Yes | Dialog.No
+        anchors.centerIn: parent
+        onAccepted: {
+            const action = root.pendingAction
+            root.pendingAction = null
+            if (action)
+                action()
+        }
+        onRejected: root.pendingAction = null
+        Label {
+            text: qsTr("The current map has unsaved changes that will be lost.")
+            wrapMode: Text.WordWrap
+            width: 280
+        }
+    }
+
+    Dialog {
         id: errorDialog
         property alias text: errorLabel.text
-        title: qsTr("Aviso")
+        title: qsTr("Warning")
         standardButtons: Dialog.Ok
         anchors.centerIn: parent
         Label {

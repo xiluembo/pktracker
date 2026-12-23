@@ -86,12 +86,14 @@ int PlannerSession::msPerTile() const
 
 void PlannerSession::setMsPerTile(int ms)
 {
-    ms = std::clamp(ms, 1, 5000);
+    ms = std::clamp(ms, kMinMsPerTile, kMaxMsPerTile);
     if (m_msPerTile == ms) {
         return;
     }
     m_msPerTile = ms;
     emit msPerTileChanged();
+    m_model.setDirty(true);
+    emit dirtyChanged();
 }
 
 Direction PlannerSession::initialDirectionEnum() const
@@ -112,6 +114,8 @@ void PlannerSession::setInitialDirection(int rotationQuarters)
     }
     m_initialDirection = direction;
     emit initialDirectionChanged();
+    m_model.setDirty(true);
+    emit dirtyChanged();
     updatePlayAvailability();
 }
 
@@ -136,7 +140,7 @@ void PlannerSession::setMapNorth(Direction mapNorth, bool remapMusicMats)
         return;
     }
     if (m_stepTimer.isActive()) {
-        setStatus(QStringLiteral("Stop playback before changing map north."));
+        setStatus(tr("Stop playback before changing map north."));
         emit mapNorthChanged();
         return;
     }
@@ -147,8 +151,10 @@ void PlannerSession::setMapNorth(Direction mapNorth, bool remapMusicMats)
     m_renderState.mapNorth = mapNorth;
     emit mapNorthChanged();
     emit modelChanged();
+    m_model.setDirty(true);
+    emit dirtyChanged();
     updatePlayAvailability();
-    setStatus(QStringLiteral("Map north set to %1. Music mat rotations updated.").arg(directionName(m_mapNorth)));
+    setStatus(tr("Map north set to %1. Music mat rotations updated.").arg(directionDisplayName(m_mapNorth)));
 }
 
 bool PlannerSession::isPlaying() const
@@ -194,8 +200,8 @@ void PlannerSession::setTriggerOverlayVisible(bool visible)
     m_renderState.showTriggerCountOverlay = visible;
     emit triggerOverlayChanged();
     emit modelChanged();
-    setStatus(visible ? QStringLiteral("Trigger count overlay enabled.")
-                      : QStringLiteral("Trigger count overlay disabled."));
+    setStatus(visible ? tr("Trigger count overlay enabled.")
+                      : tr("Trigger count overlay disabled."));
 }
 
 QString PlannerSession::statusMessage() const
@@ -249,7 +255,7 @@ QVariantList PlannerSession::paletteEntries() const
         entries.push_back(entry);
     };
 
-    addEntry(QStringLiteral("Select / Preview"), -1, QStringLiteral("Select items. Tap sound items to preview them."));
+    addEntry(tr("Select / Preview"), -1, tr("Select items. Tap sound items to preview them."));
     for (ItemKind kind : {
              ItemKind::MusicLowDo,
              ItemKind::MusicRe,
@@ -268,7 +274,7 @@ QVariantList PlannerSession::paletteEntries() const
          }) {
         QString tooltip = itemDisplayName(kind);
         if (isMusicMat(kind)) {
-            tooltip = QStringLiteral("%1. North: %2, West: %3, South: %4, East: %5.")
+            tooltip = tr("%1. North: %2, West: %3, South: %4, East: %5.")
                           .arg(itemDisplayName(kind))
                           .arg(pitchName(playedMidi(kind, Direction::North)))
                           .arg(pitchName(playedMidi(kind, Direction::West)))
@@ -312,35 +318,42 @@ void PlannerSession::setCurrentLayer(int layer)
     emit layerChanged();
     emit geometryChanged();
     emit modelChanged();
-    setStatus(QStringLiteral("Layer %1 selected.").arg(m_currentLayer));
+    setStatus(tr("Layer %1 selected.").arg(m_currentLayer));
 }
 
 void PlannerSession::addTopLayer()
 {
     if (m_stepTimer.isActive()) {
-        setStatus(QStringLiteral("Stop playback before adding a layer."));
+        setStatus(tr("Stop playback before adding a layer."));
         return;
     }
     ++m_maxLayer;
     emit layerChanged();
     setCurrentLayer(m_maxLayer);
-    setStatus(QStringLiteral("Top layer %1 added.").arg(m_currentLayer));
+    setStatus(tr("Top layer %1 added.").arg(m_currentLayer));
 }
 
 void PlannerSession::addBottomLayer()
 {
     if (m_stepTimer.isActive()) {
-        setStatus(QStringLiteral("Stop playback before adding a layer."));
+        setStatus(tr("Stop playback before adding a layer."));
         return;
     }
     m_model.shiftLayersUp(0);
     ++m_maxLayer;
+    // A paused cart must move up with the track it is on.
+    for (std::optional<LayerCell>* cell : {&m_simulationStart, &m_simulationCart, &m_previousCartCell}) {
+        if (cell->has_value()) {
+            ++(*cell)->layer;
+        }
+    }
     emit layerChanged();
     emit geometryChanged();
     emit modelChanged();
+    emit dirtyChanged(); // shiftLayersUp() marked the model as modified
     setCurrentLayer(0);
     updatePlayAvailability();
-    setStatus(QStringLiteral("Bottom layer 0 added."));
+    setStatus(tr("Bottom layer 0 added."));
 }
 
 void PlannerSession::handleCellClicked(int cellX, int cellY, int modifiers)
@@ -351,7 +364,7 @@ void PlannerSession::handleCellClicked(int cellX, int cellY, int modifiers)
 void PlannerSession::handleCellClicked(const QPoint& cell, std::optional<ItemKind> tool, Qt::KeyboardModifiers modifiers)
 {
     if (m_stepTimer.isActive()) {
-        setStatus(QStringLiteral("Stop playback before editing."));
+        setStatus(tr("Stop playback before editing."));
         return;
     }
 
@@ -366,7 +379,7 @@ void PlannerSession::handleCellClicked(const QPoint& cell, std::optional<ItemKin
             emit geometryChanged();
             emit modelChanged();
             emit dirtyChanged();
-            setStatus(itemDisplayName(*tool) + QStringLiteral(" placed."));
+            setStatus(tr("%1 placed.").arg(itemDisplayName(*tool)));
             previewItemById(newId);
         } else {
             setStatus(reason);
@@ -385,7 +398,7 @@ void PlannerSession::handleCellClicked(const QPoint& cell, std::optional<ItemKin
     if (modifiers & Qt::ControlModifier) {
         if (!item) {
             if (m_hasClipboard) {
-                setStatus(QStringLiteral("Paste target set to (%1, %2).").arg(cell.x()).arg(cell.y()));
+                setStatus(tr("Paste target set to (%1, %2).").arg(cell.x()).arg(cell.y()));
             }
             return;
         }
@@ -398,7 +411,7 @@ void PlannerSession::handleCellClicked(const QPoint& cell, std::optional<ItemKin
         }
         m_selectionAnchorCell = cell;
         setSelectedItems(ids);
-        setStatus(QStringLiteral("%1 item(s) selected.").arg(m_selectedItemIds.size()));
+        setStatus(tr("%n item(s) selected.", nullptr, m_selectedItemIds.size()));
         previewSoundAt(cell);
         return;
     }
@@ -406,7 +419,7 @@ void PlannerSession::handleCellClicked(const QPoint& cell, std::optional<ItemKin
     m_selectionAnchorCell = cell;
     setSelectedItem(item ? item->id : 0);
     if (!item && m_hasClipboard) {
-        setStatus(QStringLiteral("Paste target set to (%1, %2).").arg(cell.x()).arg(cell.y()));
+        setStatus(tr("Paste target set to (%1, %2).").arg(cell.x()).arg(cell.y()));
         return;
     }
     previewSoundAt(cell);
@@ -420,7 +433,7 @@ bool PlannerSession::handleItemDragged(int itemId, int targetX, int targetY)
 bool PlannerSession::handleItemDragged(int itemId, const QPoint& targetAnchor)
 {
     if (m_stepTimer.isActive()) {
-        setStatus(QStringLiteral("Stop playback before editing."));
+        setStatus(tr("Stop playback before editing."));
         return false;
     }
 
@@ -445,7 +458,7 @@ bool PlannerSession::handleItemDragged(int itemId, const QPoint& targetAnchor)
     emit modelChanged();
     emit dirtyChanged();
     updatePlayAvailability();
-    setStatus(movingIds.size() == 1 ? QStringLiteral("Item moved.") : QStringLiteral("Selection moved."));
+    setStatus(movingIds.size() == 1 ? tr("Item moved.") : tr("Selection moved."));
     return true;
 }
 
@@ -457,7 +470,7 @@ void PlannerSession::handleRectSelection(int left, int top, int right, int botto
 void PlannerSession::handleRectSelectionFinished(const QRect& rect)
 {
     if (m_stepTimer.isActive()) {
-        setStatus(QStringLiteral("Stop playback before editing."));
+        setStatus(tr("Stop playback before editing."));
         return;
     }
 
@@ -466,9 +479,9 @@ void PlannerSession::handleRectSelectionFinished(const QRect& rect)
     const QVector<int> ids = m_model.itemIdsInRect(rect, m_currentLayer);
     setSelectedItems(ids);
     if (ids.isEmpty()) {
-        setStatus(QStringLiteral("No items selected."));
+        setStatus(tr("No items selected."));
     } else {
-        setStatus(QStringLiteral("%1 item(s) selected.").arg(ids.size()));
+        setStatus(tr("%n item(s) selected.", nullptr, ids.size()));
     }
 }
 
@@ -477,13 +490,13 @@ void PlannerSession::setSelectedItem(int id)
     setSelectedItems(id == 0 ? QVector<int>{} : QVector<int>{id});
     const Item* item = m_model.findItem(id);
     if (!item) {
-        setStatus(QStringLiteral("No item selected."));
+        setStatus(tr("No item selected."));
         return;
     }
-    QString message = itemDisplayName(item->kind) + QStringLiteral(" selected.");
+    QString message = tr("%1 selected.").arg(itemDisplayName(item->kind));
     if (isMusicMat(item->kind)) {
         const Direction musical = musicalDirectionFromScreen(item->rotationQuarters, m_mapNorth);
-        message += QStringLiteral(" Sounds: %1.").arg(pitchName(playedMidiForItem(item->kind, item->rotationQuarters, m_mapNorth)));
+        message += tr(" Sounds: %1.").arg(pitchName(playedMidiForItem(item->kind, item->rotationQuarters, m_mapNorth)));
         const QString hint = enharmonicHint(item->kind, musical);
         if (!hint.isEmpty()) {
             message += QStringLiteral(" ") + hint;
@@ -536,8 +549,12 @@ void PlannerSession::playSoundForItem(const Item& item)
 
 void PlannerSession::deleteSelected()
 {
+    if (m_stepTimer.isActive()) {
+        setStatus(tr("Stop playback before editing."));
+        return;
+    }
     if (m_selectedItemIds.isEmpty()) {
-        setStatus(QStringLiteral("No item is selected."));
+        setStatus(tr("No item is selected."));
         return;
     }
     const int deletedCount = m_selectedItemIds.size();
@@ -547,16 +564,20 @@ void PlannerSession::deleteSelected()
         emit geometryChanged();
         emit modelChanged();
         emit dirtyChanged();
-        setStatus(deletedCount == 1 ? QStringLiteral("Item deleted.")
-                                    : QStringLiteral("%1 items deleted.").arg(deletedCount));
+        setStatus(deletedCount == 1 ? tr("Item deleted.")
+                                    : tr("%n items deleted.", nullptr, deletedCount));
         updatePlayAvailability();
     }
 }
 
 void PlannerSession::rotateSelected()
 {
+    if (m_stepTimer.isActive()) {
+        setStatus(tr("Stop playback before editing."));
+        return;
+    }
     if (m_selectedItemIds.size() > 1) {
-        setStatus(QStringLiteral("Rotate supports one selected item at a time."));
+        setStatus(tr("Rotate supports one selected item at a time."));
         return;
     }
     QString reason;
@@ -568,25 +589,29 @@ void PlannerSession::rotateSelected()
     emit modelChanged();
     emit dirtyChanged();
     previewItemById(m_selectedItemId);
-    setStatus(QStringLiteral("Item rotated."));
+    setStatus(tr("Item rotated."));
     updatePlayAvailability();
 }
 
 void PlannerSession::cutSelection()
 {
+    if (m_stepTimer.isActive()) {
+        setStatus(tr("Stop playback before editing."));
+        return;
+    }
     if (m_selectedItemIds.isEmpty()) {
-        setStatus(QStringLiteral("No item is selected."));
+        setStatus(tr("No item is selected."));
         return;
     }
     copySelection();
     deleteSelected();
-    setStatus(QStringLiteral("Selection cut."));
+    setStatus(tr("Selection cut."));
 }
 
 void PlannerSession::copySelection()
 {
     if (m_selectedItemIds.isEmpty()) {
-        setStatus(QStringLiteral("No item is selected."));
+        setStatus(tr("No item is selected."));
         return;
     }
 
@@ -600,7 +625,7 @@ void PlannerSession::copySelection()
     if (m_clipboardItems.isEmpty()) {
         m_hasClipboard = false;
         emit clipboardChanged();
-        setStatus(QStringLiteral("No item is selected."));
+        setStatus(tr("No item is selected."));
         return;
     }
 
@@ -610,13 +635,17 @@ void PlannerSession::copySelection()
     m_pasteTargetCell.reset();
     m_hasClipboard = true;
     emit clipboardChanged();
-    setStatus(QStringLiteral("%1 item(s) copied. Click a grid cell to set the paste target.").arg(m_clipboardItems.size()));
+    setStatus(tr("%n item(s) copied. Click a grid cell to set the paste target.", nullptr, m_clipboardItems.size()));
 }
 
 void PlannerSession::pasteClipboard()
 {
+    if (m_stepTimer.isActive()) {
+        setStatus(tr("Stop playback before editing."));
+        return;
+    }
     if (!m_hasClipboard || m_clipboardItems.isEmpty()) {
-        setStatus(QStringLiteral("Clipboard is empty."));
+        setStatus(tr("Clipboard is empty."));
         return;
     }
 
@@ -649,7 +678,7 @@ void PlannerSession::pasteClipboard()
 
     QString reason;
     if (!addPasted(false, &reason) || !addPasted(true, &reason)) {
-        setStatus(QStringLiteral("Cannot paste: ") + reason);
+        setStatus(tr("Cannot paste: %1").arg(reason));
         return;
     }
 
@@ -662,7 +691,7 @@ void PlannerSession::pasteClipboard()
     emit modelChanged();
     emit dirtyChanged();
     updatePlayAvailability();
-    setStatus(QStringLiteral("%1 item(s) pasted.").arg(newIds.size()));
+    setStatus(tr("%n item(s) pasted.", nullptr, newIds.size()));
 }
 
 QRect PlannerSession::selectedItemsBounds() const
@@ -719,6 +748,10 @@ QString PlannerSession::playValidationMessage() const
 
 void PlannerSession::play()
 {
+    if (m_stepTimer.isActive()) {
+        return;
+    }
+
     const QString message = m_model.playValidationMessage(m_initialDirection);
     if (!message.isEmpty()) {
         emit playBlocked(message);
@@ -747,14 +780,16 @@ void PlannerSession::play()
         m_nextStepDueMs = m_msPerTile;
     }
 
-    emit playbackStateChanged();
-    emit playAvailabilityChanged();
-    setStatus(QStringLiteral("Playing."));
     KeepScreenOn::setEnabled(true);
     if (!resuming) {
         triggerLasersForCart(*m_simulationCart);
     }
+    // Start the timer before notifying: isPlaying() reads it, and the UI
+    // queries that state from inside the signal handlers.
     scheduleNextStep();
+    emit playbackStateChanged();
+    updatePlayAvailability();
+    setStatus(tr("Playing."));
 }
 
 void PlannerSession::pause()
@@ -765,9 +800,9 @@ void PlannerSession::pause()
     m_pausedRemainingMs = std::max<qint64>(0, m_nextStepDueMs - playbackNowMs());
     m_stepTimer.stop();
     emit playbackStateChanged();
-    emit playAvailabilityChanged();
-    setStatus(QStringLiteral("Paused."));
-    // Mantém a tela ligada enquanto a execução estiver pausável (até Stop).
+    updatePlayAvailability();
+    setStatus(tr("Paused."));
+    // Keep the screen on while playback can be resumed (until Stop).
 }
 
 void PlannerSession::stop()
@@ -784,7 +819,7 @@ void PlannerSession::stop()
     emit modelChanged();
     emit playbackStateChanged();
     updatePlayAvailability();
-    setStatus(QStringLiteral("Stopped."));
+    setStatus(tr("Stopped."));
 }
 
 qint64 PlannerSession::playbackNowMs() const
@@ -811,7 +846,7 @@ bool PlannerSession::advanceSimulationStep(bool playAudio)
     const std::optional<LayerCell> next = nextRailCell(*m_simulationCart);
     if (!next.has_value()) {
         stop();
-        setStatus(QStringLiteral("Playback stopped at the end of the railway track."));
+        setStatus(tr("Playback stopped at the end of the railway track."));
         return false;
     }
 
@@ -835,7 +870,7 @@ void PlannerSession::stepSimulation()
         return;
     }
 
-    // Catch-up curto: no mobile, atrasos viram avalanche de redraw/áudio.
+    // Short catch-up: on mobile, delays turn into an avalanche of redraws/audio.
     constexpr int kMaxCatchUpSteps = 3;
     int stepsTaken = 0;
 
@@ -849,7 +884,7 @@ void PlannerSession::stepSimulation()
         ++stepsTaken;
     }
 
-    // Só cartMoved: modelChanged a cada tile forçava redraw completo + follow.
+    // Only cartMoved: modelChanged on every tile forced a full redraw + follow.
     emit cartMoved(m_simulationCart->cell.x(), m_simulationCart->cell.y(), m_simulationCart->layer);
     scheduleNextStep();
 }
@@ -895,15 +930,15 @@ bool PlannerSession::loadLayoutJsonText(const QString& jsonText)
     QJsonParseError parseError;
     const QJsonDocument document = QJsonDocument::fromJson(jsonText.toUtf8(), &parseError);
     if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
-        emit errorOccurred(QStringLiteral("Import Failed"), QStringLiteral("The file is not valid JSON."));
+        emit errorOccurred(tr("Import Failed"), tr("The file is not valid JSON."));
         return false;
     }
     QString error;
     if (!loadLayoutJson(document.object(), &error)) {
-        emit errorOccurred(QStringLiteral("Import Failed"), error);
+        emit errorOccurred(tr("Import Failed"), error);
         return false;
     }
-    setStatus(QStringLiteral("Layout imported."));
+    setStatus(tr("Layout imported."));
     return true;
 }
 
@@ -945,14 +980,14 @@ bool PlannerSession::loadLayoutFromPath(const QString& path)
     TrackLayout layout;
     QString error;
     if (!loadLayoutFile(path, &layout, &error)) {
-        emit errorOccurred(QStringLiteral("Import Failed"), error);
+        emit errorOccurred(tr("Import Failed"), error);
         return false;
     }
     if (!loadTrackLayout(layout, &error)) {
-        emit errorOccurred(QStringLiteral("Import Failed"), error);
+        emit errorOccurred(tr("Import Failed"), error);
         return false;
     }
-    setStatus(QStringLiteral("Layout imported."));
+    setStatus(tr("Layout imported."));
     return true;
 }
 
@@ -976,12 +1011,12 @@ bool PlannerSession::saveLayoutToPath(const QString& path)
     layout.items = m_model.items();
     QString error;
     if (!saveLayoutFile(layout, path, &error)) {
-        emit errorOccurred(QStringLiteral("Export Failed"), error.isEmpty() ? QStringLiteral("Could not save the file.") : error);
+        emit errorOccurred(tr("Export Failed"), error.isEmpty() ? tr("Could not save the file.") : error);
         return false;
     }
     m_model.setDirty(false);
     emit dirtyChanged();
-    setStatus(QStringLiteral("Layout exported."));
+    setStatus(tr("Layout exported."));
     return true;
 }
 

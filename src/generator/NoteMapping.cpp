@@ -1,5 +1,6 @@
 #include "NoteMapping.h"
 
+#include <QtCore/QCoreApplication>
 #include <QtCore/QHash>
 #include <QtCore/QMap>
 
@@ -12,8 +13,8 @@
 
 namespace {
 
-// Réplica do MIDI_MAP dos geradores Python: 8 bases diatônicas x 4 rotações
-// (ordem N, S, W, E), primeira combinação vence em caso de enarmonia.
+// Replica of MIDI_MAP from the Python generators: 8 diatonic bases x 4 rotations
+// (order N, S, W, E), the first combination wins on enharmonics.
 QHash<int, QPair<ItemKind, int>> buildMidiMap()
 {
     static const QVector<QPair<ItemKind, int>> bases = {
@@ -42,6 +43,39 @@ const QHash<int, QPair<ItemKind, int>>& midiMap()
 }
 
 } // namespace
+
+QString dropReasonText(DropReason reason)
+{
+    switch (reason) {
+    case DropReason::UnmappedPercussion:
+        return QCoreApplication::translate("DropReason", "unmapped percussion");
+    case DropReason::Ornament:
+        return QCoreApplication::translate("DropReason", "ornament (grace note)");
+    case DropReason::OctaveDouble:
+        return QCoreApplication::translate("DropReason", "octave doubling");
+    case DropReason::InnerVoice:
+        return QCoreApplication::translate("DropReason", "inner voice (melody+bass only)");
+    case DropReason::OutOfRange:
+        return QCoreApplication::translate("DropReason", "outside the C3..C#5 range");
+    case DropReason::BassAboveMelody:
+        return QCoreApplication::translate("DropReason", "bass above the melody after folding");
+    case DropReason::NoMat:
+        return QCoreApplication::translate("DropReason", "no mat for this note");
+    case DropReason::AboveNoteCap:
+        return QCoreApplication::translate("DropReason", "above the maximum notes per step");
+    case DropReason::PedalMerged:
+        return QCoreApplication::translate("DropReason", "merged pedal/tremolo");
+    case DropReason::RectangleCorner:
+        return QCoreApplication::translate("DropReason", "note on a rectangle corner");
+    case DropReason::NoFreeSide:
+        return QCoreApplication::translate("DropReason", "no free side on the rail");
+    case DropReason::SideCapacity:
+        return QCoreApplication::translate("DropReason", "side capacity exceeded");
+    case DropReason::SideConflict:
+        return QCoreApplication::translate("DropReason", "space conflict on the side");
+    }
+    return {};
+}
 
 int foldMidiToPlayableRange(int midi)
 {
@@ -131,14 +165,15 @@ bool phraseFitsWithOffset(const QVector<int>& pitches, int offset)
 }
 
 constexpr double kOnsetToleranceMs = 15.0;
+constexpr double kRangeToleranceMs = 1.0;
 
 double noteStartMs(const QVector<double>& startMs, int index)
 {
     return index < startMs.size() ? startMs[index] : 0.0;
 }
 
-// Mapeia uma janela contígua: offset comum + contorno só na voz superior;
-// notas do mesmo onset compartilham o delta de oitava do topo.
+// Maps a contiguous window: common offset + contour on the top voice only;
+// notes with the same onset share the top note's octave delta.
 void mapWindow(
     QVector<int>& mapped,
     const QVector<int>& pitches,
@@ -168,7 +203,7 @@ void mapWindow(
             ++j;
         }
 
-        // Dentro do onset: grave → agudo (já ordenado assim em order).
+        // Within the onset: low → high (order is already sorted that way).
         const int topIndex = order[j - 1];
         const int topIdeal = pitches[topIndex] + offset;
         const int topTarget = hasPrevTop
@@ -215,7 +250,7 @@ void mapPhrase(
         return;
     }
 
-    // Frase não cabe: janelas de ~4 tempos com oitava própria.
+    // Phrase doesn't fit: ~4-beat windows, each with its own octave.
     int windowBegin = begin;
     double windowOrigin = noteStartMs(startMs, order[begin]);
     for (int i = begin + 1; i < end; ++i) {
@@ -268,7 +303,7 @@ QVector<int> mapPitchesToPlayableRange(
     };
 
     const double gap = std::max(0.0, phraseGapMs);
-    const double windowMs = 2.0 * gap; // gap = 2 tempos → janela = 4 tempos
+    const double windowMs = 2.0 * gap; // gap = 2 beats → window = 4 beats
     int phraseBegin = 0;
     for (int i = 1; i <= n; ++i) {
         if (i < n && silenceBefore(i) < gap) {
@@ -298,28 +333,11 @@ QuantizedSong quantizeSong(const MidiSong& song, const ImportProfile& profile)
         settingsByTrack.insert(settings.trackIndex, settings);
     }
 
-    // Grade musical em ticks (como reduce_tico): msPerTile só afeta o playback.
+    // Musical grid in ticks (like reduce_tico): msPerTile only affects playback.
     const int ppq = std::max(1, song.ppq);
     const int ticksPerStep = std::max(1, ppq / std::max(1, profile.gridDivisor));
 
-    auto msToTick = [&](double ms) -> long {
-        if (song.tempoChanges.isEmpty()) {
-            const double bpm = std::max(1.0, song.initialBpm);
-            return static_cast<long>(std::llround(ms * bpm * ppq / 60000.0));
-        }
-        const MidiTempoChange* prev = &song.tempoChanges.first();
-        for (int i = 1; i < song.tempoChanges.size(); ++i) {
-            if (song.tempoChanges[i].ms > ms) {
-                break;
-            }
-            prev = &song.tempoChanges[i];
-        }
-        const double bpm = std::max(1.0, prev->bpm);
-        return prev->tick
-            + static_cast<long>(std::llround((ms - prev->ms) * bpm * ppq / 60000.0));
-    };
-
-    // Trechos selecionados, concatenados em sequência.
+    // Selected ranges, concatenated in sequence.
     QVector<TimeRangeMs> ranges = profile.ranges;
     if (ranges.isEmpty()) {
         ranges.push_back({0.0, song.totalMs});
@@ -331,8 +349,8 @@ QuantizedSong quantizeSong(const MidiSong& song, const ImportProfile& profile)
     QVector<int> rangeStepOffsets;
     int accumulated = 0;
     for (const TimeRangeMs& range : ranges) {
-        const long startTick = msToTick(range.startMs);
-        const long endTick = std::max(startTick + 1, msToTick(range.endMs));
+        const long startTick = msToTick(song, range.startMs);
+        const long endTick = std::max(startTick + 1, msToTick(song, range.endMs));
         rangeStartTicks.push_back(startTick);
         rangeStepOffsets.push_back(accumulated);
         accumulated += std::max(
@@ -341,7 +359,11 @@ QuantizedSong quantizeSong(const MidiSong& song, const ImportProfile& profile)
 
     auto stepForNote = [&](const MidiNote& note) -> std::optional<int> {
         for (int i = 0; i < ranges.size(); ++i) {
-            if (note.startMs >= ranges[i].startMs && note.startMs <= ranges[i].endMs) {
+            // Half-open [start, end): the note on the end boundary belongs to
+            // what follows. The tolerance absorbs rounding of the boundaries.
+            const bool toSongEnd = ranges[i].endMs >= song.totalMs - kRangeToleranceMs;
+            if (note.startMs >= ranges[i].startMs - kRangeToleranceMs
+                && (toSongEnd || note.startMs < ranges[i].endMs - kRangeToleranceMs)) {
                 const long rel = note.tick - rangeStartTicks[i];
                 return rangeStepOffsets[i]
                     + static_cast<int>(std::llround(static_cast<double>(rel) / ticksPerStep));
@@ -350,9 +372,9 @@ QuantizedSong quantizeSong(const MidiSong& song, const ImportProfile& profile)
         return std::nullopt;
     };
 
-    // melhor prioridade por (step, midi) para dedupe melódico
+    // best priority per (step, midi) for melodic deduplication
     QMap<int, QMap<int, StepNote>> melodicBest;
-    QMap<int, QMap<int, StepNote>> percussionBest; // chave interna: ItemKind
+    QMap<int, QMap<int, StepNote>> percussionBest; // inner key: ItemKind
 
     struct PendingMelodic {
         MidiNote note;
@@ -383,7 +405,7 @@ QuantizedSong quantizeSong(const MidiSong& song, const ImportProfile& profile)
             } else if ((note.midi == 38 || note.midi == 40) && profile.mapSnare) {
                 kind = ItemKind::BooBox;
             } else {
-                result.dropped.push_back({*step, note.midi, "percussão sem mapeamento"});
+                result.dropped.push_back({*step, note.midi, DropReason::UnmappedPercussion});
                 continue;
             }
             StepNote stepNote;
@@ -400,8 +422,8 @@ QuantizedSong quantizeSong(const MidiSong& song, const ImportProfile& profile)
             continue;
         }
 
-        // Ornamentos / grace notes: curtos E fora da grade (staccato no
-        // tempo permanece — ex. Tico com dur≈meio step).
+        // Ornaments / grace notes: short AND off the grid (staccato on the beat
+        // stays — e.g. Tico with dur ≈ half a step).
         if (profile.dropOrnaments && note.durTicks > 0
             && note.durTicks < ticksPerStep / 2) {
             const long nearest = static_cast<long>(
@@ -409,7 +431,7 @@ QuantizedSong quantizeSong(const MidiSong& song, const ImportProfile& profile)
                 * ticksPerStep;
             const bool offGrid = std::abs(note.tick - nearest) >= ticksPerStep / 4;
             if (offGrid) {
-                result.dropped.push_back({*step, note.midi, "ornamento (grace note)"});
+                result.dropped.push_back({*step, note.midi, DropReason::Ornament});
                 continue;
             }
         }
@@ -435,8 +457,8 @@ QuantizedSong quantizeSong(const MidiSong& song, const ImportProfile& profile)
         return -static_cast<long long>(n.note.midi) * 100LL + noteStrength(n) / 4;
     };
 
-    // Dobras de oitava (±12/±24): em cada cadeia, mantém só o extremo
-    // agudo e o grave (power chord / 4 hands); descarta o meio.
+    // Octave doublings (±12/±24): in each chain, keep only the highest and the
+    // lowest (power chord / 4 hands); drop the middle.
     if (profile.collapseOctaveDoubles && !allMelodic.isEmpty()) {
         QMap<int, QVector<int>> indexesByStep;
         for (int i = 0; i < allMelodic.size(); ++i) {
@@ -499,7 +521,7 @@ QuantizedSong quantizeSong(const MidiSong& song, const ImportProfile& profile)
                         keep[idx] = 0;
                         result.dropped.push_back(
                             {allMelodic[idx].step, allMelodic[idx].note.midi,
-                             "dobra de oitava"});
+                             DropReason::OctaveDouble});
                     }
                 }
             }
@@ -514,7 +536,7 @@ QuantizedSong quantizeSong(const MidiSong& song, const ImportProfile& profile)
         allMelodic.swap(reduced);
     }
 
-    // max+min por step (skyline). Com Melodia/Baixo: topo da melodia + grave do baixo.
+    // max+min per step (skyline). With Melody/Bass: melody top + bass bottom.
     if (profile.outerVoicesOnly && !allMelodic.isEmpty()) {
         QMap<int, QVector<int>> indexesByStep;
         for (int i = 0; i < allMelodic.size(); ++i) {
@@ -535,7 +557,7 @@ QuantizedSong quantizeSong(const MidiSong& song, const ImportProfile& profile)
                     lowPool.push_back(idx);
                 }
             }
-            // Sem melodia no step → candidatos agudos = não-baixo; sem baixo → não-melodia.
+            // No melody in the step → high candidates = non-bass; no bass → non-melody.
             if (highPool.isEmpty()) {
                 for (int idx : idxs) {
                     if (allMelodic[idx].role != TrackRole::Bass) {
@@ -581,7 +603,7 @@ QuantizedSong quantizeSong(const MidiSong& song, const ImportProfile& profile)
                 if (!keep[idx]) {
                     result.dropped.push_back(
                         {allMelodic[idx].step, allMelodic[idx].note.midi,
-                         "voz interna (só melodia+baixo)"});
+                         DropReason::InnerVoice});
                 }
             }
         }
@@ -595,7 +617,7 @@ QuantizedSong quantizeSong(const MidiSong& song, const ImportProfile& profile)
         allMelodic.swap(reduced);
     }
 
-    // Folga de frase em tempo musical (~2 semínimas), independente do playback.
+    // Phrase gap in musical time (~2 quarter notes), independent of playback.
     const double phraseBpm = std::max(1.0, suggestGridBpm(song));
     const double phraseGapMs = 2.0 * (60000.0 / phraseBpm);
 
@@ -605,8 +627,8 @@ QuantizedSong quantizeSong(const MidiSong& song, const ImportProfile& profile)
         }
         if (profile.foldToRange) {
             if (naiveFold) {
-                // Nota a nota, como o reduce_tico: um baixo muito grave não
-                // arrasta o ataque duas oitavas para cima (uníssono com a melodia).
+                // Note by note, like reduce_tico: a very low bass note must not drag the
+                // attack two octaves up (unison with the melody).
                 for (PendingMelodic& note : pending) {
                     note.mappedMidi = foldMidiToPlayableRange(note.transposed);
                 }
@@ -631,7 +653,7 @@ QuantizedSong quantizeSong(const MidiSong& song, const ImportProfile& profile)
         } else {
             for (PendingMelodic& note : pending) {
                 if (!midiInPlayableRange(note.transposed)) {
-                    result.dropped.push_back({note.step, note.note.midi, "fora do range C3..C#5"});
+                    result.dropped.push_back({note.step, note.note.midi, DropReason::OutOfRange});
                     note.mappedMidi = -1;
                 } else {
                     note.mappedMidi = note.transposed;
@@ -645,8 +667,8 @@ QuantizedSong quantizeSong(const MidiSong& song, const ImportProfile& profile)
             }
             int midi = note.mappedMidi;
             auto& bucket = melodicBest[note.step];
-            // Grave não pode ficar no mesmo pitch nem ACIMA da melodia já
-            // dobrada — isso apaga a linha de cima (Tico-Tico em t=-11).
+            // The low voice can't sit on the same pitch or ABOVE the already folded
+            // melody — that erases the top line (Tico-Tico at t=-11).
             if (naiveFold && !bucket.isEmpty()) {
                 int top = std::numeric_limits<int>::min();
                 for (auto it = bucket.constBegin(); it != bucket.constEnd(); ++it) {
@@ -657,13 +679,13 @@ QuantizedSong quantizeSong(const MidiSong& song, const ImportProfile& profile)
                 }
                 if (midi >= top) {
                     result.dropped.push_back(
-                        {note.step, note.note.midi, "grave acima da melodia após dobra"});
+                        {note.step, note.note.midi, DropReason::BassAboveMelody});
                     continue;
                 }
             }
             const auto mat = matForMidi(midi);
             if (!mat.has_value()) {
-                result.dropped.push_back({note.step, note.note.midi, "sem tapete para a nota"});
+                result.dropped.push_back({note.step, note.note.midi, DropReason::NoMat});
                 continue;
             }
             StepNote stepNote;
@@ -689,8 +711,8 @@ QuantizedSong quantizeSong(const MidiSong& song, const ImportProfile& profile)
                 lowVoice.push_back(note);
             }
         }
-        // Como reduce_tico: as duas vozes dobram nota a nota. Fold por
-        // frase no agudo puxava picos para o médio e apagava o C5.
+        // Like reduce_tico: both voices fold note by note. Folding the high voice
+        // by phrase pulled peaks to the middle and erased the C5.
         foldAndStore(highVoice, 72.0, true);
         foldAndStore(lowVoice, 52.0, true);
     } else {
@@ -703,8 +725,8 @@ QuantizedSong quantizeSong(const MidiSong& song, const ImportProfile& profile)
         }
     }
 
-    // Junta e ordena por prioridade (depois agudo primeiro), aplicando o teto
-    // de notas por step.
+    // Merge and sort by priority (then highest first), applying the cap on
+    // notes per step.
     int minStep = -1;
     for (auto it = melodicBest.constBegin(); it != melodicBest.constEnd(); ++it) {
         if (minStep < 0 || it.key() < minStep) {
@@ -756,12 +778,12 @@ QuantizedSong quantizeSong(const MidiSong& song, const ImportProfile& profile)
                 }
             }
             if (melodic.size() > 2) {
-                // Já ordenado agudo→grave: first = max, last = min.
+                // Already sorted high→low: first = max, last = min.
                 const StepNote top = melodic.first();
                 const StepNote bottom = melodic.last();
                 for (int i = 1; i < melodic.size() - 1; ++i) {
                     result.dropped.push_back(
-                        {step - minStep, melodic[i].midi, "voz interna (só melodia+baixo)"});
+                        {step - minStep, melodic[i].midi, DropReason::InnerVoice});
                 }
                 melodic.clear();
                 melodic.push_back(top);
@@ -781,7 +803,7 @@ QuantizedSong quantizeSong(const MidiSong& song, const ImportProfile& profile)
 
         while (notes.size() > profile.maxNotesPerStep) {
             const StepNote removed = notes.takeLast();
-            result.dropped.push_back({step - minStep, removed.midi, "acima do máximo de notas por step"});
+            result.dropped.push_back({step - minStep, removed.midi, DropReason::AboveNoteCap});
         }
         if (notes.isEmpty()) {
             continue;
@@ -792,8 +814,8 @@ QuantizedSong quantizeSong(const MidiSong& song, const ImportProfile& profile)
         result.totalNotes += notes.size();
     }
 
-    // Pedal/trêmulo: mesma altura no GRAVE em vários steps → 1 ataque/tempo.
-    // Nunca afina a voz de topo (melodia).
+    // Pedal/tremolo: same pitch on the LOW voice over several steps → 1 attack per beat.
+    // Never thins the top voice (melody).
     if (profile.mergePedalRepeats && !result.steps.isEmpty()) {
         const int beatSteps = std::max(1, profile.gridDivisor);
         QHash<int, QVector<int>> stepsByMidi;
@@ -839,7 +861,7 @@ QuantizedSong quantizeSong(const MidiSong& song, const ImportProfile& profile)
                         for (int n = notesAt.size() - 1; n >= 0; --n) {
                             if (!notesAt[n].percussion && notesAt[n].midi == it.key()) {
                                 result.dropped.push_back(
-                                    {step, notesAt[n].midi, "pedal/trêmulo fundido"});
+                                    {step, notesAt[n].midi, DropReason::PedalMerged});
                                 notesAt.removeAt(n);
                                 --result.totalNotes;
                             }
@@ -915,9 +937,9 @@ QuantizationPreviewStats buildQuantizationPreviewStats(
     }
     for (const DroppedNote& note : song.dropped) {
         ++stats.dropsByReason[note.reason];
-        if (note.reason.startsWith(QLatin1String("ornamento"))) {
+        if (note.reason == DropReason::Ornament) {
             ++stats.ornamentDrops;
-        } else if (note.reason.startsWith(QLatin1String("pedal"))) {
+        } else if (note.reason == DropReason::PedalMerged) {
             ++stats.pedalMergeDrops;
         }
     }

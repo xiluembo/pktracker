@@ -6,10 +6,10 @@ import QtQuick.Dialogs
 
 Page {
     id: page
-    title: qsTr("Importar MIDI")
+    title: qsTr("Import MIDI")
 
     signal closeRequested()
-    signal applied()
+    signal applyRequested()
 
     header: ToolBar {
         RowLayout {
@@ -19,7 +19,7 @@ Page {
                 onClicked: page.closeRequested()
             }
             Label {
-                text: qsTr("Importar MIDI")
+                text: qsTr("Import MIDI")
                 font.bold: true
                 Layout.fillWidth: true
             }
@@ -47,7 +47,7 @@ Page {
                     Layout.topMargin: 16
                 }
                 Button {
-                    text: qsTr("Escolher arquivo MIDI…")
+                    text: qsTr("Choose MIDI file…")
                     Layout.alignment: Qt.AlignHCenter
                     onClicked: midiFileDialog.open()
                 }
@@ -82,7 +82,7 @@ Page {
                             Layout.fillWidth: true
                         }
                         Label {
-                            text: modelData.instrument + " · " + modelData.notes + " notas · " + modelData.range
+                            text: qsTr("%1 · %2 notes · %3").arg(modelData.instrument).arg(modelData.notes).arg(modelData.range)
                             font.pixelSize: 12
                             opacity: 0.7
                             elide: Text.ElideRight
@@ -90,7 +90,7 @@ Page {
                         }
                     }
                     ComboBox {
-                        model: [qsTr("Melodia"), qsTr("Acomp."), qsTr("Baixo"), qsTr("Perc.")]
+                        model: [qsTr("Melody"), qsTr("Accomp."), qsTr("Bass"), qsTr("Perc.")]
                         currentIndex: modelData.role
                         Layout.preferredWidth: 110
                         onActivated: midiImport.setTrackRole(modelData.index, currentIndex)
@@ -114,7 +114,7 @@ Page {
                     Layout.fillWidth: true
                 }
 
-                Label { text: qsTr("Divisor da grade"); font.bold: true }
+                Label { text: qsTr("Grid divisor"); font.bold: true }
                 ComboBox {
                     id: gridDivisorCombo
                     model: ["2", "3", "4", "8"]
@@ -129,7 +129,7 @@ Page {
                     Layout.fillWidth: true
                 }
 
-                Label { text: qsTr("Transposição"); font.bold: true }
+                Label { text: qsTr("Transposition"); font.bold: true }
                 SpinBox {
                     from: -12; to: 12
                     value: midiImport.transpose
@@ -138,16 +138,16 @@ Page {
                 }
 
                 Switch {
-                    text: qsTr("Dobrar para tessitura tocável")
+                    text: qsTr("Fold into playable range")
                     checked: midiImport.foldToRange
                     onToggled: midiImport.foldToRange = checked
                 }
                 Switch {
-                    text: qsTr("Só vozes externas")
+                    text: qsTr("Outer voices only")
                     checked: midiImport.outerVoicesOnly
                     onToggled: midiImport.outerVoicesOnly = checked
                 }
-                Label { text: qsTr("Máx. notas por step"); font.bold: true }
+                Label { text: qsTr("Max. notes per step"); font.bold: true }
                 SpinBox {
                     from: 1; to: 12
                     value: midiImport.maxNotesPerStep
@@ -155,24 +155,24 @@ Page {
                     Layout.fillWidth: true
                 }
                 Switch {
-                    text: qsTr("Mapear kick → Big Drum")
+                    text: qsTr("Map kick → Big Drum")
                     checked: midiImport.mapKick
                     onToggled: midiImport.mapKick = checked
                 }
                 Switch {
-                    text: qsTr("Mapear snare → Boo Box")
+                    text: qsTr("Map snare → Boo Box")
                     checked: midiImport.mapSnare
                     onToggled: midiImport.mapSnare = checked
                 }
 
-                Label { text: qsTr("Geometria"); font.bold: true }
+                Label { text: qsTr("Geometry"); font.bold: true }
                 ComboBox {
-                    model: [qsTr("Linear"), qsTr("Retangular"), qsTr("Zigzag")]
+                    model: [qsTr("Linear"), qsTr("Rectangular"), qsTr("Zigzag")]
                     currentIndex: midiImport.geometry
                     onActivated: midiImport.geometry = currentIndex
                     Layout.fillWidth: true
                 }
-                Label { text: qsTr("Profundidade de pinwheels"); font.bold: true }
+                Label { text: qsTr("Pinwheel depth"); font.bold: true }
                 SpinBox {
                     from: 0; to: 4
                     value: midiImport.maxPinwheelDepth
@@ -191,46 +191,43 @@ Page {
                 spacing: 12
 
                 Label {
-                    text: qsTr("Quantização")
+                    text: qsTr("Quantization")
                     font.bold: true
                     Layout.topMargin: 16
                 }
                 Label {
-                    text: midiImport.quantizationReport || qsTr("Ainda não quantizado.")
+                    text: midiImport.quantizationReport || qsTr("Not quantized yet.")
                     wrapMode: Text.WordWrap
                     Layout.fillWidth: true
                 }
                 Button {
-                    text: qsTr("Quantizar")
+                    text: qsTr("Quantize")
                     Layout.fillWidth: true
                     enabled: midiImport.hasSong && !midiImport.busy
                     onClicked: midiImport.quantize()
                 }
 
                 Label {
-                    text: qsTr("Geração")
+                    text: qsTr("Generation")
                     font.bold: true
                 }
                 Label {
-                    text: midiImport.generationReport || qsTr("Ainda não gerado.")
+                    text: midiImport.generationReport || qsTr("Not generated yet.")
                     wrapMode: Text.WordWrap
                     Layout.fillWidth: true
                 }
                 Button {
-                    text: qsTr("Gerar pista")
+                    text: qsTr("Generate track")
                     Layout.fillWidth: true
                     enabled: midiImport.hasSong && !midiImport.busy
                     onClicked: midiImport.generate()
                 }
                 Button {
-                    text: qsTr("Aplicar no planner")
+                    text: qsTr("Apply to planner")
                     Layout.fillWidth: true
                     enabled: midiImport.hasResult && !midiImport.busy
                     highlighted: true
-                    onClicked: {
-                        if (midiImport.applyToSession(plannerSession))
-                            page.applied()
-                    }
+                    onClicked: page.applyRequested()
                 }
                 BusyIndicator {
                     running: midiImport.busy
@@ -246,7 +243,7 @@ Page {
             anchors.fill: parent
             anchors.margins: 8
             Button {
-                text: qsTr("Voltar")
+                text: qsTr("Back")
                 enabled: steps.currentIndex > 0
                 onClicked: steps.currentIndex -= 1
             }
@@ -256,7 +253,7 @@ Page {
             }
             Item { Layout.fillWidth: true }
             Button {
-                text: steps.currentIndex >= steps.count - 1 ? qsTr("Fechar") : qsTr("Avançar")
+                text: steps.currentIndex >= steps.count - 1 ? qsTr("Close") : qsTr("Next")
                 enabled: steps.currentIndex === 0 ? midiImport.hasSong : true
                 highlighted: steps.currentIndex < steps.count - 1
                 onClicked: {
@@ -271,7 +268,7 @@ Page {
 
     FileDialog {
         id: midiFileDialog
-        title: qsTr("Abrir MIDI")
+        title: qsTr("Open MIDI")
         nameFilters: [qsTr("MIDI (*.mid *.midi)")]
         fileMode: FileDialog.OpenFile
         options: FileDialog.ReadOnly
@@ -293,7 +290,7 @@ Page {
     Dialog {
         id: midiError
         property alias text: midiErrorLabel.text
-        title: qsTr("Erro MIDI")
+        title: qsTr("MIDI error")
         standardButtons: Dialog.Ok
         anchors.centerIn: parent
         Label {

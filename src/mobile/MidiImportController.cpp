@@ -37,6 +37,8 @@ QString formatSeconds(double ms)
 MidiImportController::MidiImportController(QObject* parent)
     : QObject(parent)
 {
+    // Every setter that changes the profile emits profileChanged.
+    connect(this, &MidiImportController::profileChanged, this, &MidiImportController::invalidateResults);
 }
 
 bool MidiImportController::hasSong() const
@@ -47,7 +49,7 @@ bool MidiImportController::hasSong() const
 QString MidiImportController::songSummary() const
 {
     if (!hasSong()) {
-        return QStringLiteral("Nenhum MIDI carregado.");
+        return tr("No MIDI loaded.");
     }
     int usableTracks = 0;
     for (const MidiTrackInfo& track : m_song.tracks) {
@@ -55,7 +57,7 @@ QString MidiImportController::songSummary() const
             ++usableTracks;
         }
     }
-    return QStringLiteral("BPM %1 · %2 · %3 notas · %4 faixas")
+    return tr("BPM %1 · %2 · %3 notes · %4 tracks")
         .arg(m_song.initialBpm, 0, 'f', 1)
         .arg(formatSeconds(m_song.totalMs))
         .arg(m_song.notes.size())
@@ -93,6 +95,10 @@ void MidiImportController::setGridDivisor(int value)
         return;
     }
     m_profile.gridDivisor = value;
+    // Keep the playback speed matching the tempo, as the desktop wizard does.
+    if (hasSong()) {
+        m_profile.msPerTile = msPerTileFromBpm(suggestGridBpm(m_song), value);
+    }
     emit profileChanged();
 }
 
@@ -286,6 +292,19 @@ void MidiImportController::setBusy(bool busy)
     emit busyChanged();
 }
 
+void MidiImportController::invalidateResults()
+{
+    if (!m_hasQuantized && !m_result.ok) {
+        return;
+    }
+    m_hasQuantized = false;
+    m_result = {};
+    m_generatedModel.clear();
+    m_quantizationReport.clear();
+    m_generationReport.clear();
+    emit generationChanged();
+}
+
 TrackImportSettings* MidiImportController::findTrackSettings(int trackIndex)
 {
     for (TrackImportSettings& settings : m_profile.tracks) {
@@ -312,7 +331,7 @@ void MidiImportController::rebuildTrackList()
         }
         QVariantMap entry;
         entry.insert(QStringLiteral("index"), track.index);
-        entry.insert(QStringLiteral("name"), track.name.isEmpty() ? QStringLiteral("Track %1").arg(track.index) : track.name);
+        entry.insert(QStringLiteral("name"), track.name.isEmpty() ? tr("Track %1").arg(track.index) : track.name);
         entry.insert(QStringLiteral("instrument"), track.instrumentName);
         entry.insert(QStringLiteral("notes"), track.noteCount);
         entry.insert(QStringLiteral("enabled"), settings ? settings->enabled : true);
@@ -351,8 +370,8 @@ bool MidiImportController::loadMidi(const QString& path)
 
 bool MidiImportController::loadMidiUrl(const QUrl& url)
 {
-    // content:// no Android; file:// no desktop. Passa a URL/path cru para MidiSong::load
-    // (que abre com QFile e faz parse em memória).
+    // content:// on Android; file:// on desktop. Pass the raw URL/path to MidiSong::load
+    // (which opens it with QFile and parses it in memory).
     if (url.scheme() == QLatin1String("content") || url.scheme() == QLatin1String("assets")) {
         return loadMidi(url.toString(QUrl::FullyEncoded));
     }
@@ -432,7 +451,7 @@ void MidiImportController::setTrackPriority(int trackIndex, int priority)
 bool MidiImportController::quantize()
 {
     if (!hasSong()) {
-        emit errorOccurred(QStringLiteral("Carregue um arquivo MIDI primeiro."));
+        emit errorOccurred(tr("Load a MIDI file first."));
         return false;
     }
     setBusy(true);
@@ -440,8 +459,7 @@ bool MidiImportController::quantize()
     m_hasQuantized = true;
     const QuantizationPreviewStats stats =
         buildQuantizationPreviewStats(m_quantized, m_profile.msPerTile, m_profile.maxNotesPerStep);
-    m_quantizationReport = QStringLiteral(
-        "Steps com notas: %1\nTiles: %2\nNotas: %3\nDescartadas: %4\nPolifonia máx: %5\nDuração: %6 s")
+    m_quantizationReport = tr("Steps with notes: %1\nTiles: %2\nNotes: %3\nDropped: %4\nMax. polyphony: %5\nDuration: %6 s")
                                .arg(stats.stepsWithNotes)
                                .arg(stats.tileCount)
                                .arg(stats.totalNotes)
@@ -456,7 +474,7 @@ bool MidiImportController::quantize()
 bool MidiImportController::generate()
 {
     if (!hasSong()) {
-        emit errorOccurred(QStringLiteral("Carregue um arquivo MIDI primeiro."));
+        emit errorOccurred(tr("Load a MIDI file first."));
         return false;
     }
     setBusy(true);
@@ -486,9 +504,7 @@ bool MidiImportController::generate()
     }
 
     const GenerationStats& stats = m_result.stats;
-    m_generationReport = QStringLiteral(
-        "Trilhos: %1 · Lasers: %2 · Tapetes: %3\nPercussão: %4 · Pinwheels: %5\n"
-        "Notas colocadas: %6/%7 · Eventos: %8 · %9 s")
+    m_generationReport = tr("Rails: %1 · Lasers: %2 · Mats: %3\nPercussion: %4 · Pinwheels: %5\nNotes placed: %6/%7 · Events: %8 · %9 s")
                              .arg(stats.rails)
                              .arg(stats.lasers)
                              .arg(stats.mats)
@@ -521,7 +537,7 @@ GridModel MidiImportController::takeGeneratedModel()
 bool MidiImportController::applyToSession(PlannerSession* session)
 {
     if (!session || !m_result.ok) {
-        emit errorOccurred(QStringLiteral("Nenhuma pista gerada para aplicar."));
+        emit errorOccurred(tr("No generated track to apply."));
         return false;
     }
     GridModel model = takeGeneratedModel();

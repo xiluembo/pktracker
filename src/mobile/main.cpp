@@ -1,6 +1,7 @@
 #include "GridCanvasItem.h"
 #include "MidiImportController.h"
 #include "PlannerSession.h"
+#include "Translations.h"
 
 #include <QtGui/QGuiApplication>
 #include <QtQml/QQmlApplicationEngine>
@@ -11,6 +12,7 @@
 int main(int argc, char* argv[])
 {
     QGuiApplication app(argc, argv);
+    installTranslations(app);
     QCoreApplication::setOrganizationName(QStringLiteral("pktracks"));
     QCoreApplication::setApplicationName(QStringLiteral("PokopiaTrackPlanner"));
     QQuickStyle::setStyle(QStringLiteral("Material"));

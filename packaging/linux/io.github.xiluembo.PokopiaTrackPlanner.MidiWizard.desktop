@@ -1,8 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Pokopia MIDI Wizard
-Comment=Plan musical tracks
-Exec=PokopiaMidiWizard
-Icon=io.github.xiluembo.PokopiaTrackPlanner
-Categories=AudioVideo;Audio;
-Terminal=false

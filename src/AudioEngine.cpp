@@ -137,7 +137,7 @@ AudioEngine::Voice* AudioEngine::acquireVoice()
     if (m_voices.isEmpty()) {
         return nullptr;
     }
-    // Pool cheio: reutiliza a primeira voz (stop síncrono no mesmo thread).
+    // Pool full: reuse the first voice (synchronous stop on the same thread).
     Voice* stolen = m_voices.first();
     stolen->sink->stop();
     if (stolen->buffer && stolen->buffer->isOpen()) {

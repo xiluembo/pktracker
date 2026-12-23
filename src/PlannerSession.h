@@ -165,7 +165,7 @@ private:
     int m_msPerTile = kDefaultMsPerTile;
     Direction m_initialDirection = Direction::North;
     Direction m_mapNorth = Direction::North;
-    QString m_statusMessage = QStringLiteral("Ready.");
+    QString m_statusMessage = tr("Ready.");
     bool m_canPlay = false;
 
     QTimer m_stepTimer;

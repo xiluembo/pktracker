@@ -1,9 +1,9 @@
 #include "MidiSong.h"
 
+#include <QtCore/QCoreApplication>
 #include <MidiFile.h>
 
 #include <QtCore/QFile>
-#include <QtCore/QFileInfo>
 #include <QtCore/QHash>
 #include <QtCore/QMap>
 #include <QtCore/QPair>
@@ -20,15 +20,15 @@ QString trackRoleName(TrackRole role)
 {
     switch (role) {
     case TrackRole::Melody:
-        return "Melodia";
+        return QCoreApplication::translate("MidiSong", "Melody");
     case TrackRole::Accompaniment:
-        return "Acompanhamento";
+        return QCoreApplication::translate("MidiSong", "Accompaniment");
     case TrackRole::Bass:
-        return "Baixo";
+        return QCoreApplication::translate("MidiSong", "Bass");
     case TrackRole::Percussion:
-        return "Percussão";
+        return QCoreApplication::translate("MidiSong", "Percussion");
     }
-    return "Acompanhamento";
+    return QCoreApplication::translate("MidiSong", "Accompaniment");
 }
 
 namespace {
@@ -54,6 +54,81 @@ bool nameSuggestsBass(const MidiTrackInfo& info)
         || hay.contains(QLatin1String("mao esquerda"));
 }
 
+// Roles are per track, so drums sharing a track with pitched parts (format 0
+// files) get a track of their own, appended to keep the other indexes stable.
+void splitMixedPercussion(QVector<MidiTrackInfo>& tracks, QVector<MidiNote>& notes)
+{
+    const int originalCount = tracks.size();
+    for (int i = 0; i < originalCount; ++i) {
+        bool hasDrums = false;
+        bool hasPitched = false;
+        for (const MidiNote& note : notes) {
+            if (note.track == i) {
+                (note.channel == 9 ? hasDrums : hasPitched) = true;
+            }
+        }
+        if (!hasDrums || !hasPitched) {
+            continue;
+        }
+
+        MidiTrackInfo drums;
+        drums.index = tracks.size();
+        drums.name = tracks[i].name.isEmpty()
+            ? QCoreApplication::translate("MidiSong", "Percussion")
+            : QCoreApplication::translate("MidiSong", "%1 (percussion)").arg(tracks[i].name);
+        for (MidiNote& note : notes) {
+            if (note.track == i && note.channel == 9) {
+                note.track = drums.index;
+            }
+        }
+        tracks.push_back(drums);
+    }
+}
+
+// Fills the per-track statistics. Notes must be in file order within a track.
+void analyzeTracks(QVector<MidiTrackInfo>& tracks, const QVector<MidiNote>& notes)
+{
+    for (MidiTrackInfo& info : tracks) {
+        long chordTick = -1;
+        int chordSize = 0;
+        double midiSum = 0.0;
+
+        for (const MidiNote& note : notes) {
+            if (note.track != info.index) {
+                continue;
+            }
+            if (!info.channels.contains(note.channel)) {
+                info.channels.push_back(note.channel);
+            }
+            if (info.noteCount == 0) {
+                info.minMidi = info.maxMidi = note.midi;
+                info.firstNoteMs = note.startMs;
+            } else {
+                info.minMidi = std::min(info.minMidi, note.midi);
+                info.maxMidi = std::max(info.maxMidi, note.midi);
+            }
+            ++info.noteCount;
+            midiSum += note.midi;
+            info.lastNoteMs = std::max(info.lastNoteMs, note.startMs);
+
+            if (note.tick == chordTick) {
+                ++chordSize;
+            } else {
+                chordTick = note.tick;
+                chordSize = 1;
+            }
+            info.maxChordSize = std::max(info.maxChordSize, chordSize);
+        }
+
+        if (info.noteCount > 0) {
+            info.avgMidi = midiSum / info.noteCount;
+            const double spanSeconds = std::max(0.001, (info.lastNoteMs - info.firstNoteMs) / 1000.0);
+            info.notesPerSecond = info.noteCount / spanSeconds;
+            info.isPercussion = info.channels.size() == 1 && info.channels.first() == 9;
+        }
+    }
+}
+
 } // namespace
 
 void assignSuggestedRoles(QVector<MidiTrackInfo>& tracks)
@@ -72,7 +147,7 @@ void assignSuggestedRoles(QVector<MidiTrackInfo>& tracks)
             continue;
         }
         info.suggestedRole = TrackRole::Accompaniment;
-        // 4 hands / oitavas na mesma faixa: polifonia não desclassifica.
+        // 4 hands / octaves in the same track: polyphony does not disqualify it.
         if (bestMelody < 0) {
             bestMelody = info.index;
             continue;
@@ -97,7 +172,7 @@ void assignSuggestedRoles(QVector<MidiTrackInfo>& tracks)
 
 bool MidiSong::load(const QString& filePath, QString* error)
 {
-    // No Android o FileDialog devolve content:// — QFile abre, ifstream do midifile não.
+    // On Android the FileDialog returns content:// — QFile opens it, midifile's ifstream doesn't.
     QString openName = filePath;
     if (filePath.contains(QLatin1String("://"))) {
         const QUrl url(filePath);
@@ -111,7 +186,7 @@ bool MidiSong::load(const QString& filePath, QString* error)
     QFile qfile(openName);
     if (!qfile.open(QIODevice::ReadOnly)) {
         if (error) {
-            *error = QStringLiteral("Não foi possível ler o arquivo MIDI (%1).").arg(qfile.errorString());
+            *error = QCoreApplication::translate("MidiSong", "Could not read the MIDI file (%1).").arg(qfile.errorString());
         }
         return false;
     }
@@ -119,7 +194,7 @@ bool MidiSong::load(const QString& filePath, QString* error)
     qfile.close();
     if (data.isEmpty()) {
         if (error) {
-            *error = QStringLiteral("O arquivo MIDI está vazio ou inacessível.");
+            *error = QCoreApplication::translate("MidiSong", "The MIDI file is empty or inaccessible.");
         }
         return false;
     }
@@ -128,7 +203,7 @@ bool MidiSong::load(const QString& filePath, QString* error)
     std::istringstream stream(std::string(data.constData(), static_cast<size_t>(data.size())));
     if (!file.read(stream)) {
         if (error) {
-            *error = QStringLiteral("Não foi possível interpretar o arquivo MIDI.");
+            *error = QCoreApplication::translate("MidiSong", "Could not parse the MIDI file.");
         }
         return false;
     }
@@ -136,8 +211,7 @@ bool MidiSong::load(const QString& filePath, QString* error)
     file.linkNotePairs();
     file.doTimeAnalysis();
 
-    const QString displayName = QFileInfo(openName).fileName();
-    path = displayName.isEmpty() ? filePath : displayName;
+    path = filePath;
     ppq = file.getTicksPerQuarterNote();
     notes.clear();
     tracks.clear();
@@ -153,10 +227,6 @@ bool MidiSong::load(const QString& filePath, QString* error)
     for (int trackIndex = 0; trackIndex < file.getTrackCount(); ++trackIndex) {
         MidiTrackInfo info;
         info.index = trackIndex;
-        long chordTick = -1;
-        int chordSize = 0;
-        double midiSum = 0.0;
-        bool firstNote = true;
 
         for (int eventIndex = 0; eventIndex < file[trackIndex].getEventCount(); ++eventIndex) {
             smf::MidiEvent& event = file[trackIndex][eventIndex];
@@ -171,7 +241,7 @@ bool MidiSong::load(const QString& filePath, QString* error)
                 continue;
             }
             if (event.isTimeSignature() && !firstTimeSigSeen && event.size() >= 5) {
-                // FF 58 04 nn dd ... — dd é log2 do denominador.
+                // FF 58 04 nn dd ... — dd is log2 of the denominator.
                 timeSignatureNumerator = std::max(1, static_cast<int>(event[3]));
                 timeSignatureDenominator = std::max(1, 1 << static_cast<int>(event[4]));
                 firstTimeSigSeen = true;
@@ -209,41 +279,15 @@ bool MidiSong::load(const QString& filePath, QString* error)
             note.startMs = eventMs;
             note.durMs = event.getDurationInSeconds() * 1000.0;
             notes.push_back(note);
-
-            if (!info.channels.contains(note.channel)) {
-                info.channels.push_back(note.channel);
-            }
-            ++info.noteCount;
-            midiSum += note.midi;
-            if (firstNote) {
-                info.minMidi = info.maxMidi = note.midi;
-                info.firstNoteMs = note.startMs;
-                firstNote = false;
-            } else {
-                info.minMidi = std::min(info.minMidi, note.midi);
-                info.maxMidi = std::max(info.maxMidi, note.midi);
-            }
-            info.lastNoteMs = std::max(info.lastNoteMs, note.startMs);
             totalMs = std::max(totalMs, note.startMs + note.durMs);
-
-            if (note.tick == chordTick) {
-                ++chordSize;
-            } else {
-                chordTick = note.tick;
-                chordSize = 1;
-            }
-            info.maxChordSize = std::max(info.maxChordSize, chordSize);
         }
 
-        if (info.noteCount > 0) {
-            info.avgMidi = midiSum / info.noteCount;
-            const double spanSeconds = std::max(0.001, (info.lastNoteMs - info.firstNoteMs) / 1000.0);
-            info.notesPerSecond = info.noteCount / spanSeconds;
-            info.isPercussion = info.channels.size() == 1 && info.channels.first() == 9;
-        }
         tracks.push_back(info);
     }
 
+    // Tempo events can be spread over several tracks.
+    std::stable_sort(tempoChanges.begin(), tempoChanges.end(),
+        [](const MidiTempoChange& a, const MidiTempoChange& b) { return a.tick < b.tick; });
     std::stable_sort(notes.begin(), notes.end(), [](const MidiNote& a, const MidiNote& b) {
         return a.startMs < b.startMs;
     });
@@ -251,16 +295,58 @@ bool MidiSong::load(const QString& filePath, QString* error)
         return a.ms < b.ms;
     });
 
-    // Sugestão de função por faixa (ver assignSuggestedRoles).
+    splitMixedPercussion(tracks, notes);
+    analyzeTracks(tracks, notes);
+
+    // Suggested role per track (see assignSuggestedRoles).
     assignSuggestedRoles(tracks);
 
     if (notes.isEmpty()) {
         if (error) {
-            *error = "O arquivo MIDI não contém notas.";
+            *error = QCoreApplication::translate("MidiSong", "The MIDI file contains no notes.");
         }
         return false;
     }
     return true;
+}
+
+double tickToMs(const MidiSong& song, long tick)
+{
+    long baseTick = 0;
+    double baseMs = 0.0;
+    double bpm = 120.0;
+    if (song.tempoChanges.isEmpty()) {
+        bpm = song.initialBpm;
+    }
+    for (const MidiTempoChange& change : song.tempoChanges) {
+        if (change.tick > tick) {
+            break;
+        }
+        baseTick = change.tick;
+        baseMs = change.ms;
+        bpm = change.bpm;
+    }
+    return baseMs + (tick - baseTick) * 60000.0 / std::max(1.0, bpm) / std::max(1, song.ppq);
+}
+
+long msToTick(const MidiSong& song, double ms)
+{
+    long baseTick = 0;
+    double baseMs = 0.0;
+    double bpm = 120.0;
+    if (song.tempoChanges.isEmpty()) {
+        bpm = song.initialBpm;
+    }
+    for (const MidiTempoChange& change : song.tempoChanges) {
+        if (change.ms > ms) {
+            break;
+        }
+        baseTick = change.tick;
+        baseMs = change.ms;
+        bpm = change.bpm;
+    }
+    return baseTick + static_cast<long>(std::llround(
+        (ms - baseMs) * std::max(1.0, bpm) * std::max(1, song.ppq) / 60000.0));
 }
 
 long barTicksForSong(const MidiSong& song)
@@ -274,7 +360,7 @@ long barTicksForSong(const MidiSong& song)
 long sectionBarTicksForSong(const MidiSong& song)
 {
     const long measure = barTicksForSong(song);
-    // 2/4: frases de reprise costumam ser de 4 tempos (A/B/C do Tico-Tico).
+    // 2/4: reprise phrases are usually 4 beats long (Tico-Tico's A/B/C).
     if (song.timeSignatureNumerator == 2 && song.timeSignatureDenominator == 4) {
         return measure * 2;
     }
@@ -303,8 +389,8 @@ long suggestBarGridOffsetTicks(const MidiSong& song, const QVector<int>& enabled
         return 0;
     }
 
-    // Anacruse / humanização: se o 1º ataque está mais perto de um tempo
-    // ≠ 0 do que do tick 0, desloca a grade para esse tempo.
+    // Pickup / humanization: if the first attack is closer to a beat other than 0
+    // than to tick 0, shift the grid to that beat.
     const long nearBeat = static_cast<long>(
         std::llround(static_cast<double>(firstTick) / beatTicks)) * beatTicks;
     if (nearBeat > 0) {
@@ -395,8 +481,8 @@ int suggestTranspose(
                 score += weight;
             }
         }
-        // O pico da melodia deve pousar em C5 (72), não a média — senão o
-        // corpo médio escolhe t=+1 e o ataque 88 vira F4.
+        // The melody's peak should land on C5 (72), not its average — otherwise the
+        // mid-range bulk picks t=+1 and the 88 attack becomes F4.
         if (hasMelody) {
             const int moved = melodyMax + transpose;
             const int folded = foldToPlayable(moved);
@@ -423,7 +509,7 @@ double suggestGridBpm(const MidiSong& song)
     }
 
     const double totalMs = std::max(1.0, song.totalMs);
-    // Mudanças depois da primeira só no coda (últimos 10%) → andamento final.
+    // Changes after the first one only in the coda (last 10%) → final tempo.
     bool onlyCodaChanges = true;
     for (int i = 1; i < song.tempoChanges.size(); ++i) {
         if (song.tempoChanges[i].ms <= totalMs * 0.90) {
@@ -460,7 +546,7 @@ int msPerTileFromBpm(double bpm, int gridDivisor)
 
 int suggestGridDivisor(const MidiSong& song, const QVector<int>& enabledTracks)
 {
-    // Ordem: do mais grosso ao mais fino. Empate favorece o mais grosso.
+    // Order: coarsest to finest. Ties favor the coarsest.
     static const int candidates[] = {2, 3, 4, 8};
 
     QVector<long> onsets;
@@ -488,7 +574,7 @@ int suggestGridDivisor(const MidiSong& song, const QVector<int>& enabledTracks)
         if (step < 1.0) {
             continue;
         }
-        // Tolerância: 15% do passo da grade, no mínimo 1 tick.
+        // Tolerance: 15% of the grid step, at least 1 tick.
         const double tolerance = std::max(1.0, step * 0.15);
         int hits = 0;
         double errSum = 0.0;
@@ -510,10 +596,10 @@ int suggestGridDivisor(const MidiSong& song, const QVector<int>& enabledTracks)
             haveBest = true;
             continue;
         }
-        // Aceita grade mais fina só se melhorar o alinhamento de forma clara
-        // (≥3 pp de hit rate, ou mesma taxa com erro médio menor).
-        // Exige também que a grade grossa não esteja "quase perfeita" (≥97%):
-        // evita subir para fusas por ruído quando a semicolcheia já basta.
+        // Accept a finer grid only if it clearly improves the alignment
+        // (≥3 pp of hit rate, or the same rate with a lower mean error).
+        // Also require that the coarse grid is not "almost perfect" (≥97%):
+        // avoids climbing to thirty-seconds due to noise when sixteenths are enough.
         const double hitGain = score.hitRate - best.hitRate;
         if (best.hitRate >= 0.97 && hitGain < 0.02) {
             continue;
@@ -560,7 +646,7 @@ UniqueBarAnalysis analyzeUniqueBars(
         }
         out.maxTick = std::max(out.maxTick, note.tick);
     }
-    // Inclui o offset na contagem para não cortar o último compasso.
+    // Include the offset in the count so the last bar is not cut off.
     const long span = std::max(0L, out.maxTick - barOffset);
     out.barCount = static_cast<int>(span / out.barTicks) + 1;
     if (out.barCount <= 0) {
@@ -580,7 +666,7 @@ UniqueBarAnalysis analyzeUniqueBars(
         }
         const long snapped = snappedTick(note.tick);
         if (snapped < 0) {
-            continue; // anacruse antes da grade
+            continue; // pickup before the grid
         }
         const int bar = static_cast<int>(snapped / out.barTicks);
         if (bar < 0 || bar >= out.barCount) {
@@ -620,8 +706,8 @@ UniqueBarAnalysis analyzeUniqueBars(
         }
     }
 
-    // Fingerprint tolerante: ≥90% das células iguais → trata como reprise
-    // (ornamento / baixo levemente diferente).
+    // Tolerant fingerprint: ≥90% identical cells → treated as a reprise
+    // (ornament / slightly different bass).
     auto barSimilarity = [](const QVector<QPair<int, int>>& a,
                             const QVector<QPair<int, int>>& b) -> double {
         if (a.isEmpty() && b.isEmpty()) {
@@ -701,7 +787,7 @@ UniqueBarAnalysis analyzeUniqueBars(
         out.keep[i] = localEcho || isolatedBridge;
     }
 
-    // Rabo de 1 compasso colado numa reprise já cortada (Tico 16 e 56).
+    // 1-bar tail glued to an already removed reprise (Tico 16 and 56).
     for (int i = 0; i < out.barCount; ++i) {
         if (!out.keep[i] || !out.isCopy[i] || sequentialRunLength(i) != 1) {
             continue;
@@ -711,7 +797,7 @@ UniqueBarAnalysis analyzeUniqueBars(
         }
     }
 
-    // Pickup órfão: único isolado antes de uma reprise longa (Tico 49 = A'').
+    // Orphan pickup: single bar right before a long reprise (Tico 49 = A'').
     for (int i = 0; i < out.barCount; ++i) {
         if (out.isCopy[i] || !out.keep[i]) {
             continue;
@@ -754,18 +840,6 @@ QVector<QPair<double, double>> suggestUniqueBarRangesMs(
         return ranges;
     }
 
-    auto tickToMs = [&](long tick) -> double {
-        // Aproxima pelo mapa de tempo do arquivo quando disponível.
-        if (song.tempoChanges.isEmpty()) {
-            return tick * (60000.0 / std::max(1.0, song.initialBpm) / song.ppq);
-        }
-        // Usa proporção linear com totalMs se o tick máximo for conhecido.
-        if (analysis.maxTick > 0 && song.totalMs > 0.0) {
-            return std::min(song.totalMs, tick * (song.totalMs / analysis.maxTick));
-        }
-        return tick * (60000.0 / std::max(1.0, song.initialBpm) / song.ppq);
-    };
-
     int runStart = -1;
     for (int i = 0; i <= analysis.barCount; ++i) {
         const bool on = i < analysis.barCount && analysis.keep[i];
@@ -773,9 +847,9 @@ QVector<QPair<double, double>> suggestUniqueBarRangesMs(
             runStart = i;
         } else if (!on && runStart >= 0) {
             const double startMs = tickToMs(
-                analysis.barOffset + static_cast<long>(runStart) * analysis.barTicks);
+                song, analysis.barOffset + static_cast<long>(runStart) * analysis.barTicks);
             const double endMs = tickToMs(
-                analysis.barOffset + static_cast<long>(i) * analysis.barTicks);
+                song, analysis.barOffset + static_cast<long>(i) * analysis.barTicks);
             if (endMs > startMs) {
                 ranges.push_back({startMs, endMs});
             }
@@ -812,5 +886,5 @@ bool songLooksHomophonicDense(
             ++dense;
         }
     }
-    return dense * 100 >= countByStep.size() * 15; // ≥15% dos steps com >2 notas
+    return dense * 100 >= countByStep.size() * 15; // ≥15% of the steps have >2 notes
 }

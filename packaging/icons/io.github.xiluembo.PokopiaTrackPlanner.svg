@@ -1,10 +1,77 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
-  <rect width="256" height="256" rx="48" fill="#2f5d50"/>
-  <g stroke="#e8dcc0" stroke-width="14" stroke-linecap="round" fill="none">
-    <path d="M40 176 H112 Q152 176 152 136 V120 Q152 80 192 80 H216"/>
-    <path d="M40 212 H112 Q188 212 188 136 V120 Q188 116 192 116 H216"/>
-    <path d="M56 164 v60 M92 164 v60 M140 160 l36 36 M146 108 h50" stroke-width="8"/>
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   width="256"
+   height="256"
+   viewBox="0 0 256 256"
+   version="1.1"
+   id="svg4"
+   sodipodi:docname="io.github.xiluembo.PokopiaTrackPlanner.svg"
+   inkscape:version="1.3.2 (091e20e, 2023-11-25, custom)"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <defs
+     id="defs4" />
+  <sodipodi:namedview
+     id="namedview4"
+     pagecolor="#505050"
+     bordercolor="#eeeeee"
+     borderopacity="1"
+     inkscape:showpageshadow="0"
+     inkscape:pageopacity="0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#505050"
+     inkscape:zoom="2"
+     inkscape:cx="196.25"
+     inkscape:cy="69.25"
+     inkscape:window-width="1920"
+     inkscape:window-height="1009"
+     inkscape:window-x="1912"
+     inkscape:window-y="-8"
+     inkscape:window-maximized="1"
+     inkscape:current-layer="svg4" />
+  <rect
+     width="256"
+     height="256"
+     rx="48"
+     fill="#e9ddf5"
+     id="rect1"
+     x="0"
+     y="0"
+     style="stroke-width:1.99999" />
+  <g
+     id="g4"
+     transform="translate(4.9428267,6.358537)">
+    <path
+       d="m 40.000002,200.00002 h 48 m -48,-30.00002 h 48 m -48,-30 h 48 m -48,-30 h 48 m -48,-30 h 48 m -40,-46 34,34 m 14,-42 V 70 M 120,26 v 44 m 40,-36 -34,34 m -6,20 h 48 m -48,28 h 48"
+       fill="none"
+       stroke="#f8f1d0"
+       stroke-width="14"
+       stroke-linecap="round"
+       id="path1"
+       style="stroke:#84d2f7;stroke-opacity:1" />
+    <path
+       d="M 52.000002,210.00002 V 52 q 0,-16 16,-16 H 140 q 16,0 16,16 v 76 M 76.000002,210.00002 V 66 q 0,-6 6,-6 H 126 q 6,0 6,6 v 62"
+       fill="none"
+       stroke="#6a9f86"
+       stroke-width="10"
+       stroke-linecap="round"
+       id="path2" />
+    <path
+       d="m 206,142 v 54"
+       stroke="#c96998"
+       stroke-width="14"
+       stroke-linecap="round"
+       id="path3" />
+    <ellipse
+       cx="106.20612"
+       cy="257.87634"
+       rx="26"
+       ry="17"
+       transform="rotate(-20)"
+       fill="#c96998"
+       id="ellipse3"
+       style="stroke-width:2" />
   </g>
-  <circle cx="84" cy="88" r="24" fill="#f2b84b"/>
-  <path d="M104 88 V36 l40 14" stroke="#f2b84b" stroke-width="12" fill="none" stroke-linecap="round"/>
 </svg>

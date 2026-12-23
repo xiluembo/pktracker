@@ -2,10 +2,13 @@
 
 #include "generator/NoteMapping.h"
 
+#include <QtCore/QCoreApplication>
 #include <QtWidgets/QWidget>
 
-// Heatmap horizontal da polifonia por step após a quantização.
+// Horizontal heatmap of the polyphony per step after quantization.
 class QuantizationPreviewWidget : public QWidget {
+    Q_DECLARE_TR_FUNCTIONS(QuantizationPreviewWidget)
+
 public:
     explicit QuantizationPreviewWidget(QWidget* parent = nullptr);
 

@@ -96,6 +96,8 @@ signals:
 
 private:
     void setBusy(bool busy);
+    // Discards the quantization and the generated track of an older profile.
+    void invalidateResults();
     TrackImportSettings* findTrackSettings(int trackIndex);
     void rebuildTrackList();
 

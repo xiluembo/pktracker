@@ -2,6 +2,7 @@
 
 #include "LaserUtils.h"
 
+#include <QtCore/QCoreApplication>
 #include <QtCore/QSet>
 
 #include <algorithm>
@@ -215,7 +216,7 @@ Result run(const GridModel& model, Direction initialDirection, int maxSteps)
         triggerLasersForCart(model, current, activeLaserIds, record);
     }
 
-    result.error = "Simulation exceeded the maximum number of steps.";
+    result.error = QCoreApplication::translate("LayoutSimulation", "Simulation exceeded the maximum number of steps.");
     return result;
 }
 

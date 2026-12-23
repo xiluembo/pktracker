@@ -1,6 +1,6 @@
 #pragma once
 
-// Mantém a tela/display acordados enquanto a execução da pista está ativa.
+// Keeps the screen/display awake while the track is playing.
 namespace KeepScreenOn {
 
 void setEnabled(bool enabled);

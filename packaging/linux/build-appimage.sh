@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Uso: build-appimage.sh <prefixo-de-instalação> <dir-com-linuxdeploy> <dir-de-saída>
-# Gera um AppImage da UI desktop (com o wizard MIDI) e outro da UI mobile.
+# Usage: build-appimage.sh <install-prefix> <linuxdeploy-dir> <output-dir>
+# Builds one AppImage for the desktop UI and another for the mobile UI.
 set -euo pipefail
 
 prefix=$(realpath "$1")
@@ -31,11 +31,11 @@ build() {
             --appdir "$appdir" \
             "${args[@]}" \
             --desktop-file "$root/packaging/linux/$id$suffix.desktop" \
-            --icon-file "$root/packaging/icons/$id.png" \
+            --icon-file "$root/packaging/icons/hicolor/256x256/apps/$id.png" \
             --plugin qt \
             --output appimage
     )
 }
 
-build "" Desktop PokopiaTrackPlanner PokopiaMidiWizard
+build "" Desktop PokopiaTrackPlanner
 QML_SOURCES_PATHS="$root/src/mobile/qml" build .Mobile Mobile PokopiaTrackPlannerMobile
