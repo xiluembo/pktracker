@@ -13,7 +13,13 @@
 
 namespace {
 
+#ifdef Q_OS_WASM
+// Each QAudioSink owns a browser AudioContext, which some browsers limit.
+// Playback overlaps at most a couple of voices.
+constexpr int kVoicePoolSize = 4;
+#else
 constexpr int kVoicePoolSize = 8;
+#endif
 
 double smoothStep(double x)
 {

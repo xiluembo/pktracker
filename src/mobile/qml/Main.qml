@@ -80,11 +80,11 @@ ApplicationWindow {
                     id: overflowMenu
                     MenuItem {
                         text: qsTr("Import JSON…")
-                        onTriggered: root.confirmDiscard(() => openLayoutDialog.open())
+                        onTriggered: root.confirmDiscard(() => pktracksIsWeb ? webFiles.openLayout() : openLayoutDialog.open())
                     }
                     MenuItem {
                         text: qsTr("Export JSON…")
-                        onTriggered: saveLayoutDialog.open()
+                        onTriggered: pktracksIsWeb ? webFiles.saveLayout() : saveLayoutDialog.open()
                     }
                     MenuItem {
                         text: qsTr("Import MIDI…")

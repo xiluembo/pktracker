@@ -9,12 +9,14 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 # On desktop, use -DPKTRACKS_MOBILE_UI=ON to build the QML UI (target
 # PokopiaTrackPlannerMobile) and test the phone layout without an Android kit.
 option(PKTRACKS_MOBILE_UI "Build mobile QML UI (also available on desktop for testing)" OFF)
-if(ANDROID)
+if(ANDROID OR EMSCRIPTEN)
     set(PKTRACKS_MOBILE_UI ON CACHE BOOL "Build mobile QML UI" FORCE)
 endif()
 
 find_package(Qt6 REQUIRED COMPONENTS Widgets Multimedia LinguistTools)
-find_package(Qt6 COMPONENTS Test)
+if(NOT EMSCRIPTEN)
+    find_package(Qt6 COMPONENTS Test)
+endif()
 if(PKTRACKS_MOBILE_UI)
     find_package(Qt6 REQUIRED COMPONENTS Quick QuickControls2)
 endif()
@@ -92,6 +94,16 @@ qt_add_library(pktracks_session STATIC
     src/PlannerSession.h
 )
 target_link_libraries(pktracks_session PUBLIC pktracks_core Qt6::Multimedia)
+
+# ---- browser file access (WebAssembly only) ----
+if(EMSCRIPTEN)
+    qt_add_library(pktracks_web STATIC
+        src/web/WebFiles.cpp
+        src/web/WebFiles.h
+    )
+    target_include_directories(pktracks_web PUBLIC src)
+    target_link_libraries(pktracks_web PUBLIC Qt6::Widgets)
+endif()
 
 # ---- shared Widgets UI (desktop canvas) ----
 qt_add_library(pktracks_ui STATIC
@@ -172,6 +184,24 @@ if(PKTRACKS_MOBILE_UI)
     endif()
 endif()
 
+# ---- WebAssembly (multi-threaded kit, required by Qt Multimedia) ----
+if(EMSCRIPTEN)
+    target_link_libraries(pktracks_wizard PUBLIC pktracks_web)
+    target_link_libraries(PokopiaTrackPlannerMobile PRIVATE pktracks_web)
+    target_sources(PokopiaTrackPlannerMobile PRIVATE
+        src/mobile/WebFileBridge.cpp
+        src/mobile/WebFileBridge.h
+    )
+    set_target_properties(PokopiaTrackPlanner PokopiaTrackPlannerMobile PROPERTIES
+        QT_WASM_PTHREAD_POOL_SIZE 4
+        QT_WASM_INITIAL_MEMORY 64MB
+    )
+    # The Widgets UI relies on nested event loops (modal dialogs, busy
+    # indicator), which the browser only allows with Asyncify. Its default 4 KB
+    # stack overflows ("unreachable") on a dialog opened from the wizard.
+    target_link_options(PokopiaTrackPlanner PRIVATE -sASYNCIFY -sASYNCIFY_STACK_SIZE=65536 -Os)
+endif()
+
 # ---- translations (source language: English) ----
 set(PKTRACKS_TS_FILES ${CMAKE_CURRENT_SOURCE_DIR}/translations/pktracks_pt_BR.ts)
 qt_add_lrelease(pktracks_core
@@ -186,6 +216,14 @@ foreach(app_target PokopiaTrackPlanner PokopiaTrackPlannerMobile)
             BASE ${CMAKE_CURRENT_BINARY_DIR}
             FILES ${PKTRACKS_QM_FILES}
         )
+        if(EMSCRIPTEN)
+            set(_qt_translations ${QT6_INSTALL_PREFIX}/${QT6_INSTALL_TRANSLATIONS})
+            qt_add_resources(${app_target} "qt_translations"
+                PREFIX /i18n
+                BASE ${_qt_translations}
+                FILES ${_qt_translations}/qtbase_pt_BR.qm
+            )
+        endif()
     endif()
 endforeach()
 
@@ -199,7 +237,7 @@ add_custom_target(update_translations
 # ---- icons and install/deploy (desktop) ----
 # Base of the packages built by CI. On Windows and macOS the Qt deployment
 # happens here; on Linux linuxdeploy takes care of it (AppImage and Flatpak).
-if(NOT ANDROID)
+if(NOT ANDROID AND NOT EMSCRIPTEN)
     set(_pktracks_apps PokopiaTrackPlanner)
     if(PKTRACKS_MOBILE_UI)
         list(APPEND _pktracks_apps PokopiaTrackPlannerMobile)

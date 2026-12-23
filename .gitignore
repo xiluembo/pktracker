@@ -78,3 +78,4 @@ ehthumbs.db
 # CI artifacts
 /stage/
 /dist/
+/site/

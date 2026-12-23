@@ -22,6 +22,11 @@ void installTranslator(QCoreApplication& app, const QString& baseName, const QSt
 void installTranslations(QCoreApplication& app)
 {
     // Standard Qt texts (dialog buttons, file dialogs), then the application's own.
+#ifdef Q_OS_WASM
+    // There is no Qt installation in the browser: the catalog is embedded.
+    installTranslator(app, QStringLiteral("qtbase"), QStringLiteral(":/i18n"));
+#else
     installTranslator(app, QStringLiteral("qtbase"), QLibraryInfo::path(QLibraryInfo::TranslationsPath));
+#endif
     installTranslator(app, QStringLiteral("pktracks"), QStringLiteral(":/i18n"));
 }

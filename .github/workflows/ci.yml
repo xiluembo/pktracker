@@ -311,3 +311,87 @@ jobs:
           name: android-${{ matrix.abi }}-apk
           path: dist/*.apk
           if-no-files-found: error
+
+  wasm:
+    name: WebAssembly (multi-threaded)
+    runs-on: ubuntu-24.04
+    env:
+      # The version Qt 6.12 was built with.
+      EMSDK_VERSION: '5.0.5'
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: System dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build
+
+      - name: Install Emscripten
+        run: |
+          git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install "$EMSDK_VERSION"
+          "$RUNNER_TEMP/emsdk/emsdk" activate "$EMSDK_VERSION"
+
+      - name: Qt for the host
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: linux
+          arch: linux_gcc_64
+          modules: ${{ env.QT_MODULES }}
+          aqtsource: ${{ env.AQT_SOURCE }}
+          cache: true
+
+      - name: Remember the host Qt path
+        run: echo "HOST_QT=$QT_ROOT_DIR" >> "$GITHUB_ENV"
+
+      # Qt Multimedia only exists in the multi-threaded WebAssembly kit.
+      - name: Qt for WebAssembly
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: all_os
+          target: wasm
+          arch: wasm_multithread
+          modules: ${{ env.QT_MODULES }}
+          aqtsource: ${{ env.AQT_SOURCE }}
+          cache: true
+
+      - name: Build
+        run: |
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          chmod +x "$QT_ROOT_DIR"/bin/*
+          "$QT_ROOT_DIR/bin/qt-cmake" -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DQT_HOST_PATH="$HOST_QT"
+          cmake --build build --parallel
+
+      - name: Assemble the site
+        run: packaging/web/build-site.sh build site
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: webassembly-site
+          path: site
+          include-hidden-files: true
+          if-no-files-found: error
+
+      - name: Package for GitHub Pages
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  pages:
+    name: Deploy to GitHub Pages
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: wasm
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

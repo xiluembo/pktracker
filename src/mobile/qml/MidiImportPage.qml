@@ -49,7 +49,7 @@ Page {
                 Button {
                     text: qsTr("Choose MIDI file…")
                     Layout.alignment: Qt.AlignHCenter
-                    onClicked: midiFileDialog.open()
+                    onClicked: pktracksIsWeb ? webFiles.openMidi() : midiFileDialog.open()
                 }
                 BusyIndicator {
                     running: midiImport.busy
@@ -275,6 +275,13 @@ Page {
         onAccepted: {
             if (!midiImport.loadMidiUrl(selectedFile))
                 return
+            steps.currentIndex = 1
+        }
+    }
+
+    Connections {
+        target: pktracksIsWeb ? webFiles : null
+        function onMidiLoaded() {
             steps.currentIndex = 1
         }
     }

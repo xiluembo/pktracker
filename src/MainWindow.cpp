@@ -3,6 +3,9 @@
 #include "AppConstants.h"
 #include "BusyProgress.h"
 #include "wizard/MidiImportWizard.h"
+#ifdef Q_OS_WASM
+#  include "web/WebFiles.h"
+#endif
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QFileInfo>
@@ -278,6 +281,13 @@ void MainWindow::createShortcuts()
 
 void MainWindow::wireSession()
 {
+#ifdef Q_OS_WASM
+    // Closing the tab does not send a close event.
+    connect(&m_session, &PlannerSession::dirtyChanged, this, [this]() {
+        WebFiles::setUnsavedChanges(m_session.isDirty());
+    });
+#endif
+
     m_canvas->onCellClicked = [this](const QPoint& cell, std::optional<ItemKind> tool, Qt::KeyboardModifiers modifiers) {
         m_session.handleCellClicked(cell, tool, modifiers);
     };
@@ -481,11 +491,16 @@ void MainWindow::importMidi()
 
 bool MainWindow::exportLayout()
 {
+#ifdef Q_OS_WASM
+    const QString path = WebFiles::temporaryPath(QStringLiteral("track.pktrack.json"));
+    return m_session.saveLayoutToPath(path) && WebFiles::download(path);
+#else
     const QString path = QFileDialog::getSaveFileName(this, tr("Export Layout"), QString(), tr("Pokopia track (*.pktrack.json);;JSON (*.json)"));
     if (path.isEmpty()) {
         return false;
     }
     return m_session.saveLayoutToPath(path);
+#endif
 }
 
 void MainWindow::closeEvent(QCloseEvent* event)
@@ -506,10 +521,14 @@ void MainWindow::closeEvent(QCloseEvent* event)
 
 void MainWindow::exportMapAsPng()
 {
+#ifdef Q_OS_WASM
+    const QString path = WebFiles::temporaryPath(QStringLiteral("map.png"));
+#else
     const QString path = QFileDialog::getSaveFileName(this, tr("Export Map as PNG"), QString(), tr("PNG Image (*.png)"));
     if (path.isEmpty()) {
         return;
     }
+#endif
 
     MapRenderOptions options;
     options.showGhostLayer = true;
@@ -528,6 +547,9 @@ void MainWindow::exportMapAsPng()
             QMessageBox::warning(this, tr("Export Failed"), tr("Could not save the PNG image."));
             return;
         }
+#ifdef Q_OS_WASM
+        WebFiles::download(path);
+#endif
         statusBar()->showMessage(tr("Map exported as PNG."));
         return;
     }
@@ -545,6 +567,9 @@ void MainWindow::exportMapAsPng()
             QMessageBox::warning(this, tr("Export Failed"), tr("Could not save layer %1.").arg(layer));
             return;
         }
+#ifdef Q_OS_WASM
+        WebFiles::download(layerPath);
+#endif
         ++saved;
     }
     statusBar()->showMessage(tr("Exported %n map layer(s) as PNG.", nullptr, saved));
@@ -559,9 +584,15 @@ void MainWindow::importLayout()
         }
     }
 
+#ifdef Q_OS_WASM
+    WebFiles::open(tr("Pokopia track (*.pktrack.json);;JSON (*.json)"), [this](const QString& path) {
+        m_session.loadLayoutFromPath(path);
+    });
+#else
     const QString path = QFileDialog::getOpenFileName(this, tr("Import Layout"), QString(), tr("Pokopia track (*.pktrack.json);;JSON (*.json)"));
     if (path.isEmpty()) {
         return;
     }
     m_session.loadLayoutFromPath(path);
+#endif
 }
