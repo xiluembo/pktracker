@@ -95,6 +95,10 @@ void MidiImportController::setGridDivisor(int value)
         return;
     }
     m_profile.gridDivisor = value;
+    // Keep the playback speed matching the tempo, as the desktop wizard does.
+    if (hasSong()) {
+        m_profile.msPerTile = msPerTileFromBpm(suggestGridBpm(m_song), value);
+    }
     emit profileChanged();
 }
 
