@@ -1,0 +1,313 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  QT_VERSION: '6.12.1'
+  QT_MODULES: 'qtmultimedia qtshadertools'
+  # aqtinstall 3.3.0 (PyPI) cannot read the Qt 6.12 repository layout;
+  # pin a master commit that can.
+  AQT_SOURCE: 'git+https://github.com/miurahr/aqtinstall.git@4c759852b1108cc801d8e24979136b895b5155d4'
+
+jobs:
+  windows:
+    name: Windows (${{ matrix.flavor }})
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - flavor: msvc
+            arch: win64_msvc2022_64
+            tools: ''
+          - flavor: llvm-mingw
+            arch: win64_llvm_mingw
+            tools: 'tools_llvm_mingw2217'
+    # PowerShell for every step: the LLVM-MinGW package puts a busybox bash on
+    # PATH that breaks the Actions "bash" shell.
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          arch: ${{ matrix.arch }}
+          modules: ${{ env.QT_MODULES }}
+          tools: ${{ matrix.tools }}
+          aqtsource: ${{ env.AQT_SOURCE }}
+          cache: true
+
+      - name: Configure (latest MSVC on the runner)
+        if: matrix.flavor == 'msvc'
+        run: cmake -S . -B build -A x64 -DPKTRACKS_MOBILE_UI=ON
+
+      - name: Configure (LLVM-MinGW)
+        if: matrix.flavor == 'llvm-mingw'
+        run: |
+          $toolchain = (Get-Item "$env:IQTA_TOOLS\llvm-mingw*_64\bin").FullName
+          $toolchain >> $env:GITHUB_PATH
+          "LLVM_MINGW_BIN=$toolchain" >> $env:GITHUB_ENV
+          $env:PATH = "$toolchain;$env:PATH"
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release `
+            -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ `
+            -DPKTRACKS_MOBILE_UI=ON
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Stage installer files
+        run: |
+          cmake --install build --config Release --prefix "$PWD\stage"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ('${{ matrix.flavor }}' -eq 'llvm-mingw') {
+            Copy-Item "$env:LLVM_MINGW_BIN\libc++.dll", "$env:LLVM_MINGW_BIN\libunwind.dll" stage\bin
+          }
+
+      - name: Build installer (Inno Setup)
+        run: |
+          choco install innosetup -y --no-progress
+          $iscc = Get-ChildItem "${env:ProgramFiles(x86)}\Inno Setup*\ISCC.exe", "$env:ProgramFiles\Inno Setup*\ISCC.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+          $version = (Select-String -Path CMakeLists.txt -Pattern 'project\(\S+ VERSION ([0-9.]+)').Matches[0].Groups[1].Value
+          & $iscc.FullName "/DStageDir=$PWD\stage" "/DOutputDir=$PWD\dist" "/DAppVersion=$version" "/DFlavor=${{ matrix.flavor }}" packaging\windows\installer.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-${{ matrix.flavor }}-installer
+          path: dist/*.exe
+          if-no-files-found: error
+
+  linux:
+    name: Linux (AppImage and Flatpak)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: System dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build flatpak flatpak-builder \
+            libgl1-mesa-dev libegl1 libfontconfig1 libdbus-1-3 libpulse-dev \
+            libwayland-dev libwayland-cursor0 libwayland-egl1 \
+            libxkbcommon-dev libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 \
+            libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 \
+            libxcb-shape0 libxcb-xinerama0 libxcb-xkb1
+
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          arch: linux_gcc_64
+          modules: ${{ env.QT_MODULES }}
+          aqtsource: ${{ env.AQT_SOURCE }}
+          cache: true
+
+      - name: Build
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DPKTRACKS_MOBILE_UI=ON
+          cmake --build build --parallel
+
+      - name: Test
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Build AppImages
+        run: |
+          cmake --install build --prefix "$PWD/stage"
+          mkdir linuxdeploy
+          base=https://github.com/linuxdeploy
+          curl -fsSL -o linuxdeploy/linuxdeploy-x86_64.AppImage \
+            $base/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
+          curl -fsSL -o linuxdeploy/linuxdeploy-plugin-qt-x86_64.AppImage \
+            $base/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage
+          chmod +x linuxdeploy/*.AppImage
+          packaging/linux/build-appimage.sh stage linuxdeploy dist
+
+      - name: Build Flatpak
+        run: |
+          # Ubuntu 24.04 restricts user namespaces, which flatpak-builder needs.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          id=io.github.xiluembo.PokopiaTrackPlanner
+          flathub=https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak remote-add --user --if-not-exists flathub $flathub
+          flatpak-builder --user --install-deps-from=flathub --force-clean \
+            --repo=flatpak-repo flatpak-build packaging/flatpak/$id.yml
+          flatpak build-bundle --runtime-repo=$flathub \
+            flatpak-repo dist/PokopiaTrackPlanner-x86_64.flatpak $id
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-appimage
+          path: dist/*.AppImage
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-flatpak
+          path: dist/*.flatpak
+          if-no-files-found: error
+
+  macos:
+    name: macOS (universal)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          arch: clang_64
+          modules: ${{ env.QT_MODULES }}
+          aqtsource: ${{ env.AQT_SOURCE }}
+          cache: true
+
+      - name: Build
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DPKTRACKS_MOBILE_UI=ON \
+            -DCMAKE_OSX_ARCHITECTURES="x86_64;arm64"
+          cmake --build build --parallel
+
+      - name: Test
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Build DMG
+        run: |
+          cmake --install build --prefix "$PWD/stage"
+          # Ad-hoc signature: required on Apple Silicon (this is not notarization).
+          for app in stage/*.app; do
+            codesign --force --deep --sign - "$app"
+            codesign --verify --deep --strict "$app"
+          done
+          ln -s /Applications stage/Applications
+          version=$(sed -nE 's/^project\([^ ]+ VERSION ([0-9.]+).*/\1/p' CMakeLists.txt)
+          mkdir dist
+          hdiutil create -volname "Pokopia Track Planner" -srcfolder stage -ov \
+            -format UDZO "dist/PokopiaTrackPlanner-$version-macos-universal.dmg"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos-dmg
+          path: dist/*.dmg
+          if-no-files-found: error
+
+  android:
+    name: Android (${{ matrix.abi }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - abi: arm64-v8a
+            arch: android_arm64_v8a
+          - abi: armeabi-v7a
+            arch: android_armv7
+          - abi: x86_64
+            arch: android_x86_64
+    env:
+      NDK_VERSION: '30.0.16248370'
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install NDK
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" "platforms;android-37.0"
+          echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+
+      - name: Qt for the host
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: linux
+          arch: linux_gcc_64
+          modules: ${{ env.QT_MODULES }}
+          aqtsource: ${{ env.AQT_SOURCE }}
+          cache: true
+
+      - name: Remember the host Qt path
+        run: echo "HOST_QT=$QT_ROOT_DIR" >> "$GITHUB_ENV"
+
+      - name: Qt for Android
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: all_os
+          target: android
+          arch: ${{ matrix.arch }}
+          modules: ${{ env.QT_MODULES }}
+          aqtsource: ${{ env.AQT_SOURCE }}
+          cache: true
+
+      # With the ANDROID_KEYSTORE_* secrets the APK is signed with your key.
+      # Without them (e.g. a fork PR) a throwaway key is used: the APK installs
+      # but cannot upgrade a previous build.
+      - name: Prepare signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          keystore="$RUNNER_TEMP/release.keystore"
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$keystore"
+          else
+            echo "::warning::No ANDROID_KEYSTORE_BASE64: signing with a throwaway key."
+            KEY_ALIAS=ci STORE_PASS=ci-throwaway KEY_PASS=ci-throwaway
+            keytool -genkeypair -keystore "$keystore" -alias "$KEY_ALIAS" \
+              -storepass "$STORE_PASS" -keypass "$KEY_PASS" \
+              -keyalg RSA -keysize 2048 -validity 30 -dname "CN=CI"
+          fi
+          {
+            echo "QT_ANDROID_KEYSTORE_PATH=$keystore"
+            echo "QT_ANDROID_KEYSTORE_ALIAS=$KEY_ALIAS"
+            echo "QT_ANDROID_KEYSTORE_STORE_PASS=$STORE_PASS"
+            echo "QT_ANDROID_KEYSTORE_KEY_PASS=$KEY_PASS"
+          } >> "$GITHUB_ENV"
+
+      - name: Build APK
+        run: |
+          # The armv7 kit is extracted without the executable bit on its scripts.
+          chmod +x "$QT_ROOT_DIR"/bin/*
+          "$QT_ROOT_DIR/bin/qt-cmake" -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DQT_HOST_PATH="$HOST_QT" \
+            -DANDROID_SDK_ROOT="$ANDROID_HOME" \
+            -DANDROID_NDK_ROOT="$ANDROID_NDK_ROOT" \
+            -DQT_ANDROID_SIGN_APK=ON
+          cmake --build build --target apk --parallel
+          apk=$(find build -path '*outputs/apk/*' -name '*-signed.apk' | head -n1)
+          test -n "$apk" || apk=$(find build -path '*outputs/apk/release/*.apk' ! -name '*unsigned*' | head -n1)
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n1)/apksigner" verify "$apk"
+          version=$(sed -nE 's/^project\([^ ]+ VERSION ([0-9.]+).*/\1/p' CMakeLists.txt)
+          mkdir dist
+          cp "$apk" "dist/PokopiaTrackPlanner-$version-android-${{ matrix.abi }}.apk"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android-${{ matrix.abi }}-apk
+          path: dist/*.apk
+          if-no-files-found: error

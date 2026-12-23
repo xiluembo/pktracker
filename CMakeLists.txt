@@ -196,6 +196,54 @@ add_custom_target(update_translations
     VERBATIM
 )
 
+# ---- icons and install/deploy (desktop) ----
+# Base of the packages built by CI. On Windows and macOS the Qt deployment
+# happens here; on Linux linuxdeploy takes care of it (AppImage and Flatpak).
+if(NOT ANDROID)
+    set(_pktracks_apps PokopiaTrackPlanner)
+    if(PKTRACKS_MOBILE_UI)
+        list(APPEND _pktracks_apps PokopiaTrackPlannerMobile)
+    endif()
+
+    set(_pktracks_icons ${CMAKE_CURRENT_SOURCE_DIR}/packaging/icons)
+    foreach(_app IN LISTS _pktracks_apps)
+        if(WIN32)
+            target_sources(${_app} PRIVATE packaging/windows/app.rc)
+        elseif(APPLE)
+            target_sources(${_app} PRIVATE ${_pktracks_icons}/app.icns)
+            set_source_files_properties(${_pktracks_icons}/app.icns
+                PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+        endif()
+
+        set_target_properties(${_app} PROPERTIES
+            MACOSX_BUNDLE TRUE
+            MACOSX_BUNDLE_ICON_FILE app.icns
+            MACOSX_BUNDLE_BUNDLE_NAME ${_app}
+            MACOSX_BUNDLE_GUI_IDENTIFIER io.github.xiluembo.${_app}
+            MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
+            MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION}
+        )
+        install(TARGETS ${_app}
+            BUNDLE DESTINATION .
+            RUNTIME DESTINATION bin
+        )
+
+        if(WIN32 OR APPLE)
+            if(_app STREQUAL "PokopiaTrackPlannerMobile")
+                qt_generate_deploy_qml_app_script(TARGET ${_app} OUTPUT_SCRIPT _deploy_script)
+            else()
+                qt_generate_deploy_app_script(TARGET ${_app} OUTPUT_SCRIPT _deploy_script)
+            endif()
+            install(SCRIPT ${_deploy_script})
+        endif()
+    endforeach()
+
+    if(MSVC)
+        set(CMAKE_INSTALL_SYSTEM_RUNTIME_DESTINATION bin)
+        include(InstallRequiredSystemLibraries)
+    endif()
+endif()
+
 # ---- wizard tests (desktop) ----
 if(NOT ANDROID AND Qt6Test_FOUND)
     enable_testing()

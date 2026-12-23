@@ -17,8 +17,8 @@
     <application
         android:name="org.qtproject.qt.android.bindings.QtApplication"
         android:label="Pokopia Track Planner"
+        android:icon="@mipmap/ic_launcher"
         android:hardwareAccelerated="true"
-        android:extractNativeLibs="true"
         android:requestLegacyExternalStorage="false"
         android:allowBackup="true">
 
