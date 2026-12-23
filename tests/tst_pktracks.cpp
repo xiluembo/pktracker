@@ -109,6 +109,7 @@ private slots:
     void regressionExistingLayouts();
     void gridModelIndexesMatchBruteForce();
     void gridModelIndexesSurviveMutations();
+    void gridModelRemovesLargeSelectionAtOnce();
     void playbackHotPathKeepsPace();
 };
 
@@ -1523,6 +1524,40 @@ void TestPktracks::gridModelIndexesSurviveMutations()
 
     GridModel copied = model;
     assertIndexedQueriesMatch(copied);
+}
+
+void TestPktracks::gridModelRemovesLargeSelectionAtOnce()
+{
+    GridModel model;
+    constexpr int kLength = 4000;
+    for (int x = 0; x < kLength; ++x) {
+        QVERIFY(model.addItem(ItemKind::Rail, QPoint(x, 0), 0, 0));
+    }
+    QVERIFY(model.addItem(ItemKind::Handcar, QPoint(0, 0), 0, 0));
+    QVERIFY(model.addItem(ItemKind::MusicSol, QPoint(0, -2), 0, 0));
+    const int matId = model.items().last().id;
+
+    QVector<int> rails;
+    for (const Item& item : model.items()) {
+        if (item.kind == ItemKind::Rail) {
+            rails.push_back(item.id);
+        }
+    }
+    model.setDirty(false);
+    QVERIFY(!model.removeItems({-1}));
+    QVERIFY(!model.isDirty());
+
+    QElapsedTimer timer;
+    timer.start();
+    QVERIFY(model.removeItems(rails));
+    // Quadratic removal took seconds here.
+    QVERIFY2(timer.elapsed() < 500, qPrintable(QString::number(timer.elapsed())));
+
+    // The handcar left with its rail; the mat stayed and is still indexed.
+    QCOMPARE(model.items().size(), 1);
+    QVERIFY(model.findItem(matId) != nullptr);
+    QVERIFY(!model.hasRailAt(QPoint(0, 0), 0));
+    QVERIFY(model.isDirty());
 }
 
 void TestPktracks::playbackHotPathKeepsPace()
