@@ -32,9 +32,6 @@ class MidiImportWizard : public QWizard {
 public:
     explicit MidiImportWizard(QWidget* parent = nullptr);
 
-    void setEmbedded(bool embedded);
-    bool isEmbedded() const;
-
     void accept() override;
 
     MidiSong song;
@@ -45,9 +42,6 @@ public:
     QVector<int> gridSuggestedFor;
     GenerationResult result;
     GridModel generatedModel;
-
-private:
-    bool m_embedded = false;
 };
 
 class FilePage : public QWizardPage {
@@ -166,9 +160,7 @@ public:
 private:
     void regenerate();
     void exportLayout();
-    void exportAndOpenInPlanner();
     QString saveToFile();
-    void syncEmbeddedControls();
 
     MidiImportWizard* m_wizard = nullptr;
     GridModel m_previewModel;
@@ -178,7 +170,6 @@ private:
     QPlainTextEdit* m_reportEdit = nullptr;
     QPushButton* m_regenerateButton = nullptr;
     QPushButton* m_exportButton = nullptr;
-    QPushButton* m_openButton = nullptr;
     QProgressBar* m_busyBar = nullptr;
     bool m_generated = false;
 };

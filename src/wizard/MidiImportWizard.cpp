@@ -7,12 +7,9 @@
 #include "generator/NoteMapping.h"
 
 #include <QtCore/QCoreApplication>
-#include <QtCore/QDir>
 #include <QtCore/QFileInfo>
 #include <QtCore/QHash>
-#include <QtCore/QProcess>
 #include <QtCore/QSignalBlocker>
-#include <QtCore/QStandardPaths>
 #include <QtCore/QTimer>
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
@@ -76,21 +73,10 @@ MidiImportWizard::MidiImportWizard(QWidget* parent)
     addPage(new QuantizationPreviewPage(this));
     addPage(new PreviewPage(this));
 
-    setButtonText(QWizard::FinishButton, tr("Finish"));
+    setButtonText(QWizard::FinishButton, tr("Apply to Planner"));
     setButtonText(QWizard::NextButton, tr("Next >"));
     setButtonText(QWizard::BackButton, tr("< Back"));
     setButtonText(QWizard::CancelButton, tr("Cancel"));
-}
-
-void MidiImportWizard::setEmbedded(bool embedded)
-{
-    m_embedded = embedded;
-    setButtonText(QWizard::FinishButton, embedded ? tr("Apply to Planner") : tr("Finish"));
-}
-
-bool MidiImportWizard::isEmbedded() const
-{
-    return m_embedded;
 }
 
 void MidiImportWizard::accept()
@@ -835,11 +821,9 @@ PreviewPage::PreviewPage(MidiImportWizard* wizard)
     auto* buttonsRow = new QHBoxLayout();
     m_regenerateButton = new QPushButton(tr("Generate again"), this);
     m_exportButton = new QPushButton(tr("Save .pktrack.json..."), this);
-    m_openButton = new QPushButton(tr("Save and open in Planner"), this);
     buttonsRow->addWidget(m_regenerateButton);
     buttonsRow->addStretch(1);
     buttonsRow->addWidget(m_exportButton);
-    buttonsRow->addWidget(m_openButton);
     layout->addLayout(buttonsRow);
 
     m_busyBar = new QProgressBar(this);
@@ -870,19 +854,10 @@ PreviewPage::PreviewPage(MidiImportWizard* wizard)
     connect(m_exportButton, &QPushButton::clicked, this, [this]() {
         exportLayout();
     });
-    connect(m_openButton, &QPushButton::clicked, this, [this]() {
-        exportAndOpenInPlanner();
-    });
-}
-
-void PreviewPage::syncEmbeddedControls()
-{
-    m_openButton->setVisible(!m_wizard->isEmbedded());
 }
 
 void PreviewPage::initializePage()
 {
-    syncEmbeddedControls();
     m_generated = false;
     emit completeChanged();
     m_statsLabel->setText(tr("Generating the track from the rhythm preview…"));
@@ -903,7 +878,6 @@ void PreviewPage::regenerate()
     emit completeChanged();
     m_regenerateButton->setEnabled(false);
     m_exportButton->setEnabled(false);
-    m_openButton->setEnabled(false);
     m_busyBar->show();
 
     const ImportProfile profile = m_wizard->profile;
@@ -944,7 +918,6 @@ void PreviewPage::regenerate()
 
     m_generated = result.ok;
     m_exportButton->setEnabled(result.ok);
-    m_openButton->setEnabled(result.ok && !m_wizard->isEmbedded());
 
     if (!result.ok) {
         m_busyBar->hide();
@@ -1044,21 +1017,4 @@ void PreviewPage::exportLayout()
     if (!path.isEmpty()) {
         QMessageBox::information(this, tr("Track saved"), tr("Layout exported to:\n%1").arg(path));
     }
-}
-
-void PreviewPage::exportAndOpenInPlanner()
-{
-    const QString path = saveToFile();
-    if (path.isEmpty()) {
-        return;
-    }
-    // findExecutable adds the platform's suffix (.exe on Windows).
-    const QString plannerPath = QStandardPaths::findExecutable(
-        QStringLiteral("PokopiaTrackPlanner"), {QCoreApplication::applicationDirPath()});
-    if (plannerPath.isEmpty()) {
-        QMessageBox::warning(this, tr("Planner not found"),
-            tr("The PokopiaTrackPlanner executable is not in the wizard's folder.\nThe track was saved to:\n%1").arg(path));
-        return;
-    }
-    QProcess::startDetached(plannerPath, {path});
 }

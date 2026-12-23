@@ -435,7 +435,6 @@ void MainWindow::importMidi()
     }
 
     MidiImportWizard wizard(this);
-    wizard.setEmbedded(true);
     if (wizard.exec() != QDialog::Accepted || !wizard.result.ok) {
         return;
     }
