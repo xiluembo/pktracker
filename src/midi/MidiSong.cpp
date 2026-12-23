@@ -54,6 +54,81 @@ bool nameSuggestsBass(const MidiTrackInfo& info)
         || hay.contains(QLatin1String("mao esquerda"));
 }
 
+// Roles are per track, so drums sharing a track with pitched parts (format 0
+// files) get a track of their own, appended to keep the other indexes stable.
+void splitMixedPercussion(QVector<MidiTrackInfo>& tracks, QVector<MidiNote>& notes)
+{
+    const int originalCount = tracks.size();
+    for (int i = 0; i < originalCount; ++i) {
+        bool hasDrums = false;
+        bool hasPitched = false;
+        for (const MidiNote& note : notes) {
+            if (note.track == i) {
+                (note.channel == 9 ? hasDrums : hasPitched) = true;
+            }
+        }
+        if (!hasDrums || !hasPitched) {
+            continue;
+        }
+
+        MidiTrackInfo drums;
+        drums.index = tracks.size();
+        drums.name = tracks[i].name.isEmpty()
+            ? QCoreApplication::translate("MidiSong", "Percussion")
+            : QCoreApplication::translate("MidiSong", "%1 (percussion)").arg(tracks[i].name);
+        for (MidiNote& note : notes) {
+            if (note.track == i && note.channel == 9) {
+                note.track = drums.index;
+            }
+        }
+        tracks.push_back(drums);
+    }
+}
+
+// Fills the per-track statistics. Notes must be in file order within a track.
+void analyzeTracks(QVector<MidiTrackInfo>& tracks, const QVector<MidiNote>& notes)
+{
+    for (MidiTrackInfo& info : tracks) {
+        long chordTick = -1;
+        int chordSize = 0;
+        double midiSum = 0.0;
+
+        for (const MidiNote& note : notes) {
+            if (note.track != info.index) {
+                continue;
+            }
+            if (!info.channels.contains(note.channel)) {
+                info.channels.push_back(note.channel);
+            }
+            if (info.noteCount == 0) {
+                info.minMidi = info.maxMidi = note.midi;
+                info.firstNoteMs = note.startMs;
+            } else {
+                info.minMidi = std::min(info.minMidi, note.midi);
+                info.maxMidi = std::max(info.maxMidi, note.midi);
+            }
+            ++info.noteCount;
+            midiSum += note.midi;
+            info.lastNoteMs = std::max(info.lastNoteMs, note.startMs);
+
+            if (note.tick == chordTick) {
+                ++chordSize;
+            } else {
+                chordTick = note.tick;
+                chordSize = 1;
+            }
+            info.maxChordSize = std::max(info.maxChordSize, chordSize);
+        }
+
+        if (info.noteCount > 0) {
+            info.avgMidi = midiSum / info.noteCount;
+            const double spanSeconds = std::max(0.001, (info.lastNoteMs - info.firstNoteMs) / 1000.0);
+            info.notesPerSecond = info.noteCount / spanSeconds;
+            info.isPercussion = info.channels.size() == 1 && info.channels.first() == 9;
+        }
+    }
+}
+
 } // namespace
 
 void assignSuggestedRoles(QVector<MidiTrackInfo>& tracks)
@@ -152,10 +227,6 @@ bool MidiSong::load(const QString& filePath, QString* error)
     for (int trackIndex = 0; trackIndex < file.getTrackCount(); ++trackIndex) {
         MidiTrackInfo info;
         info.index = trackIndex;
-        long chordTick = -1;
-        int chordSize = 0;
-        double midiSum = 0.0;
-        bool firstNote = true;
 
         for (int eventIndex = 0; eventIndex < file[trackIndex].getEventCount(); ++eventIndex) {
             smf::MidiEvent& event = file[trackIndex][eventIndex];
@@ -208,38 +279,9 @@ bool MidiSong::load(const QString& filePath, QString* error)
             note.startMs = eventMs;
             note.durMs = event.getDurationInSeconds() * 1000.0;
             notes.push_back(note);
-
-            if (!info.channels.contains(note.channel)) {
-                info.channels.push_back(note.channel);
-            }
-            ++info.noteCount;
-            midiSum += note.midi;
-            if (firstNote) {
-                info.minMidi = info.maxMidi = note.midi;
-                info.firstNoteMs = note.startMs;
-                firstNote = false;
-            } else {
-                info.minMidi = std::min(info.minMidi, note.midi);
-                info.maxMidi = std::max(info.maxMidi, note.midi);
-            }
-            info.lastNoteMs = std::max(info.lastNoteMs, note.startMs);
             totalMs = std::max(totalMs, note.startMs + note.durMs);
-
-            if (note.tick == chordTick) {
-                ++chordSize;
-            } else {
-                chordTick = note.tick;
-                chordSize = 1;
-            }
-            info.maxChordSize = std::max(info.maxChordSize, chordSize);
         }
 
-        if (info.noteCount > 0) {
-            info.avgMidi = midiSum / info.noteCount;
-            const double spanSeconds = std::max(0.001, (info.lastNoteMs - info.firstNoteMs) / 1000.0);
-            info.notesPerSecond = info.noteCount / spanSeconds;
-            info.isPercussion = info.channels.size() == 1 && info.channels.first() == 9;
-        }
         tracks.push_back(info);
     }
 
@@ -252,6 +294,9 @@ bool MidiSong::load(const QString& filePath, QString* error)
     std::stable_sort(markers.begin(), markers.end(), [](const MidiMarker& a, const MidiMarker& b) {
         return a.ms < b.ms;
     });
+
+    splitMixedPercussion(tracks, notes);
+    analyzeTracks(tracks, notes);
 
     // Suggested role per track (see assignSuggestedRoles).
     assignSuggestedRoles(tracks);

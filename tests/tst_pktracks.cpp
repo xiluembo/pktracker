@@ -106,6 +106,7 @@ private slots:
     void zigzagGenerationMatchesSimulation();
     void percussionGeneration();
     void midiFileEndToEnd();
+    void midiFormat0SeparatesPercussion();
     void ticoTicoImportMatchesSimplified();
     void regressionExistingLayouts();
     void gridModelIndexesMatchBruteForce();
@@ -1268,6 +1269,53 @@ void TestPktracks::percussionGeneration()
     QCOMPARE(result.stats.percussion, 10);
     QCOMPARE(countKind(result.layout, ItemKind::BigDrum), 5);
     QCOMPARE(countKind(result.layout, ItemKind::BooBox), 5);
+}
+
+void TestPktracks::midiFormat0SeparatesPercussion()
+{
+    // One track holding both a melody and a kick drum on channel 10.
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString midiPath = dir.filePath("format0.mid");
+
+    smf::MidiFile file;
+    file.setTicksPerQuarterNote(480);
+    file.addTempo(0, 0, 120.0);
+    file.addTrackName(0, 0, "Song");
+    for (int i = 0; i < 8; ++i) {
+        file.addNoteOn(0, i * 480, 0, 72, 100);
+        file.addNoteOff(0, i * 480 + 240, 0, 72);
+        file.addNoteOn(0, i * 480, 9, 36, 100);
+        file.addNoteOff(0, i * 480 + 120, 9, 36);
+    }
+    file.sortTracks();
+    QVERIFY(file.write(midiPath.toStdString()));
+
+    MidiSong song;
+    QString error;
+    QVERIFY2(song.load(midiPath, &error), qPrintable(error));
+    QCOMPARE(song.tracks.size(), 2);
+    QCOMPARE(song.tracks[0].noteCount, 8);
+    QCOMPARE(song.tracks[0].minMidi, 72);
+    QVERIFY(song.tracks[0].suggestedRole == TrackRole::Melody);
+    QCOMPARE(song.tracks[1].index, 1);
+    QCOMPARE(song.tracks[1].noteCount, 8);
+    QVERIFY(song.tracks[1].isPercussion);
+    QVERIFY(song.tracks[1].suggestedRole == TrackRole::Percussion);
+
+    ImportProfile profile;
+    for (const MidiTrackInfo& info : song.tracks) {
+        profile.tracks.push_back({info.index, true, 0, info.suggestedRole});
+    }
+    int melodic = 0;
+    int percussion = 0;
+    for (const QVector<StepNote>& notes : quantizeSong(song, profile).steps) {
+        for (const StepNote& note : notes) {
+            (note.percussion ? percussion : melodic) += 1;
+        }
+    }
+    QCOMPARE(melodic, 8);
+    QCOMPARE(percussion, 8);
 }
 
 void TestPktracks::midiFileEndToEnd()
