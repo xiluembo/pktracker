@@ -15,6 +15,28 @@ ApplicationWindow {
     Material.accent: Material.Indigo
 
     property bool midiOpen: false
+    property var pendingAction: null
+    property bool closeConfirmed: false
+
+    // Runs the action, asking first if it would lose unsaved changes.
+    function confirmDiscard(action) {
+        if (!plannerSession.dirty) {
+            action()
+            return
+        }
+        pendingAction = action
+        discardDialog.open()
+    }
+
+    onClosing: (close) => {
+        if (closeConfirmed || !plannerSession.dirty)
+            return
+        close.accepted = false
+        confirmDiscard(() => {
+            closeConfirmed = true
+            root.close()
+        })
+    }
 
     header: ToolBar {
         RowLayout {
@@ -58,7 +80,7 @@ ApplicationWindow {
                     id: overflowMenu
                     MenuItem {
                         text: qsTr("Import JSON…")
-                        onTriggered: openLayoutDialog.open()
+                        onTriggered: root.confirmDiscard(() => openLayoutDialog.open())
                     }
                     MenuItem {
                         text: qsTr("Export JSON…")
@@ -365,10 +387,12 @@ ApplicationWindow {
                 root.midiOpen = false
                 stack.pop()
             }
-            onApplied: {
-                root.midiOpen = false
-                stack.pop()
-            }
+            onApplyRequested: root.confirmDiscard(() => {
+                if (midiImport.applyToSession(plannerSession)) {
+                    root.midiOpen = false
+                    stack.pop()
+                }
+            })
         }
     }
 
@@ -439,6 +463,26 @@ ApplicationWindow {
             errorDialog.title = title
             errorDialog.text = message
             errorDialog.open()
+        }
+    }
+
+    Dialog {
+        id: discardDialog
+        title: qsTr("Discard unsaved changes?")
+        modal: true
+        standardButtons: Dialog.Yes | Dialog.No
+        anchors.centerIn: parent
+        onAccepted: {
+            const action = root.pendingAction
+            root.pendingAction = null
+            if (action)
+                action()
+        }
+        onRejected: root.pendingAction = null
+        Label {
+            text: qsTr("The current map has unsaved changes that will be lost.")
+            wrapMode: Text.WordWrap
+            width: 280
         }
     }
 

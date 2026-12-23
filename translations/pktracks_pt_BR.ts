@@ -252,6 +252,14 @@ Marcadores: %10</translation>
 <context>
     <name>LayoutSerializer</name>
     <message>
+        <source>An item has a missing or out-of-range position.</source>
+        <translation>Um item está sem posição ou com posição fora dos limites.</translation>
+    </message>
+    <message>
+        <source>An item has an out-of-range layer.</source>
+        <translation>Um item está em uma camada fora dos limites.</translation>
+    </message>
+    <message>
         <source>This file is not a Pokopia track layout.</source>
         <translation>Este arquivo não é um layout de pista do Pokopia.</translation>
     </message>
@@ -301,6 +309,14 @@ Marcadores: %10</translation>
 </context>
 <context>
     <name>Main</name>
+    <message>
+        <source>Discard unsaved changes?</source>
+        <translation>Descartar alterações não salvas?</translation>
+    </message>
+    <message>
+        <source>The current map has unsaved changes that will be lost.</source>
+        <translation>O mapa atual tem alterações não salvas que serão perdidas.</translation>
+    </message>
     <message>
         <source>Pokopia Track Planner</source>
         <translation>Pokopia - Planejador de Pistas</translation>
@@ -436,6 +452,14 @@ Marcadores: %10</translation>
 </context>
 <context>
     <name>MainWindow</name>
+    <message>
+        <source>Unsaved Changes</source>
+        <translation>Alterações não salvas</translation>
+    </message>
+    <message>
+        <source>Save the layout before closing?</source>
+        <translation>Salvar o layout antes de fechar?</translation>
+    </message>
     <message>
         <source>Import Failed</source>
         <translation>Falha ao importar</translation>
@@ -873,6 +897,10 @@ Notas colocadas: %6/%7 · Eventos: %8 · %9 s</translation>
 </context>
 <context>
     <name>MidiSong</name>
+    <message>
+        <source>%1 (percussion)</source>
+        <translation>%1 (percussão)</translation>
+    </message>
     <message>
         <source>Melody</source>
         <translation>Melodia</translation>

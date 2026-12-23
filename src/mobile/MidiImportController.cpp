@@ -37,6 +37,8 @@ QString formatSeconds(double ms)
 MidiImportController::MidiImportController(QObject* parent)
     : QObject(parent)
 {
+    // Every setter that changes the profile emits profileChanged.
+    connect(this, &MidiImportController::profileChanged, this, &MidiImportController::invalidateResults);
 }
 
 bool MidiImportController::hasSong() const
@@ -93,6 +95,10 @@ void MidiImportController::setGridDivisor(int value)
         return;
     }
     m_profile.gridDivisor = value;
+    // Keep the playback speed matching the tempo, as the desktop wizard does.
+    if (hasSong()) {
+        m_profile.msPerTile = msPerTileFromBpm(suggestGridBpm(m_song), value);
+    }
     emit profileChanged();
 }
 
@@ -284,6 +290,19 @@ void MidiImportController::setBusy(bool busy)
     }
     m_busy = busy;
     emit busyChanged();
+}
+
+void MidiImportController::invalidateResults()
+{
+    if (!m_hasQuantized && !m_result.ok) {
+        return;
+    }
+    m_hasQuantized = false;
+    m_result = {};
+    m_generatedModel.clear();
+    m_quantizationReport.clear();
+    m_generationReport.clear();
+    emit generationChanged();
 }
 
 TrackImportSettings* MidiImportController::findTrackSettings(int trackIndex)

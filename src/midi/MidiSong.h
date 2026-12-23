@@ -74,6 +74,12 @@ public:
     QVector<MidiTempoChange> tempoChanges;
 };
 
+// Position in ms of a tick, following the file's tempo map (120 BPM before the
+// first tempo event, as the MIDI standard defines).
+double tickToMs(const MidiSong& song, long tick);
+// Inverse of tickToMs, rounded to the nearest tick.
+long msToTick(const MidiSong& song, double ms);
+
 // Ticks per bar: ppq * numerator * 4 / denominator (4/4 → 4*ppq, 3/4 → 3*ppq).
 long barTicksForSong(const MidiSong& song);
 

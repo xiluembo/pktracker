@@ -13,8 +13,25 @@
 #include <QtCore/QUrl>
 
 #include <algorithm>
+#include <cmath>
 
 namespace {
+
+// The simulator packs coordinates into 16 bits and the layer into 8.
+constexpr int kMinCoordinate = -32768;
+constexpr int kMaxCoordinate = 32767;
+constexpr int kMaxLayer = 255;
+
+// Reads a whole number within [minimum, maximum].
+bool readBoundedInt(const QJsonValue& value, int minimum, int maximum, int* out)
+{
+    const double number = value.toDouble();
+    if (!value.isDouble() || number != std::floor(number) || number < minimum || number > maximum) {
+        return false;
+    }
+    *out = static_cast<int>(number);
+    return true;
+}
 
 QString openableFileName(const QString& pathOrUrl)
 {
@@ -99,17 +116,32 @@ bool layoutFromJson(const QJsonObject& root, TrackLayout* layout, QString* error
             return false;
         }
         const QJsonObject anchor = object.value("anchor").toObject();
-        const int layer = std::max(0, object.value("layer").toInt(0));
+        int col = 0;
+        int row = 0;
+        if (!readBoundedInt(anchor.value("col"), kMinCoordinate, kMaxCoordinate, &col)
+            || !readBoundedInt(anchor.value("row"), kMinCoordinate, kMaxCoordinate, &row)) {
+            if (error) {
+                *error = QCoreApplication::translate("LayoutSerializer", "An item has a missing or out-of-range position.");
+            }
+            return false;
+        }
+        int layer = 0; // omitted for the ground layer
+        if (object.contains("layer") && !readBoundedInt(object.value("layer"), 0, kMaxLayer, &layer)) {
+            if (error) {
+                *error = QCoreApplication::translate("LayoutSerializer", "An item has an out-of-range layer.");
+            }
+            return false;
+        }
         parsed.items.push_back(Item{
             0,
             *kind,
-            QPoint(anchor.value("col").toInt(), anchor.value("row").toInt()),
+            QPoint(col, row),
             normalizedRotationQuarters(object.value("rotationQuarters").toInt()),
             layer,
         });
     }
 
-    parsed.msPerTile = root.value("msPerTile").toInt(kDefaultMsPerTile);
+    parsed.msPerTile = std::clamp(root.value("msPerTile").toInt(kDefaultMsPerTile), kMinMsPerTile, kMaxMsPerTile);
     const auto direction = directionFromName(root.value("initialDirection").toString("North"));
     parsed.initialDirection = direction.value_or(Direction::North);
     const auto mapNorth = directionFromName(root.value("mapNorth").toString("North"));

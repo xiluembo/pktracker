@@ -164,6 +164,7 @@ bool FilePage::validatePage()
 
     // Default profile from the analysis.
     m_wizard->profile = ImportProfile();
+    m_wizard->gridSuggestedFor.clear();
     for (const MidiTrackInfo& track : m_wizard->song.tracks) {
         if (track.noteCount == 0) {
             continue;
@@ -437,7 +438,7 @@ void RangePage::addRange(double startSeconds, double endSeconds)
     m_rangesTable->insertRow(row);
     for (int column = 0; column < 2; ++column) {
         auto* spin = new QDoubleSpinBox(m_rangesTable);
-        spin->setDecimals(2);
+        spin->setDecimals(3);
         spin->setRange(0.0, m_wizard->song.totalMs / 1000.0 + 1.0);
         spin->setValue(column == 0 ? startSeconds : endSeconds);
         m_rangesTable->setCellWidget(row, column, spin);
@@ -674,8 +675,18 @@ void SettingsPage::initializePage()
     m_pinwheelDepthSpin->setValue(profile.maxPinwheelDepth);
     updateGeometryControls();
 
-    // Auto-suggest the grid from the currently enabled tracks.
-    applySuggestedGrid();
+    // Auto-suggest the grid from the currently enabled tracks, but keep the
+    // user's choice while those tracks stay the same.
+    if (m_wizard->gridSuggestedFor != enabledTrackIndexes()) {
+        applySuggestedGrid();
+        m_wizard->gridSuggestedFor = enabledTrackIndexes();
+    } else {
+        {
+            const QSignalBlocker blocker(m_gridCombo);
+            m_gridCombo->setCurrentIndex(m_gridCombo->findData(profile.gridDivisor));
+        }
+        m_msPerTileSpin->setValue(profile.msPerTile);
+    }
 }
 
 bool SettingsPage::validatePage()

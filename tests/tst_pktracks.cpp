@@ -67,6 +67,7 @@ private slots:
     void foldMapsChordAsBlock();
     void assignSuggestedRolesPrefersHighTessitura();
     void serializerRoundTrip();
+    void serializerRejectsOutOfRangeValues();
     void quantizeMergesAndDedupes();
     void quantizePreservesMelodyContour();
     void quantizeUsesGlobalTranspose();
@@ -89,6 +90,7 @@ private slots:
     void suggestUniqueBarsDropsTicoRepriseTails();
     void barTicksUsesTimeSignature();
     void suggestUniqueBarsToleratesSmallVariation();
+    void uniqueBarRangesFollowTempoMap();
     void quantizeDropsOrnaments();
     void quantizeSkylinePrefersLouderTop();
     void quantizeMergesPedalRepeats();
@@ -104,10 +106,12 @@ private slots:
     void zigzagGenerationMatchesSimulation();
     void percussionGeneration();
     void midiFileEndToEnd();
+    void midiFormat0SeparatesPercussion();
     void ticoTicoImportMatchesSimplified();
     void regressionExistingLayouts();
     void gridModelIndexesMatchBruteForce();
     void gridModelIndexesSurviveMutations();
+    void gridModelRemovesLargeSelectionAtOnce();
     void playbackHotPathKeepsPace();
 };
 
@@ -264,6 +268,32 @@ void TestPktracks::serializerRoundTrip()
     GridModel model;
     QVERIFY2(buildGridModelFromLayout(parsed, &model, &error), qPrintable(error));
     QCOMPARE(model.items().size(), layout.items.size());
+}
+
+void TestPktracks::serializerRejectsOutOfRangeValues()
+{
+    auto parse = [](const QByteArray& item, int msPerTile, TrackLayout* layout) {
+        const QByteArray json = "{\"format\":\"pktracks-layout\",\"formatVersion\":1,\"msPerTile\":"
+            + QByteArray::number(msPerTile) + ",\"items\":[{\"kind\":\"railway_track\"" + item + "}]}";
+        QString error;
+        return layoutFromJson(QJsonDocument::fromJson(json).object(), layout, &error);
+    };
+
+    TrackLayout layout;
+    const QByteArray origin = ",\"anchor\":{\"col\":0,\"row\":0}";
+    QVERIFY(parse(origin, -5, &layout));
+    QCOMPARE(layout.msPerTile, 1);
+    QVERIFY(parse(origin, 900000, &layout));
+    QCOMPARE(layout.msPerTile, 5000);
+    QVERIFY(parse(",\"anchor\":{\"col\":-32768,\"row\":32767},\"layer\":255", 100, &layout));
+
+    QVERIFY(!parse("", 100, &layout));
+    QVERIFY(!parse(",\"anchor\":{\"col\":0}", 100, &layout));
+    QVERIFY(!parse(",\"anchor\":{\"col\":2000000,\"row\":0}", 100, &layout));
+    QVERIFY(!parse(",\"anchor\":{\"col\":0,\"row\":1e12}", 100, &layout));
+    QVERIFY(!parse(",\"anchor\":{\"col\":0.5,\"row\":0}", 100, &layout));
+    QVERIFY(!parse(origin + ",\"layer\":-1", 100, &layout));
+    QVERIFY(!parse(origin + ",\"layer\":256", 100, &layout));
 }
 
 void TestPktracks::suggestGridDivisorPrefersCoarseWhenAligned()
@@ -637,6 +667,50 @@ void TestPktracks::barTicksUsesTimeSignature()
     song.timeSignatureDenominator = 4;
     QCOMPARE(barTicksForSong(song), 960L);
     QCOMPARE(sectionBarTicksForSong(song), 1920L); // hypermeasure for reprises
+}
+
+void TestPktracks::uniqueBarRangesFollowTempoMap()
+{
+    // 16 distinct bars at 140 BPM, then the same 16 bars again at half speed.
+    constexpr int ppq = 480;
+    constexpr int bars = 16;
+    const double fastBeatMs = 60000.0 / 140.0;
+
+    MidiSong song;
+    song.ppq = ppq;
+    song.initialBpm = 140.0;
+    song.tempoChanges = {{0, 0.0, 140.0}, {bars * 4 * ppq, bars * 4 * fastBeatMs, 70.0}};
+    for (int i = 0; i < 2 * bars * 4; ++i) {
+        const int beat = i % (bars * 4);
+        MidiNote note;
+        note.midi = 48 + ((beat / 4) * 5 + (beat % 4) * ((beat / 4) % 3 + 1)) % 24;
+        note.tick = static_cast<long>(i) * ppq;
+        note.durTicks = ppq;
+        note.startMs = tickToMs(song, note.tick);
+        note.durMs = tickToMs(song, note.tick + ppq) - note.startMs;
+        song.totalMs = note.startMs + note.durMs;
+        song.notes.push_back(note);
+    }
+
+    const auto ranges = suggestUniqueBarRangesMs(song, {0}, 4);
+    QCOMPARE(ranges.size(), 1);
+    QCOMPARE(ranges[0].first, 0.0);
+    QCOMPARE(ranges[0].second, bars * 4 * fastBeatMs);
+
+    // Only the first pass: the downbeat of the repeat is not included.
+    ImportProfile profile;
+    profile.tracks = {{0, true, 0, TrackRole::Melody}};
+    profile.mergePedalRepeats = false;
+    profile.ranges = {{ranges[0].first, ranges[0].second}};
+    QCOMPARE(quantizeSong(song, profile).lastStep, (bars * 4 - 1) * 4);
+
+    // A range starting on a bar line keeps its downbeat even after the wizard
+    // rounds the boundary to whole milliseconds.
+    const double barMs = 4 * fastBeatMs;
+    profile.ranges = {{std::ceil(barMs), std::round(2 * barMs)}};
+    const QuantizedSong oneBar = quantizeSong(song, profile);
+    QCOMPARE(oneBar.steps.size(), 4);
+    QCOMPARE(oneBar.lastStep, 12);
 }
 
 void TestPktracks::suggestUniqueBarsToleratesSmallVariation()
@@ -1197,6 +1271,53 @@ void TestPktracks::percussionGeneration()
     QCOMPARE(countKind(result.layout, ItemKind::BooBox), 5);
 }
 
+void TestPktracks::midiFormat0SeparatesPercussion()
+{
+    // One track holding both a melody and a kick drum on channel 10.
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString midiPath = dir.filePath("format0.mid");
+
+    smf::MidiFile file;
+    file.setTicksPerQuarterNote(480);
+    file.addTempo(0, 0, 120.0);
+    file.addTrackName(0, 0, "Song");
+    for (int i = 0; i < 8; ++i) {
+        file.addNoteOn(0, i * 480, 0, 72, 100);
+        file.addNoteOff(0, i * 480 + 240, 0, 72);
+        file.addNoteOn(0, i * 480, 9, 36, 100);
+        file.addNoteOff(0, i * 480 + 120, 9, 36);
+    }
+    file.sortTracks();
+    QVERIFY(file.write(midiPath.toStdString()));
+
+    MidiSong song;
+    QString error;
+    QVERIFY2(song.load(midiPath, &error), qPrintable(error));
+    QCOMPARE(song.tracks.size(), 2);
+    QCOMPARE(song.tracks[0].noteCount, 8);
+    QCOMPARE(song.tracks[0].minMidi, 72);
+    QVERIFY(song.tracks[0].suggestedRole == TrackRole::Melody);
+    QCOMPARE(song.tracks[1].index, 1);
+    QCOMPARE(song.tracks[1].noteCount, 8);
+    QVERIFY(song.tracks[1].isPercussion);
+    QVERIFY(song.tracks[1].suggestedRole == TrackRole::Percussion);
+
+    ImportProfile profile;
+    for (const MidiTrackInfo& info : song.tracks) {
+        profile.tracks.push_back({info.index, true, 0, info.suggestedRole});
+    }
+    int melodic = 0;
+    int percussion = 0;
+    for (const QVector<StepNote>& notes : quantizeSong(song, profile).steps) {
+        for (const StepNote& note : notes) {
+            (note.percussion ? percussion : melodic) += 1;
+        }
+    }
+    QCOMPARE(melodic, 8);
+    QCOMPARE(percussion, 8);
+}
+
 void TestPktracks::midiFileEndToEnd()
 {
     // Writes a real MIDI file (melody + drums) and runs the full pipeline:
@@ -1478,6 +1599,40 @@ void TestPktracks::gridModelIndexesSurviveMutations()
 
     GridModel copied = model;
     assertIndexedQueriesMatch(copied);
+}
+
+void TestPktracks::gridModelRemovesLargeSelectionAtOnce()
+{
+    GridModel model;
+    constexpr int kLength = 4000;
+    for (int x = 0; x < kLength; ++x) {
+        QVERIFY(model.addItem(ItemKind::Rail, QPoint(x, 0), 0, 0));
+    }
+    QVERIFY(model.addItem(ItemKind::Handcar, QPoint(0, 0), 0, 0));
+    QVERIFY(model.addItem(ItemKind::MusicSol, QPoint(0, -2), 0, 0));
+    const int matId = model.items().last().id;
+
+    QVector<int> rails;
+    for (const Item& item : model.items()) {
+        if (item.kind == ItemKind::Rail) {
+            rails.push_back(item.id);
+        }
+    }
+    model.setDirty(false);
+    QVERIFY(!model.removeItems({-1}));
+    QVERIFY(!model.isDirty());
+
+    QElapsedTimer timer;
+    timer.start();
+    QVERIFY(model.removeItems(rails));
+    // Quadratic removal took seconds here.
+    QVERIFY2(timer.elapsed() < 500, qPrintable(QString::number(timer.elapsed())));
+
+    // The handcar left with its rail; the mat stayed and is still indexed.
+    QCOMPARE(model.items().size(), 1);
+    QVERIFY(model.findItem(matId) != nullptr);
+    QVERIFY(!model.hasRailAt(QPoint(0, 0), 0));
+    QVERIFY(model.isDirty());
 }
 
 void TestPktracks::playbackHotPathKeepsPace()

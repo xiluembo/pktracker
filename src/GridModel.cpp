@@ -366,14 +366,27 @@ bool GridModel::removeItem(int id)
 
 bool GridModel::removeItems(const QVector<int>& ids)
 {
-    bool removed = false;
-    for (int id : ids) {
-        if (findItem(id)) {
-            removeItem(id);
-            removed = true;
+    // One pass for the whole batch: removeItem() per id rebuilds the indexes
+    // every time, which is quadratic on large selections.
+    const QSet<int> doomed(ids.begin(), ids.end());
+    QSet<LayerCell> removedRails;
+    for (const Item& item : m_items) {
+        if (item.kind == ItemKind::Rail && doomed.contains(item.id)) {
+            removedRails.insert({item.anchor, item.layer});
         }
     }
-    return removed;
+    const auto end = std::remove_if(m_items.begin(), m_items.end(), [&](const Item& item) {
+        // A handcar goes away with the rail under it.
+        return doomed.contains(item.id)
+            || (item.kind == ItemKind::Handcar && removedRails.contains({item.anchor, item.layer}));
+    });
+    if (end == m_items.end()) {
+        return false;
+    }
+    m_items.erase(end, m_items.end());
+    m_dirty = true;
+    invalidateIndexes();
+    return true;
 }
 
 bool GridModel::rotateItem(int id, QString* reason)

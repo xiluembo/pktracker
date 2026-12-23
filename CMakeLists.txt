@@ -202,13 +202,53 @@ add_custom_target(update_translations
     VERBATIM
 )
 
+# ---- wizard tests (desktop) ----
+if(NOT ANDROID AND Qt6Test_FOUND)
+    enable_testing()
+    qt_add_executable(pktracks_wizard_tests
+        tests/tst_midi_import_wizard.cpp
+    )
+    target_link_libraries(pktracks_wizard_tests PRIVATE pktracks_wizard midifile_lib Qt6::Test)
+    add_test(NAME pktracks_wizard_tests COMMAND pktracks_wizard_tests)
+    set_tests_properties(pktracks_wizard_tests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endif()
+
 # ---- tests (desktop) ----
 if(NOT ANDROID AND Qt6Test_FOUND)
     enable_testing()
+
+    qt_add_executable(pktracks_import_tests
+        tests/tst_midi_import_controller.cpp
+        src/mobile/MidiImportController.cpp
+        src/mobile/MidiImportController.h
+    )
+    target_include_directories(pktracks_import_tests PRIVATE src src/mobile)
+    target_link_libraries(pktracks_import_tests PRIVATE
+        pktracks_session pktracks_midigen midifile_lib Qt6::Test)
+    add_test(NAME pktracks_import_tests COMMAND pktracks_import_tests)
+
     qt_add_executable(pktracks_tests
         tests/tst_pktracks.cpp
     )
     target_link_libraries(pktracks_tests PRIVATE pktracks_midigen midifile_lib Qt6::Test)
     target_compile_definitions(pktracks_tests PRIVATE PKTRACKS_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")
     add_test(NAME pktracks_tests COMMAND pktracks_tests)
+
+    qt_add_executable(pktracks_session_tests
+        tests/tst_planner_session.cpp
+    )
+    target_link_libraries(pktracks_session_tests PRIVATE pktracks_session Qt6::Test)
+    add_test(NAME pktracks_session_tests COMMAND pktracks_session_tests)
+endif()
+
+# ---- main window tests (desktop) ----
+if(NOT ANDROID AND Qt6Test_FOUND)
+    qt_add_executable(pktracks_window_tests
+        tests/tst_main_window.cpp
+        src/MainWindow.cpp
+        src/MainWindow.h
+    )
+    target_link_libraries(pktracks_window_tests PRIVATE pktracks_wizard Qt6::Test)
+    add_test(NAME pktracks_window_tests COMMAND pktracks_window_tests)
+    set_tests_properties(pktracks_window_tests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()
