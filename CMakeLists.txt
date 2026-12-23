@@ -123,12 +123,6 @@ if(NOT ANDROID)
         src/main.cpp
     )
     target_link_libraries(PokopiaTrackPlanner PRIVATE pktracks_wizard)
-
-    qt_add_executable(PokopiaMidiWizard
-        ${_pktracks_win32_flag}
-        src/wizard/WizardMain.cpp
-    )
-    target_link_libraries(PokopiaMidiWizard PRIVATE pktracks_wizard)
 endif()
 
 # ---- mobile UI (QML): always on Android; on desktop with -DPKTRACKS_MOBILE_UI=ON ----
@@ -185,7 +179,7 @@ qt_add_lrelease(pktracks_core
     QM_FILES_OUTPUT_VARIABLE PKTRACKS_QM_FILES
 )
 # Which of these exist depends on the platform and on PKTRACKS_MOBILE_UI.
-foreach(app_target PokopiaTrackPlanner PokopiaMidiWizard PokopiaTrackPlannerMobile)
+foreach(app_target PokopiaTrackPlanner PokopiaTrackPlannerMobile)
     if(TARGET ${app_target})
         qt_add_resources(${app_target} "translations"
             PREFIX /i18n

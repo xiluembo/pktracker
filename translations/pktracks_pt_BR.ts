@@ -867,10 +867,6 @@ Notas colocadas: %6/%7 · Eventos: %8 · %9 s</translation>
         <translation>Assistente de Importação MIDI do Pokopia</translation>
     </message>
     <message>
-        <source>Finish</source>
-        <translation>Concluir</translation>
-    </message>
-    <message>
         <source>Next &gt;</source>
         <translation>Avançar &gt;</translation>
     </message>
@@ -1136,10 +1132,6 @@ Notas colocadas: %6/%7 · Eventos: %8 · %9 s</translation>
         <translation>Salvar .pktrack.json...</translation>
     </message>
     <message>
-        <source>Save and open in Planner</source>
-        <translation>Salvar e abrir no Planner</translation>
-    </message>
-    <message>
         <source>Generating the track…</source>
         <translation>Gerando a pista…</translation>
     </message>
@@ -1201,18 +1193,6 @@ Notas colocadas: %9/%10 | Descartadas: %11 | Disparos simulados: %12 | Duração
         <source>Layout exported to:
 %1</source>
         <translation>Layout exportado para:
-%1</translation>
-    </message>
-    <message>
-        <source>Planner not found</source>
-        <translation>Planner não encontrado</translation>
-    </message>
-    <message>
-        <source>The PokopiaTrackPlanner executable is not in the wizard&apos;s folder.
-The track was saved to:
-%1</source>
-        <translation>O executável PokopiaTrackPlanner não está na mesma pasta do wizard.
-A pista foi salva em:
 %1</translation>
     </message>
     <message>
