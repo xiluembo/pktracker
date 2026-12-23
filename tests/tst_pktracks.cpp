@@ -89,6 +89,7 @@ private slots:
     void suggestUniqueBarsDropsTicoRepriseTails();
     void barTicksUsesTimeSignature();
     void suggestUniqueBarsToleratesSmallVariation();
+    void uniqueBarRangesFollowTempoMap();
     void quantizeDropsOrnaments();
     void quantizeSkylinePrefersLouderTop();
     void quantizeMergesPedalRepeats();
@@ -637,6 +638,50 @@ void TestPktracks::barTicksUsesTimeSignature()
     song.timeSignatureDenominator = 4;
     QCOMPARE(barTicksForSong(song), 960L);
     QCOMPARE(sectionBarTicksForSong(song), 1920L); // hypermeasure for reprises
+}
+
+void TestPktracks::uniqueBarRangesFollowTempoMap()
+{
+    // 16 distinct bars at 140 BPM, then the same 16 bars again at half speed.
+    constexpr int ppq = 480;
+    constexpr int bars = 16;
+    const double fastBeatMs = 60000.0 / 140.0;
+
+    MidiSong song;
+    song.ppq = ppq;
+    song.initialBpm = 140.0;
+    song.tempoChanges = {{0, 0.0, 140.0}, {bars * 4 * ppq, bars * 4 * fastBeatMs, 70.0}};
+    for (int i = 0; i < 2 * bars * 4; ++i) {
+        const int beat = i % (bars * 4);
+        MidiNote note;
+        note.midi = 48 + ((beat / 4) * 5 + (beat % 4) * ((beat / 4) % 3 + 1)) % 24;
+        note.tick = static_cast<long>(i) * ppq;
+        note.durTicks = ppq;
+        note.startMs = tickToMs(song, note.tick);
+        note.durMs = tickToMs(song, note.tick + ppq) - note.startMs;
+        song.totalMs = note.startMs + note.durMs;
+        song.notes.push_back(note);
+    }
+
+    const auto ranges = suggestUniqueBarRangesMs(song, {0}, 4);
+    QCOMPARE(ranges.size(), 1);
+    QCOMPARE(ranges[0].first, 0.0);
+    QCOMPARE(ranges[0].second, bars * 4 * fastBeatMs);
+
+    // Only the first pass: the downbeat of the repeat is not included.
+    ImportProfile profile;
+    profile.tracks = {{0, true, 0, TrackRole::Melody}};
+    profile.mergePedalRepeats = false;
+    profile.ranges = {{ranges[0].first, ranges[0].second}};
+    QCOMPARE(quantizeSong(song, profile).lastStep, (bars * 4 - 1) * 4);
+
+    // A range starting on a bar line keeps its downbeat even after the wizard
+    // rounds the boundary to whole milliseconds.
+    const double barMs = 4 * fastBeatMs;
+    profile.ranges = {{std::ceil(barMs), std::round(2 * barMs)}};
+    const QuantizedSong oneBar = quantizeSong(song, profile);
+    QCOMPARE(oneBar.steps.size(), 4);
+    QCOMPARE(oneBar.lastStep, 12);
 }
 
 void TestPktracks::suggestUniqueBarsToleratesSmallVariation()

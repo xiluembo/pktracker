@@ -243,6 +243,9 @@ bool MidiSong::load(const QString& filePath, QString* error)
         tracks.push_back(info);
     }
 
+    // Tempo events can be spread over several tracks.
+    std::stable_sort(tempoChanges.begin(), tempoChanges.end(),
+        [](const MidiTempoChange& a, const MidiTempoChange& b) { return a.tick < b.tick; });
     std::stable_sort(notes.begin(), notes.end(), [](const MidiNote& a, const MidiNote& b) {
         return a.startMs < b.startMs;
     });
@@ -260,6 +263,45 @@ bool MidiSong::load(const QString& filePath, QString* error)
         return false;
     }
     return true;
+}
+
+double tickToMs(const MidiSong& song, long tick)
+{
+    long baseTick = 0;
+    double baseMs = 0.0;
+    double bpm = 120.0;
+    if (song.tempoChanges.isEmpty()) {
+        bpm = song.initialBpm;
+    }
+    for (const MidiTempoChange& change : song.tempoChanges) {
+        if (change.tick > tick) {
+            break;
+        }
+        baseTick = change.tick;
+        baseMs = change.ms;
+        bpm = change.bpm;
+    }
+    return baseMs + (tick - baseTick) * 60000.0 / std::max(1.0, bpm) / std::max(1, song.ppq);
+}
+
+long msToTick(const MidiSong& song, double ms)
+{
+    long baseTick = 0;
+    double baseMs = 0.0;
+    double bpm = 120.0;
+    if (song.tempoChanges.isEmpty()) {
+        bpm = song.initialBpm;
+    }
+    for (const MidiTempoChange& change : song.tempoChanges) {
+        if (change.ms > ms) {
+            break;
+        }
+        baseTick = change.tick;
+        baseMs = change.ms;
+        bpm = change.bpm;
+    }
+    return baseTick + static_cast<long>(std::llround(
+        (ms - baseMs) * std::max(1.0, bpm) * std::max(1, song.ppq) / 60000.0));
 }
 
 long barTicksForSong(const MidiSong& song)
@@ -753,18 +795,6 @@ QVector<QPair<double, double>> suggestUniqueBarRangesMs(
         return ranges;
     }
 
-    auto tickToMs = [&](long tick) -> double {
-        // Approximate through the file's tempo map when available.
-        if (song.tempoChanges.isEmpty()) {
-            return tick * (60000.0 / std::max(1.0, song.initialBpm) / song.ppq);
-        }
-        // Use a linear proportion of totalMs if the maximum tick is known.
-        if (analysis.maxTick > 0 && song.totalMs > 0.0) {
-            return std::min(song.totalMs, tick * (song.totalMs / analysis.maxTick));
-        }
-        return tick * (60000.0 / std::max(1.0, song.initialBpm) / song.ppq);
-    };
-
     int runStart = -1;
     for (int i = 0; i <= analysis.barCount; ++i) {
         const bool on = i < analysis.barCount && analysis.keep[i];
@@ -772,9 +802,9 @@ QVector<QPair<double, double>> suggestUniqueBarRangesMs(
             runStart = i;
         } else if (!on && runStart >= 0) {
             const double startMs = tickToMs(
-                analysis.barOffset + static_cast<long>(runStart) * analysis.barTicks);
+                song, analysis.barOffset + static_cast<long>(runStart) * analysis.barTicks);
             const double endMs = tickToMs(
-                analysis.barOffset + static_cast<long>(i) * analysis.barTicks);
+                song, analysis.barOffset + static_cast<long>(i) * analysis.barTicks);
             if (endMs > startMs) {
                 ranges.push_back({startMs, endMs});
             }
