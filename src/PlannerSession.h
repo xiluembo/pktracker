@@ -132,6 +132,7 @@ signals:
     void playAvailabilityChanged();
     void selectionChanged();
     void clipboardChanged();
+    void layoutReplaced(); // a whole new map was installed
     void historyChanged();
     void headOnLasersChanged();
     void dirtyChanged();

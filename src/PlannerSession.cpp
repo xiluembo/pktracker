@@ -1115,6 +1115,7 @@ bool PlannerSession::installGridModel(GridModel model, const TrackLayout& layout
     emit modelChanged();
     emit dirtyChanged();
     updatePlayAvailability();
+    emit layoutReplaced();
     return true;
 }
 

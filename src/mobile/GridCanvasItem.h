@@ -5,12 +5,18 @@
 
 #include <QtQuick/QQuickPaintedItem>
 
+#include <optional>
+
 class GridCanvasItem : public QQuickPaintedItem {
     Q_OBJECT
     Q_PROPERTY(PlannerSession* session READ session WRITE setSession NOTIFY sessionChanged)
-    Q_PROPERTY(qreal contentScale READ contentScale WRITE setContentScale NOTIFY contentScaleChanged)
-    Q_PROPERTY(qreal contentX READ contentX WRITE setContentX NOTIFY contentOffsetChanged)
-    Q_PROPERTY(qreal contentY READ contentY WRITE setContentY NOTIFY contentOffsetChanged)
+    Q_PROPERTY(qreal contentScale READ contentScale NOTIFY contentScaleChanged)
+    Q_PROPERTY(qreal contentX READ contentX NOTIFY contentOffsetChanged)
+    Q_PROPERTY(qreal contentY READ contentY NOTIFY contentOffsetChanged)
+    Q_PROPERTY(bool darkMode READ darkMode WRITE setDarkMode NOTIFY darkModeChanged)
+    // Space covered by controls floating over the map, kept clear by fitToView().
+    Q_PROPERTY(qreal rightInset MEMBER m_rightInset NOTIFY insetsChanged)
+    Q_PROPERTY(qreal bottomInset MEMBER m_bottomInset NOTIFY insetsChanged)
     Q_PROPERTY(qreal contentWidth READ contentWidth NOTIFY contentSizeChanged)
     Q_PROPERTY(qreal contentHeight READ contentHeight NOTIFY contentSizeChanged)
 
@@ -21,11 +27,10 @@ public:
     void setSession(PlannerSession* session);
 
     qreal contentScale() const;
-    void setContentScale(qreal scale);
     qreal contentX() const;
-    void setContentX(qreal x);
     qreal contentY() const;
-    void setContentY(qreal y);
+    bool darkMode() const;
+    void setDarkMode(bool dark);
     qreal contentWidth() const;
     qreal contentHeight() const;
 
@@ -36,22 +41,33 @@ public:
     Q_INVOKABLE void beginRectSelectionAt(qreal x, qreal y);
     Q_INVOKABLE void updateRectSelectionTo(qreal x, qreal y);
     Q_INVOKABLE void endRectSelection();
+    Q_INVOKABLE void panBy(qreal dx, qreal dy);
+    // Zooms keeping the map point under (x, y) in place.
+    Q_INVOKABLE void zoomAt(qreal x, qreal y, qreal scale);
+    // Shows the whole track of the current layer, as large as fits.
+    Q_INVOKABLE void fitToView();
     Q_INVOKABLE void centerOnCart();
     Q_INVOKABLE QPointF mapToContent(qreal x, qreal y) const;
 
     void paint(QPainter* painter) override;
+
+protected:
+    void geometryChange(const QRectF& newGeometry, const QRectF& oldGeometry) override;
 
 signals:
     void sessionChanged();
     void contentScaleChanged();
     void contentOffsetChanged();
     void contentSizeChanged();
+    void darkModeChanged();
+    void insetsChanged();
 
 private:
     QPoint cellAtViewPos(qreal x, qreal y) const;
     void refreshFromSession();
     void updateContentSize();
     void followCartIfNeeded();
+    QPointF boundedOffset(qreal x, qreal y) const;
     void setContentOffset(qreal x, qreal y, bool emitSignal);
 
     PlannerSession* m_session = nullptr;
@@ -67,4 +83,9 @@ private:
     QPoint m_rectStart;
     QPoint m_rectEnd;
     bool m_playing = false;
+    bool m_darkMode = false;
+    bool m_viewReady = false;
+    qreal m_rightInset = 0.0;
+    qreal m_bottomInset = 0.0;
+    std::optional<QPoint> m_origin; // cell drawn at the content origin
 };
