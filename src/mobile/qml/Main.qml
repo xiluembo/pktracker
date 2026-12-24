@@ -79,11 +79,11 @@ ApplicationWindow {
                 Menu {
                     id: overflowMenu
                     MenuItem {
-                        text: qsTr("Import JSON…")
+                        text: qsTr("Open…")
                         onTriggered: root.confirmDiscard(() => pktracksIsWeb ? webFiles.openLayout() : openLayoutDialog.open())
                     }
                     MenuItem {
-                        text: qsTr("Export JSON…")
+                        text: qsTr("Save…")
                         onTriggered: pktracksIsWeb ? webFiles.saveLayout() : saveLayoutDialog.open()
                     }
                     MenuItem {
@@ -398,7 +398,7 @@ ApplicationWindow {
 
     FileDialog {
         id: openLayoutDialog
-        title: qsTr("Import layout")
+        title: qsTr("Open layout")
         nameFilters: [qsTr("Pokopia track (*.pktrack.json *.json)")]
         fileMode: FileDialog.OpenFile
         options: FileDialog.ReadOnly
@@ -407,7 +407,7 @@ ApplicationWindow {
 
     FileDialog {
         id: saveLayoutDialog
-        title: qsTr("Export layout")
+        title: qsTr("Save layout")
         nameFilters: [qsTr("Pokopia track (*.pktrack.json)")]
         fileMode: FileDialog.SaveFile
         defaultSuffix: "pktrack.json"

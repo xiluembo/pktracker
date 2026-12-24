@@ -129,28 +129,29 @@ void MainWindow::updatePaletteCounts()
 void MainWindow::createMenus()
 {
     QMenu* fileMenu = menuBar()->addMenu(tr("File"));
-    QAction* exportAction = fileMenu->addAction(tr("Export..."));
-    exportAction->setShortcut(QKeySequence("Ctrl+Shift+S"));
-    connect(exportAction, &QAction::triggered, this, [this]() {
+    QAction* openAction = fileMenu->addAction(tr("Open..."));
+    openAction->setShortcut(QKeySequence::Open);
+    connect(openAction, &QAction::triggered, this, [this]() {
+        importLayout();
+    });
+
+    QAction* saveAction = fileMenu->addAction(tr("Save..."));
+    saveAction->setShortcut(QKeySequence::Save);
+    connect(saveAction, &QAction::triggered, this, [this]() {
         exportLayout();
+    });
+
+    fileMenu->addSeparator();
+    QAction* importMidiAction = fileMenu->addAction(tr("Import MIDI..."));
+    importMidiAction->setShortcut(QKeySequence("Ctrl+Shift+I"));
+    connect(importMidiAction, &QAction::triggered, this, [this]() {
+        importMidi();
     });
 
     QAction* exportPngAction = fileMenu->addAction(tr("Export Map as PNG..."));
     exportPngAction->setShortcut(QKeySequence("Ctrl+Shift+E"));
     connect(exportPngAction, &QAction::triggered, this, [this]() {
         exportMapAsPng();
-    });
-
-    QAction* importAction = fileMenu->addAction(tr("Import..."));
-    importAction->setShortcut(QKeySequence("Ctrl+O"));
-    connect(importAction, &QAction::triggered, this, [this]() {
-        importLayout();
-    });
-
-    QAction* importMidiAction = fileMenu->addAction(tr("Import MIDI..."));
-    importMidiAction->setShortcut(QKeySequence("Ctrl+Shift+I"));
-    connect(importMidiAction, &QAction::triggered, this, [this]() {
-        importMidi();
     });
 
     fileMenu->addSeparator();
@@ -495,7 +496,7 @@ bool MainWindow::exportLayout()
     const QString path = WebFiles::temporaryPath(QStringLiteral("track.pktrack.json"));
     return m_session.saveLayoutToPath(path) && WebFiles::download(path);
 #else
-    const QString path = QFileDialog::getSaveFileName(this, tr("Export Layout"), QString(), tr("Pokopia track (*.pktrack.json);;JSON (*.json)"));
+    const QString path = QFileDialog::getSaveFileName(this, tr("Save Layout"), QString(), tr("Pokopia track (*.pktrack.json);;JSON (*.json)"));
     if (path.isEmpty()) {
         return false;
     }
@@ -578,7 +579,7 @@ void MainWindow::exportMapAsPng()
 void MainWindow::importLayout()
 {
     if (m_session.isDirty()) {
-        const auto answer = QMessageBox::question(this, tr("Discard Unsaved Changes?"), tr("Discard unsaved changes and import another layout?"));
+        const auto answer = QMessageBox::question(this, tr("Discard Unsaved Changes?"), tr("Discard unsaved changes and open another layout?"));
         if (answer != QMessageBox::Yes) {
             return;
         }
@@ -589,7 +590,7 @@ void MainWindow::importLayout()
         m_session.loadLayoutFromPath(path);
     });
 #else
-    const QString path = QFileDialog::getOpenFileName(this, tr("Import Layout"), QString(), tr("Pokopia track (*.pktrack.json);;JSON (*.json)"));
+    const QString path = QFileDialog::getOpenFileName(this, tr("Open Layout"), QString(), tr("Pokopia track (*.pktrack.json);;JSON (*.json)"));
     if (path.isEmpty()) {
         return;
     }

@@ -338,14 +338,6 @@ Marcadores: %10</translation>
         <translation>■</translation>
     </message>
     <message>
-        <source>Import JSON…</source>
-        <translation>Importar JSON…</translation>
-    </message>
-    <message>
-        <source>Export JSON…</source>
-        <translation>Exportar JSON…</translation>
-    </message>
-    <message>
         <source>Import MIDI…</source>
         <translation>Importar MIDI…</translation>
     </message>
@@ -410,16 +402,8 @@ Marcadores: %10</translation>
         <translation>Paleta</translation>
     </message>
     <message>
-        <source>Import layout</source>
-        <translation>Importar layout</translation>
-    </message>
-    <message>
         <source>Pokopia track (*.pktrack.json *.json)</source>
         <translation>Pista Pokopia (*.pktrack.json *.json)</translation>
-    </message>
-    <message>
-        <source>Export layout</source>
-        <translation>Exportar layout</translation>
     </message>
     <message>
         <source>Pokopia track (*.pktrack.json)</source>
@@ -449,6 +433,22 @@ Marcadores: %10</translation>
         <source>Warning</source>
         <translation>Aviso</translation>
     </message>
+    <message>
+        <source>Open…</source>
+        <translation>Abrir…</translation>
+    </message>
+    <message>
+        <source>Save…</source>
+        <translation>Salvar…</translation>
+    </message>
+    <message>
+        <source>Open layout</source>
+        <translation>Abrir layout</translation>
+    </message>
+    <message>
+        <source>Save layout</source>
+        <translation>Salvar layout</translation>
+    </message>
 </context>
 <context>
     <name>MainWindow</name>
@@ -459,10 +459,6 @@ Marcadores: %10</translation>
     <message>
         <source>Save the layout before closing?</source>
         <translation>Salvar o layout antes de fechar?</translation>
-    </message>
-    <message>
-        <source>Import Failed</source>
-        <translation>Falha ao importar</translation>
     </message>
     <message>
         <source>Pokopia Music Track Planner</source>
@@ -477,16 +473,8 @@ Marcadores: %10</translation>
         <translation>Arquivo</translation>
     </message>
     <message>
-        <source>Export...</source>
-        <translation>Exportar...</translation>
-    </message>
-    <message>
         <source>Export Map as PNG...</source>
         <translation>Exportar mapa como PNG...</translation>
-    </message>
-    <message>
-        <source>Import...</source>
-        <translation>Importar...</translation>
     </message>
     <message>
         <source>Import MIDI...</source>
@@ -605,10 +593,6 @@ Marcadores: %10</translation>
         <translation>Pista importada do MIDI.</translation>
     </message>
     <message>
-        <source>Export Layout</source>
-        <translation>Exportar layout</translation>
-    </message>
-    <message>
         <source>Pokopia track (*.pktrack.json);;JSON (*.json)</source>
         <translation>Pista Pokopia (*.pktrack.json);;JSON (*.json)</translation>
     </message>
@@ -644,16 +628,32 @@ Marcadores: %10</translation>
         <translation>Descartar alterações não salvas?</translation>
     </message>
     <message>
-        <source>Discard unsaved changes and import another layout?</source>
-        <translation>Descartar as alterações não salvas e importar outro layout?</translation>
-    </message>
-    <message>
-        <source>Import Layout</source>
-        <translation>Importar layout</translation>
-    </message>
-    <message>
         <source>Could not save the PNG image.</source>
         <translation>Não foi possível salvar a imagem PNG.</translation>
+    </message>
+    <message>
+        <source>Open Failed</source>
+        <translation>Falha ao abrir</translation>
+    </message>
+    <message>
+        <source>Open...</source>
+        <translation>Abrir...</translation>
+    </message>
+    <message>
+        <source>Save...</source>
+        <translation>Salvar...</translation>
+    </message>
+    <message>
+        <source>Save Layout</source>
+        <translation>Salvar layout</translation>
+    </message>
+    <message>
+        <source>Discard unsaved changes and open another layout?</source>
+        <translation>Descartar as alterações não salvas e abrir outro layout?</translation>
+    </message>
+    <message>
+        <source>Open Layout</source>
+        <translation>Abrir layout</translation>
     </message>
 </context>
 <context>
@@ -1085,40 +1085,36 @@ Notas colocadas: %6/%7 · Eventos: %8 · %9 s</translation>
         <translation>Reprodução encerrada no fim dos trilhos.</translation>
     </message>
     <message>
-        <source>Import Failed</source>
-        <translation>Falha ao importar</translation>
-    </message>
-    <message>
         <source>The file is not valid JSON.</source>
         <translation>O arquivo não é um JSON válido.</translation>
-    </message>
-    <message>
-        <source>Layout imported.</source>
-        <translation>Layout importado.</translation>
-    </message>
-    <message>
-        <source>Export Failed</source>
-        <translation>Falha ao exportar</translation>
     </message>
     <message>
         <source>Could not save the file.</source>
         <translation>Não foi possível salvar o arquivo.</translation>
     </message>
     <message>
-        <source>Layout exported.</source>
-        <translation>Layout exportado.</translation>
-    </message>
-    <message>
         <source>Ready.</source>
         <translation>Pronto.</translation>
+    </message>
+    <message>
+        <source>Open Failed</source>
+        <translation>Falha ao abrir</translation>
+    </message>
+    <message>
+        <source>Layout opened.</source>
+        <translation>Layout aberto.</translation>
+    </message>
+    <message>
+        <source>Save Failed</source>
+        <translation>Falha ao salvar</translation>
+    </message>
+    <message>
+        <source>Layout saved.</source>
+        <translation>Layout salvo.</translation>
     </message>
 </context>
 <context>
     <name>PreviewPage</name>
-    <message>
-        <source>Preview and export</source>
-        <translation>Preview e exportação</translation>
-    </message>
     <message>
         <source>Check the generated track, the statistics and the dropped notes. Go back to adjust settings and generate again whenever you like.</source>
         <translation>Confira a pista gerada, as estatísticas e as notas descartadas. Volte para ajustar parâmetros e gere novamente quando quiser.</translation>
@@ -1190,14 +1186,18 @@ Notas colocadas: %9/%10 | Descartadas: %11 | Disparos simulados: %12 | Duração
         <translation>Pista salva</translation>
     </message>
     <message>
-        <source>Layout exported to:
-%1</source>
-        <translation>Layout exportado para:
-%1</translation>
-    </message>
-    <message>
         <source>No warnings: every note was placed and the simulation matches.</source>
         <translation>Nenhum aviso: todas as notas foram colocadas e a simulação confere.</translation>
+    </message>
+    <message>
+        <source>Preview and save</source>
+        <translation>Preview e salvamento</translation>
+    </message>
+    <message>
+        <source>Layout saved to:
+%1</source>
+        <translation>Layout salvo em:
+%1</translation>
     </message>
 </context>
 <context>

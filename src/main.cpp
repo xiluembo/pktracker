@@ -15,7 +15,7 @@ int main(int argc, char* argv[])
     if (arguments.size() > 1) {
         QString error;
         if (!window.loadLayoutFromPath(arguments.at(1), &error)) {
-            QMessageBox::warning(&window, MainWindow::tr("Import Failed"), error);
+            QMessageBox::warning(&window, MainWindow::tr("Open Failed"), error);
         }
     }
 
