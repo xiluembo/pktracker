@@ -12,6 +12,7 @@ AbstractButton {
     property color fill: "transparent"
     property real iconSize: 24
     property real radius: height / 2
+    property bool showToolTip: true
 
     implicitWidth: Theme.touch
     implicitHeight: Theme.touch
@@ -40,7 +41,7 @@ AbstractButton {
         }
     }
 
-    ToolTip.visible: hovered && text !== ""
+    ToolTip.visible: showToolTip && hovered && text !== ""
     ToolTip.delay: 600
     ToolTip.text: text
 }

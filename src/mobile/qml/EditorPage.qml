@@ -77,6 +77,7 @@ Page {
                 id: menuButton
                 text: qsTr("Menu")
                 glyph: "more"
+                showToolTip: !menu.visible
                 onClicked: menu.open()
 
                 Menu {
