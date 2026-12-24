@@ -76,7 +76,7 @@ ApplicationWindow {
 
     FileDialog {
         id: openLayoutDialog
-        title: qsTr("Import layout")
+        title: qsTr("Open layout")
         nameFilters: [qsTr("Pokopia track (*.pktrack.json *.json)")]
         fileMode: FileDialog.OpenFile
         options: FileDialog.ReadOnly
@@ -85,7 +85,7 @@ ApplicationWindow {
 
     FileDialog {
         id: saveLayoutDialog
-        title: qsTr("Export layout")
+        title: qsTr("Save layout")
         nameFilters: [qsTr("Pokopia track (*.pktrack.json)")]
         fileMode: FileDialog.SaveFile
         defaultSuffix: "pktrack.json"

@@ -1072,15 +1072,15 @@ bool PlannerSession::loadLayoutJsonText(const QString& jsonText)
     QJsonParseError parseError;
     const QJsonDocument document = QJsonDocument::fromJson(jsonText.toUtf8(), &parseError);
     if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
-        emit errorOccurred(tr("Import Failed"), tr("The file is not valid JSON."));
+        emit errorOccurred(tr("Open Failed"), tr("The file is not valid JSON."));
         return false;
     }
     QString error;
     if (!loadLayoutJson(document.object(), &error)) {
-        emit errorOccurred(tr("Import Failed"), error);
+        emit errorOccurred(tr("Open Failed"), error);
         return false;
     }
-    setStatus(tr("Layout imported."));
+    setStatus(tr("Layout opened."));
     return true;
 }
 
@@ -1124,14 +1124,14 @@ bool PlannerSession::loadLayoutFromPath(const QString& path)
     TrackLayout layout;
     QString error;
     if (!loadLayoutFile(path, &layout, &error)) {
-        emit errorOccurred(tr("Import Failed"), error);
+        emit errorOccurred(tr("Open Failed"), error);
         return false;
     }
     if (!loadTrackLayout(layout, &error)) {
-        emit errorOccurred(tr("Import Failed"), error);
+        emit errorOccurred(tr("Open Failed"), error);
         return false;
     }
-    setStatus(tr("Layout imported."));
+    setStatus(tr("Layout opened."));
     return true;
 }
 
@@ -1155,13 +1155,13 @@ bool PlannerSession::saveLayoutToPath(const QString& path)
     layout.items = m_model.items();
     QString error;
     if (!saveLayoutFile(layout, path, &error)) {
-        emit errorOccurred(tr("Export Failed"), error.isEmpty() ? tr("Could not save the file.") : error);
+        emit errorOccurred(tr("Save Failed"), error.isEmpty() ? tr("Could not save the file.") : error);
         return false;
     }
     m_model.setDirty(false);
     markHistoryModified();
     emit dirtyChanged();
-    setStatus(tr("Layout exported."));
+    setStatus(tr("Layout saved."));
     return true;
 }
 

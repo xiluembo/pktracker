@@ -825,7 +825,7 @@ void QuantizationPreviewPage::refreshPreview()
 PreviewPage::PreviewPage(MidiImportWizard* wizard)
     : m_wizard(wizard)
 {
-    setTitle(tr("Preview and export"));
+    setTitle(tr("Preview and save"));
     setSubTitle(tr("Check the generated track, the statistics and the dropped notes. Go back to adjust settings and generate again whenever you like."));
 
     auto* layout = new QVBoxLayout(this);
@@ -1041,6 +1041,6 @@ void PreviewPage::exportLayout()
 #else
         const QString shown = path;
 #endif
-        QMessageBox::information(this, tr("Track saved"), tr("Layout exported to:\n%1").arg(shown));
+        QMessageBox::information(this, tr("Track saved"), tr("Layout saved to:\n%1").arg(shown));
     }
 }

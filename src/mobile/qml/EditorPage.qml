@@ -84,12 +84,12 @@ Page {
                     y: parent.height
                     x: parent.width - width
                     AppMenuItem {
-                        text: qsTr("Import JSON…")
+                        text: qsTr("Open…")
                         glyph: "open"
                         onTriggered: page.openRequested()
                     }
                     AppMenuItem {
-                        text: qsTr("Export JSON…")
+                        text: qsTr("Save…")
                         glyph: "save"
                         onTriggered: page.saveRequested()
                     }
