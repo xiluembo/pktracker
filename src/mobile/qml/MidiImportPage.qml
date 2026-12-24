@@ -117,11 +117,10 @@ Page {
                 Label { text: qsTr("Grid divisor"); font.bold: true }
                 ComboBox {
                     id: gridDivisorCombo
+                    objectName: "gridDivisorCombo"
                     model: ["2", "3", "4", "8"]
-                    Component.onCompleted: {
-                        const values = [2, 3, 4, 8]
-                        currentIndex = Math.max(0, values.indexOf(midiImport.gridDivisor))
-                    }
+                    // A binding: loading a MIDI file suggests a new divisor.
+                    currentIndex: Math.max(0, [2, 3, 4, 8].indexOf(midiImport.gridDivisor))
                     onActivated: {
                         const values = [2, 3, 4, 8]
                         midiImport.gridDivisor = values[currentIndex]
