@@ -11,15 +11,50 @@
 #include <cmath>
 #include <cstring>
 
+#ifdef Q_OS_WASM
+#  include <emscripten.h>
+
+// The browser build bypasses QAudioSink. Qt's WebAssembly sink never reports
+// that it finished (no IdleState), so voices were never released and every new
+// note cut off the previous one. Here a single AudioContext mixes any number of
+// one-shot sources.
+
+// Creates the context, or resumes it: browsers only allow audio after a user
+// gesture, so the next ones retry until it runs.
+EM_JS(void, pktracks_audio_unlock, (), {
+    if (!Module.pktracksAudio) {
+        const context = new AudioContext();
+        Module.pktracksAudio = context;
+        const resume = () => { if (context.state !== "running") context.resume(); };
+        // Touch screens only count the end of a touch as a user gesture.
+        for (const type of ["pointerdown", "pointerup", "touchend", "keydown"]) {
+            window.addEventListener(type, resume, true);
+        }
+    }
+    if (Module.pktracksAudio.state !== "running") {
+        Module.pktracksAudio.resume();
+    }
+});
+
+// Plays 16-bit mono PCM; the browser resamples it to the output rate.
+EM_JS(void, pktracks_audio_play, (const char* pcm, int frames, int sampleRate), {
+    const context = Module.pktracksAudio;
+    const buffer = context.createBuffer(1, frames, sampleRate);
+    const output = buffer.getChannelData(0);
+    const first = pcm >> 1;
+    for (let i = 0; i < frames; ++i) {
+        output[i] = HEAP16[first + i] / 32768;
+    }
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    source.connect(context.destination);
+    source.start();
+});
+#endif
+
 namespace {
 
-#ifdef Q_OS_WASM
-// Each QAudioSink owns a browser AudioContext, which some browsers limit.
-// Playback overlaps at most a couple of voices.
-constexpr int kVoicePoolSize = 4;
-#else
 constexpr int kVoicePoolSize = 8;
-#endif
 
 double smoothStep(double x)
 {
@@ -113,6 +148,10 @@ const QByteArray& AudioEngine::percussionPcm(PercussionKind kind)
 
 void AudioEngine::ensureVoicePool()
 {
+#ifdef Q_OS_WASM
+    pktracks_audio_unlock();
+    return;
+#endif
     if (m_poolReady) {
         return;
     }
@@ -168,6 +207,11 @@ void AudioEngine::releaseVoice(Voice* voice)
 
 void AudioEngine::playPcm(const QByteArray& pcm)
 {
+#ifdef Q_OS_WASM
+    pktracks_audio_unlock();
+    pktracks_audio_play(pcm.constData(), static_cast<int>(pcm.size() / sizeof(qint16)), m_format.sampleRate());
+    return;
+#endif
     Voice* voice = acquireVoice();
     if (!voice || !voice->sink || !voice->buffer) {
         return;
