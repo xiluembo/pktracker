@@ -528,8 +528,16 @@ QRect GridModel::contentBounds(int layer) const
     return QRect(QPoint(minX, minY), QPoint(maxX, maxY));
 }
 
+void GridModel::setPinnedBounds(const QRect& bounds)
+{
+    m_pinnedBounds = bounds;
+}
+
 QRect GridModel::visibleBounds(int layer) const
 {
+    if (m_pinnedBounds.isValid()) {
+        return m_pinnedBounds;
+    }
     QRect bounds = contentBounds(layer).adjusted(-kGridMarginCells, -kGridMarginCells, kGridMarginCells, kGridMarginCells);
     if (bounds.width() < kMinimumGridCells) {
         const int missing = kMinimumGridCells - bounds.width();

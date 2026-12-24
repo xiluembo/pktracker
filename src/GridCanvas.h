@@ -37,6 +37,8 @@ public:
     std::function<void(QPoint, std::optional<ItemKind>, Qt::KeyboardModifiers)> onCellClicked;
     std::function<bool(int, QPoint)> onItemDragged;
     std::function<void(QRect)> onRectSelectionFinished;
+    // The map origin moved after a drag: content shifted by this many pixels.
+    std::function<void(QPoint)> onContentShifted;
 
 protected:
     void mousePressEvent(QMouseEvent* event) override;
@@ -46,6 +48,7 @@ protected:
 
 private:
     MapRenderState renderState() const;
+    void endDrag();
 
     GridModel* m_model = nullptr;
     MapRenderer m_renderer;

@@ -158,6 +158,7 @@ bool GridCanvasItem::beginDragAt(qreal x, qreal y)
     m_dragItemId = item->id;
     m_dragLastCell = cell;
     m_dragAnchorOffset = cell - item->anchor;
+    m_session->model().setPinnedBounds(m_session->visibleBounds());
     return true;
 }
 
@@ -166,7 +167,11 @@ void GridCanvasItem::dragTo(qreal x, qreal y)
     if (!m_session || m_dragItemId == 0) {
         return;
     }
-    const QPoint cell = cellAtViewPos(x, y);
+    // The map does not grow during a drag, so the item stops at its edge.
+    const QRect bounds = m_session->visibleBounds();
+    QPoint cell = cellAtViewPos(x, y);
+    cell.setX(std::clamp(cell.x(), bounds.left(), bounds.right()));
+    cell.setY(std::clamp(cell.y(), bounds.top(), bounds.bottom()));
     if (cell == m_dragLastCell) {
         return;
     }
@@ -178,7 +183,18 @@ void GridCanvasItem::dragTo(qreal x, qreal y)
 
 void GridCanvasItem::endDrag()
 {
+    if (!m_session || m_dragItemId == 0) {
+        m_dragItemId = 0;
+        return;
+    }
     m_dragItemId = 0;
+    const QPoint pinnedOrigin = m_session->visibleBounds().topLeft();
+    m_session->model().setPinnedBounds({});
+    const QPoint shift = pinnedOrigin - m_session->visibleBounds().topLeft();
+    // Keep the dropped item where the finger left it.
+    setContentOffset(m_contentX + shift.x() * kCellSize * m_scale,
+                     m_contentY + shift.y() * kCellSize * m_scale, true);
+    refreshFromSession();
 }
 
 void GridCanvasItem::beginRectSelectionAt(qreal x, qreal y)

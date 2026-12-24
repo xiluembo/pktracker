@@ -123,9 +123,9 @@ void GridCanvas::mousePressEvent(QMouseEvent* event)
     if (event->button() != Qt::LeftButton) {
         return;
     }
+    endDrag(); // in case the previous release never arrived
     const QPoint cell = m_renderer.cellAt(event->position().toPoint(), m_currentLayer);
     const Qt::KeyboardModifiers modifiers = event->modifiers();
-    m_dragItemId = 0;
     m_state.rectSelectionActive = false;
 
     if (!m_placementTool.has_value()) {
@@ -149,6 +149,7 @@ void GridCanvas::mousePressEvent(QMouseEvent* event)
             m_dragItemId = item->id;
             m_dragLastCell = cell;
             m_dragAnchorOffset = cell - item->anchor;
+            m_model->setPinnedBounds(m_model->visibleBounds(m_currentLayer));
             if (m_state.selectedItemIds.contains(item->id)) {
                 return;
             }
@@ -175,7 +176,11 @@ void GridCanvas::mouseMoveEvent(QMouseEvent* event)
         return;
     }
 
-    const QPoint cell = m_renderer.cellAt(event->position().toPoint(), m_currentLayer);
+    // The map does not grow during a drag, so the item stops at its edge.
+    const QRect bounds = m_model->visibleBounds(m_currentLayer);
+    QPoint cell = m_renderer.cellAt(event->position().toPoint(), m_currentLayer);
+    cell.setX(std::clamp(cell.x(), bounds.left(), bounds.right()));
+    cell.setY(std::clamp(cell.y(), bounds.top(), bounds.bottom()));
     if (cell == m_dragLastCell) {
         return;
     }
@@ -199,7 +204,22 @@ void GridCanvas::mouseReleaseEvent(QMouseEvent* event)
         }
         update();
     }
+    endDrag();
+}
+
+void GridCanvas::endDrag()
+{
+    if (m_dragItemId == 0) {
+        return;
+    }
     m_dragItemId = 0;
+    const QPoint pinnedOrigin = m_model->visibleBounds(m_currentLayer).topLeft();
+    m_model->setPinnedBounds({});
+    const QPoint shift = pinnedOrigin - m_model->visibleBounds(m_currentLayer).topLeft();
+    refreshGeometry();
+    if (!shift.isNull() && onContentShifted) {
+        onContentShifted(shift * kCellSize);
+    }
 }
 
 void GridCanvas::paintEvent(QPaintEvent* event)
