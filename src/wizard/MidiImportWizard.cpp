@@ -1,4 +1,8 @@
 #include "MidiImportWizard.h"
+#ifdef Q_OS_WASM
+#  include "web/WebFiles.h"
+#  include <QtCore/QPointer>
+#endif
 
 #include "BusyProgress.h"
 #include "GridCanvas.h"
@@ -122,11 +126,19 @@ FilePage::FilePage(MidiImportWizard* wizard)
 
 void FilePage::browse()
 {
+#ifdef Q_OS_WASM
+    WebFiles::open(tr("MIDI (*.mid *.midi);;All files (*)"), [edit = QPointer<QLineEdit>(m_pathEdit)](const QString& path) {
+        if (edit) {
+            edit->setText(path);
+        }
+    });
+#else
     const QString path = QFileDialog::getOpenFileName(
         this, tr("Open MIDI"), QString(), tr("MIDI (*.mid *.midi);;All files (*)"));
     if (!path.isEmpty()) {
         m_pathEdit->setText(path);
     }
+#endif
 }
 
 bool FilePage::isComplete() const
@@ -998,8 +1010,13 @@ QString PreviewPage::saveToFile()
         const QFileInfo info(m_wizard->song.path);
         suggested = info.absolutePath() + "/" + info.completeBaseName() + ".pktrack.json";
     }
+#ifdef Q_OS_WASM
+    const QString path = WebFiles::temporaryPath(
+        suggested.isEmpty() ? QStringLiteral("track.pktrack.json") : suggested);
+#else
     const QString path = QFileDialog::getSaveFileName(
         this, tr("Save track"), suggested, tr("Pokopia track (*.pktrack.json);;JSON (*.json)"));
+#endif
     if (path.isEmpty()) {
         return QString();
     }
@@ -1008,6 +1025,9 @@ QString PreviewPage::saveToFile()
         QMessageBox::warning(this, tr("Save failed"), error);
         return QString();
     }
+#ifdef Q_OS_WASM
+    WebFiles::download(path);
+#endif
     return path;
 }
 
@@ -1015,6 +1035,12 @@ void PreviewPage::exportLayout()
 {
     const QString path = saveToFile();
     if (!path.isEmpty()) {
-        QMessageBox::information(this, tr("Track saved"), tr("Layout exported to:\n%1").arg(path));
+#ifdef Q_OS_WASM
+        // The path is inside the in-memory filesystem and means nothing to the user.
+        const QString shown = QFileInfo(path).fileName();
+#else
+        const QString shown = path;
+#endif
+        QMessageBox::information(this, tr("Track saved"), tr("Layout exported to:\n%1").arg(shown));
     }
 }

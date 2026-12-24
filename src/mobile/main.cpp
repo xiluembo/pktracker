@@ -2,6 +2,10 @@
 #include "MidiImportController.h"
 #include "PlannerSession.h"
 #include "Translations.h"
+#ifdef Q_OS_WASM
+#  include "WebFileBridge.h"
+#  include "web/WebFiles.h"
+#endif
 
 #include <QtGui/QGuiApplication>
 #include <QtQml/QQmlApplicationEngine>
@@ -36,6 +40,22 @@ int main(int argc, char* argv[])
 #endif
     );
 
+    engine.rootContext()->setContextProperty(
+        QStringLiteral("pktracksIsWeb"),
+#ifdef Q_OS_WASM
+        true
+#else
+        false
+#endif
+    );
+#ifdef Q_OS_WASM
+    WebFileBridge webFiles(&session, &midiImport);
+    engine.rootContext()->setContextProperty(QStringLiteral("webFiles"), &webFiles);
+    QObject::connect(&session, &PlannerSession::dirtyChanged, &app, [&session]() {
+        WebFiles::setUnsavedChanges(session.isDirty());
+    });
+#endif
+
     const QUrl url(QStringLiteral("qrc:/qt/qml/PokopiaMobile/Main.qml"));
     QObject::connect(
         &engine,
@@ -49,7 +69,7 @@ int main(int argc, char* argv[])
         Qt::QueuedConnection);
     engine.loadFromModule("PokopiaMobile", "Main");
 
-#ifndef Q_OS_ANDROID
+#if !defined(Q_OS_ANDROID) && !defined(Q_OS_WASM)
     if (!engine.rootObjects().isEmpty()) {
         if (auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().constFirst())) {
             window->setWidth(400);
