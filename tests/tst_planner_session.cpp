@@ -1,5 +1,6 @@
 #include "PlannerSession.h"
 
+#include <QtCore/QTemporaryDir>
 #include <QtTest/QtTest>
 
 namespace {
@@ -21,6 +22,19 @@ struct Observed {
     bool canPlay = false;
 };
 
+// Everything undo is expected to bring back, in comparable form.
+QString snapshot(const PlannerSession& session)
+{
+    QStringList parts{QStringLiteral("layers=%1 north=%2").arg(session.maxLayer()).arg(session.mapNorthAsInt())};
+    for (const Item& item : session.model().items()) {
+        parts << QStringLiteral("%1:%2@%3,%4/%5r%6")
+                     .arg(item.id).arg(static_cast<int>(item.kind))
+                     .arg(item.anchor.x()).arg(item.anchor.y())
+                     .arg(item.layer).arg(item.rotationQuarters);
+    }
+    return parts.join(QLatin1Char(' '));
+}
+
 } // namespace
 
 class TestPlannerSession : public QObject {
@@ -31,6 +45,12 @@ private slots:
     void editingIsBlockedWhilePlaying();
     void pausedCartFollowsAddedBottomLayer();
     void savedSettingsMarkTheLayoutAsModified();
+    void everyEditCanBeUndoneAndRedone();
+    void aDragUndoesAsOneStep();
+    void rejectedEditsAreNotRecorded();
+    void undoKeepsTheModifiedFlagHonest();
+    void loadingALayoutClearsTheHistory();
+    void undoIsBlockedWhilePlayingAndStopsAPausedCart();
 };
 
 void TestPlannerSession::playbackSignalsExposeTheNewState()
@@ -139,6 +159,150 @@ void TestPlannerSession::savedSettingsMarkTheLayoutAsModified()
     QString error;
     QVERIFY2(session.loadTrackLayout(layout, &error), qPrintable(error));
     QVERIFY(!session.isDirty());
+}
+
+void TestPlannerSession::everyEditCanBeUndoneAndRedone()
+{
+    PlannerSession session;
+    const auto tapWith = [&](std::optional<ItemKind> tool, const QPoint& cell) {
+        session.handleCellClicked(cell, tool, Qt::NoModifier);
+    };
+    const QVector<std::function<void()>> edits = {
+        [&]() { tapWith(ItemKind::MusicSol, QPoint(2, 2)); },
+        [&]() { session.rotateSelected(); },
+        [&]() { QVERIFY(session.handleItemDragged(session.selectedItemIds().first(), QPoint(4, 4))); },
+        [&]() { session.copySelection(); session.pasteClipboard(); },
+        [&]() { session.cutSelection(); },
+        [&]() { session.setMapNorth(Direction::East); },
+        [&]() { session.addTopLayer(); },
+        [&]() { session.addBottomLayer(); },
+        [&]() {
+            session.setCurrentLayer(1);
+            tapWith(std::nullopt, QPoint(4, 4));
+            session.deleteSelected();
+        },
+    };
+
+    QVERIFY(!session.canUndo());
+    QStringList states{snapshot(session)};
+    for (const auto& edit : edits) {
+        edit();
+        QVERIFY2(snapshot(session) != states.last(), qPrintable(states.last()));
+        states << snapshot(session);
+    }
+
+    for (int i = states.size() - 2; i >= 0; --i) {
+        QVERIFY(session.canUndo());
+        session.undo();
+        QCOMPARE(snapshot(session), states[i]);
+        QVERIFY(session.currentLayer() <= session.maxLayer());
+    }
+    QVERIFY(!session.canUndo());
+
+    for (int i = 1; i < states.size(); ++i) {
+        QVERIFY(session.canRedo());
+        session.redo();
+        QCOMPARE(snapshot(session), states[i]);
+    }
+    QVERIFY(!session.canRedo());
+
+    // A new edit drops what could be redone.
+    session.undo();
+    QVERIFY(session.canRedo());
+    tapWith(ItemKind::Rail, QPoint(9, 9));
+    QVERIFY(!session.canRedo());
+}
+
+void TestPlannerSession::aDragUndoesAsOneStep()
+{
+    PlannerSession session;
+    session.handleCellClicked(QPoint(0, 0), ItemKind::BooBox, Qt::NoModifier);
+    const int id = session.selectedItemIds().first();
+    const QString placed = snapshot(session);
+
+    session.beginEditGroup();
+    for (int x = 1; x <= 5; ++x) {
+        QVERIFY(session.handleItemDragged(id, QPoint(x, 0)));
+    }
+    session.endEditGroup();
+    session.undo();
+    QCOMPARE(snapshot(session), placed);
+}
+
+void TestPlannerSession::rejectedEditsAreNotRecorded()
+{
+    PlannerSession session;
+    session.handleCellClicked(QPoint(0, 0), ItemKind::Handcar, Qt::NoModifier); // needs a rail
+    session.deleteSelected();
+    session.pasteClipboard();
+    session.handleCellClicked(QPoint(0, 0), std::nullopt, Qt::NoModifier);
+    session.setMsPerTile(session.msPerTile() + 1);
+    QVERIFY(!session.canUndo());
+
+    // A drag that stays on the same cell changes nothing either.
+    session.handleCellClicked(QPoint(0, 0), ItemKind::BooBox, Qt::NoModifier);
+    const int id = session.selectedItemIds().first();
+    session.undo();
+    session.redo();
+    QVERIFY(session.handleItemDragged(id, QPoint(0, 0)));
+    session.undo();
+    QVERIFY(session.isEmpty());
+    QVERIFY(!session.canUndo());
+}
+
+void TestPlannerSession::undoKeepsTheModifiedFlagHonest()
+{
+    PlannerSession session;
+    session.handleCellClicked(QPoint(0, 0), ItemKind::Rail, Qt::NoModifier);
+    QVERIFY(session.isDirty());
+    session.undo();
+    QVERIFY(!session.isDirty()); // back to the untouched map
+    session.redo();
+    QVERIFY(session.isDirty());
+
+    QTemporaryDir dir;
+    QVERIFY(session.saveLayoutToPath(dir.filePath(QStringLiteral("a.pktrack.json"))));
+    QVERIFY(!session.isDirty());
+    session.undo();
+    QVERIFY(session.isDirty()); // the file still has the rail
+    session.redo();
+    QVERIFY(!session.isDirty());
+
+    // Settings are not undone, so no earlier state matches the file any more.
+    session.setMsPerTile(session.msPerTile() + 1);
+    session.undo();
+    QVERIFY(session.isDirty());
+}
+
+void TestPlannerSession::loadingALayoutClearsTheHistory()
+{
+    PlannerSession session;
+    session.handleCellClicked(QPoint(0, 0), ItemKind::Rail, Qt::NoModifier);
+    session.handleCellClicked(QPoint(1, 0), ItemKind::Rail, Qt::NoModifier);
+    session.undo();
+    QString error;
+    QVERIFY2(session.loadTrackLayout(TrackLayout(), &error), qPrintable(error));
+    QVERIFY(!session.canUndo());
+    QVERIFY(!session.canRedo());
+}
+
+void TestPlannerSession::undoIsBlockedWhilePlayingAndStopsAPausedCart()
+{
+    PlannerSession session;
+    buildLine(session, 10);
+    session.handleCellClicked(QPoint(3, 3), ItemKind::BooBox, Qt::NoModifier);
+    const QString edited = snapshot(session);
+
+    session.play();
+    session.undo();
+    QCOMPARE(snapshot(session), edited);
+    QVERIFY(session.isPlaying());
+
+    session.pause();
+    session.undo();
+    QVERIFY(snapshot(session) != edited);
+    QVERIFY(!session.isPaused());
+    QVERIFY(!session.simulationCart().has_value());
 }
 
 QTEST_GUILESS_MAIN(TestPlannerSession)
