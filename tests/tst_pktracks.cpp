@@ -285,7 +285,8 @@ void TestPktracks::serializerRejectsOutOfRangeValues()
     QCOMPARE(layout.msPerTile, 1);
     QVERIFY(parse(origin, 900000, &layout));
     QCOMPARE(layout.msPerTile, 5000);
-    QVERIFY(parse(",\"anchor\":{\"col\":-32768,\"row\":32767},\"layer\":255", 100, &layout));
+    QVERIFY(parse(",\"anchor\":{\"col\":-32768,\"row\":32767},\"layer\":256", 100, &layout));
+    QCOMPARE(layout.items.first().layer, 256);
 
     QVERIFY(!parse("", 100, &layout));
     QVERIFY(!parse(",\"anchor\":{\"col\":0}", 100, &layout));
@@ -293,7 +294,7 @@ void TestPktracks::serializerRejectsOutOfRangeValues()
     QVERIFY(!parse(",\"anchor\":{\"col\":0,\"row\":1e12}", 100, &layout));
     QVERIFY(!parse(",\"anchor\":{\"col\":0.5,\"row\":0}", 100, &layout));
     QVERIFY(!parse(origin + ",\"layer\":-1", 100, &layout));
-    QVERIFY(!parse(origin + ",\"layer\":256", 100, &layout));
+    QVERIFY(!parse(origin + ",\"layer\":1e12", 100, &layout));
 }
 
 void TestPktracks::suggestGridDivisorPrefersCoarseWhenAligned()
