@@ -49,6 +49,10 @@ public:
 
     QRect contentBounds(int layer) const;
     QRect visibleBounds(int layer) const;
+    // While pinned, visibleBounds() returns this rectangle whatever the content.
+    // Used during a drag so that a screen position keeps naming the same cell.
+    // An invalid rectangle unpins.
+    void setPinnedBounds(const QRect& bounds);
     int maxLayer() const;
     void shiftLayersUp(int fromLayer);
 
@@ -72,6 +76,7 @@ private:
 
     QVector<Item> m_items;
     int m_nextId = 1;
+    QRect m_pinnedBounds;
     bool m_dirty = false;
 
     mutable bool m_indexDirty = true;

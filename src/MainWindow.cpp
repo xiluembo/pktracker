@@ -295,6 +295,13 @@ void MainWindow::wireSession()
     m_canvas->onItemDragged = [this](int itemId, const QPoint& targetAnchor) {
         return m_session.handleItemDragged(itemId, targetAnchor);
     };
+    m_canvas->onContentShifted = [this](const QPoint& shift) {
+        // Keep the dropped item where the pointer left it.
+        QScrollBar* horizontal = m_scrollArea->horizontalScrollBar();
+        QScrollBar* vertical = m_scrollArea->verticalScrollBar();
+        horizontal->setValue(horizontal->value() + shift.x());
+        vertical->setValue(vertical->value() + shift.y());
+    };
     m_canvas->onRectSelectionFinished = [this](const QRect& rect) {
         m_session.handleRectSelectionFinished(rect);
     };

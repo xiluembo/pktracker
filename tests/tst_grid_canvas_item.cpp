@@ -36,6 +36,7 @@ private slots:
     void fitShowsTheWholeTrackBesideTheControls();
     void loadingALayoutFitsIt();
     void draggingAnItemUndoesAsOneStep();
+    void draggingPastTheEdgeDoesNotRunAway();
 
 private:
     PlannerSession* m_session = nullptr;
@@ -148,6 +149,21 @@ void TestGridCanvasItem::draggingAnItemUndoesAsOneStep()
     QCOMPARE(m_session->model().items().first().anchor, QPoint(4, 0));
     m_session->undo();
     QCOMPARE(m_session->model().items().first().anchor, QPoint(0, 0));
+}
+
+void TestGridCanvasItem::draggingPastTheEdgeDoesNotRunAway()
+{
+    m_session->handleCellClicked(QPoint(0, 0), ItemKind::Rail, Qt::NoModifier);
+    m_session->handleCellClicked(QPoint(20, 0), ItemKind::Rail, Qt::NoModifier);
+    const QPointF from = viewPos(*m_canvas, *m_session, {0, 0});
+    const QPointF oneLeft = from - QPointF(kCellSize * m_canvas->contentScale(), 0);
+    QVERIFY(m_canvas->beginDragAt(from.x(), from.y()));
+    // The finger stays one cell to the left, only trembling.
+    for (int move = 0; move < 6; ++move) {
+        m_canvas->dragTo(oneLeft.x() + move % 2, oneLeft.y());
+    }
+    m_canvas->endDrag();
+    QCOMPARE(m_session->model().items().first().anchor, QPoint(-1, 0));
 }
 
 QTEST_MAIN(TestGridCanvasItem)

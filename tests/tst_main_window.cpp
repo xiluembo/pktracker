@@ -14,6 +14,7 @@ class TestMainWindow : public QObject {
 
 private slots:
     void closingAsksAboutUnsavedChanges();
+    void draggingPastTheEdgeDoesNotRunAway();
 };
 
 void TestMainWindow::closingAsksAboutUnsavedChanges()
@@ -55,6 +56,47 @@ void TestMainWindow::closingAsksAboutUnsavedChanges()
     QVERIFY(window.close());
     QVERIFY(asked);
     QVERIFY(!window.isVisible());
+}
+
+void TestMainWindow::draggingPastTheEdgeDoesNotRunAway()
+{
+    MainWindow window;
+    window.resize(900, 700);
+    window.show();
+
+    TrackLayout layout;
+    layout.items = {Item{0, ItemKind::Rail, QPoint(0, 0), 0, 0},
+                    Item{0, ItemKind::Rail, QPoint(20, 0), 0, 0}};
+    QString error;
+    QVERIFY2(window.loadTrackLayout(layout, &error), qPrintable(error));
+
+    GridModel model;
+    QVERIFY(buildGridModelFromLayout(layout, &model, &error));
+    const QRect bounds = model.visibleBounds(0);
+    QWidget* canvas = window.findChild<QScrollArea*>()->widget();
+    const QSize sizeBefore = canvas->size();
+
+    const auto send = [canvas](QEvent::Type type, const QPoint& pos) {
+        const bool move = type == QEvent::MouseMove;
+        const bool release = type == QEvent::MouseButtonRelease;
+        QMouseEvent event(type, pos, canvas->mapToGlobal(pos),
+                          move ? Qt::NoButton : Qt::LeftButton,
+                          release ? Qt::NoButton : Qt::LeftButton, Qt::NoModifier);
+        QCoreApplication::sendEvent(canvas, &event);
+    };
+    const QPoint start((0 - bounds.left()) * kCellSize + kCellSize / 2,
+                       (0 - bounds.top()) * kCellSize + kCellSize / 2);
+    const QPoint oneLeft = start - QPoint(kCellSize, 0);
+
+    send(QEvent::MouseButtonPress, start);
+    for (int i = 0; i < 6; ++i) {
+        send(QEvent::MouseMove, oneLeft + QPoint(i % 2, 0));
+        QCOMPARE(canvas->size(), sizeBefore);
+    }
+    send(QEvent::MouseButtonRelease, oneLeft);
+
+    // The rail moved one cell, so the map grew by exactly one column.
+    QCOMPARE(canvas->size(), sizeBefore + QSize(kCellSize, 0));
 }
 
 QTEST_MAIN(TestMainWindow)
