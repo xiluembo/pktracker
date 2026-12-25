@@ -81,6 +81,11 @@ jobs:
           New-Item -ItemType Directory -Force "$PWD\dumps" | Out-Null
           Set-ItemProperty $key DumpFolder "$PWD\dumps" -Type ExpandString
           Set-ItemProperty $key DumpType 1 -Type DWord
+          # The service that writes them may be turned off on the runner.
+          Set-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting' Disabled 0 -Type DWord
+          Set-Service WerSvc -StartupType Manual
+          Start-Service WerSvc
+          Write-Host "Windows Error Reporting: $((Get-Service WerSvc).Status)"
 
       - name: Test
         run: ctest --test-dir build -C Release --output-on-failure
