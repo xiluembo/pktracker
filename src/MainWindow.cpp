@@ -164,6 +164,23 @@ void MainWindow::createMenus()
     connect(quitAction, &QAction::triggered, this, &QWidget::close);
 
     QMenu* editMenu = menuBar()->addMenu(tr("Edit"));
+    m_undoAction = editMenu->addAction(tr("Undo"));
+    m_undoAction->setObjectName(QStringLiteral("undoAction"));
+    m_undoAction->setShortcuts(QKeySequence::Undo);
+    connect(m_undoAction, &QAction::triggered, this, [this]() {
+        m_canvas->endDrag(); // the shortcut also works with the mouse button down
+        m_session.undo();
+    });
+
+    m_redoAction = editMenu->addAction(tr("Redo"));
+    m_redoAction->setObjectName(QStringLiteral("redoAction"));
+    m_redoAction->setShortcuts(QKeySequence::Redo);
+    connect(m_redoAction, &QAction::triggered, this, [this]() {
+        m_canvas->endDrag();
+        m_session.redo();
+    });
+
+    editMenu->addSeparator();
     m_cutAction = editMenu->addAction(tr("Cut"));
     m_cutAction->setShortcut(QKeySequence::Cut);
     connect(m_cutAction, &QAction::triggered, this, [this]() {
@@ -311,6 +328,12 @@ void MainWindow::wireSession()
     m_canvas->onCellClicked = [this](const QPoint& cell, std::optional<ItemKind> tool, Qt::KeyboardModifiers modifiers) {
         m_session.handleCellClicked(cell, tool, modifiers);
     };
+    m_canvas->onDragStarted = [this]() {
+        m_session.beginEditGroup();
+    };
+    m_canvas->onDragFinished = [this]() {
+        m_session.endEditGroup();
+    };
     m_canvas->onItemDragged = [this](int itemId, const QPoint& targetAnchor) {
         return m_session.handleItemDragged(itemId, targetAnchor);
     };
@@ -355,7 +378,11 @@ void MainWindow::wireSession()
         syncDirectionControls();
         m_canvas->setMapNorth(m_session.mapNorthEnum());
     });
+    connect(&m_session, &PlannerSession::historyChanged, this, [this]() {
+        updateHistoryActions();
+    });
     connect(&m_session, &PlannerSession::playbackStateChanged, this, [this]() {
+        updateHistoryActions();
         m_playAction->setEnabled(m_session.canPlay() || m_session.isPaused());
         m_pauseAction->setEnabled(m_session.isPlaying());
         m_stopAction->setEnabled(m_session.isPlaying() || m_session.isPaused() || m_session.simulationCart().has_value());
@@ -387,6 +414,7 @@ void MainWindow::wireSession()
 
     syncLayerControls();
     syncDirectionControls();
+    updateHistoryActions();
 }
 
 void MainWindow::syncLayerControls()
@@ -423,6 +451,12 @@ void MainWindow::syncPaletteSelection()
             return;
         }
     }
+}
+
+void MainWindow::updateHistoryActions()
+{
+    m_undoAction->setEnabled(m_session.canUndo() && !m_session.isPlaying());
+    m_redoAction->setEnabled(m_session.canRedo() && !m_session.isPlaying());
 }
 
 void MainWindow::scrollToCartIfOffscreen()

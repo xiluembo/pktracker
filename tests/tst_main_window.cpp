@@ -21,6 +21,8 @@ class TestMainWindow : public QObject {
 private slots:
     void closingAsksAboutUnsavedChanges();
     void draggingPastTheEdgeDoesNotRunAway();
+    void undoAndRedoFromTheEditMenu();
+    void draggingUndoesAsOneStep();
     void helpMenuOpensTheAboutDialogs();
 };
 
@@ -104,6 +106,122 @@ void TestMainWindow::draggingPastTheEdgeDoesNotRunAway()
 
     // The rail moved one cell, so the map grew by exactly one column.
     QCOMPARE(canvas->size(), sizeBefore + QSize(kCellSize, 0));
+}
+
+void TestMainWindow::undoAndRedoFromTheEditMenu()
+{
+    MainWindow window;
+    window.show();
+    QVERIFY(QTest::qWaitForWindowActive(&window));
+
+    auto* undo = window.findChild<QAction*>(QStringLiteral("undoAction"));
+    auto* redo = window.findChild<QAction*>(QStringLiteral("redoAction"));
+    QVERIFY(undo && redo);
+    QVERIFY(!undo->isEnabled());
+    QVERIFY(!redo->isEnabled());
+
+    auto* palette = window.findChild<QListWidget*>();
+    int railRow = -1;
+    for (int row = 0; row < palette->count(); ++row) {
+        if (palette->item(row)->data(Qt::UserRole).toInt() == static_cast<int>(ItemKind::Rail)) {
+            railRow = row;
+        }
+    }
+    QVERIFY(railRow >= 0);
+    // The palette shows how many of each item are on the map.
+    const auto railLabel = [&]() { return palette->item(railRow)->text(); };
+    const QString empty = railLabel();
+    palette->setCurrentRow(railRow);
+    QWidget* canvas = window.findChild<QScrollArea*>()->widget();
+    QTest::mouseClick(canvas, Qt::LeftButton, Qt::NoModifier, QPoint(kCellSize / 2, kCellSize / 2));
+    const QString placed = railLabel();
+    QVERIFY(placed != empty);
+    QVERIFY(undo->isEnabled());
+    QVERIFY(!redo->isEnabled());
+
+    QTest::keySequence(canvas, QKeySequence(QKeySequence::Undo));
+    QCOMPARE(railLabel(), empty);
+    QVERIFY(!undo->isEnabled());
+    QVERIFY(redo->isEnabled());
+
+    QTest::keySequence(canvas, QKeySequence(QKeySequence::Redo));
+    QCOMPARE(railLabel(), placed);
+    QVERIFY(undo->isEnabled());
+    QVERIFY(!redo->isEnabled());
+
+    undo->trigger(); // nothing left to save when the window closes
+    QVERIFY(window.close());
+}
+
+void TestMainWindow::draggingUndoesAsOneStep()
+{
+    MainWindow window;
+    window.resize(900, 700);
+    window.show();
+
+    TrackLayout layout;
+    layout.items = {Item{0, ItemKind::Rail, QPoint(0, 0), 0, 0},
+                    Item{0, ItemKind::Rail, QPoint(20, 0), 0, 0}};
+    QString error;
+    QVERIFY2(window.loadTrackLayout(layout, &error), qPrintable(error));
+    GridModel model;
+    QVERIFY(buildGridModelFromLayout(layout, &model, &error));
+    const QRect bounds = model.visibleBounds(0);
+
+    auto* undo = window.findChild<QAction*>(QStringLiteral("undoAction"));
+    auto* redo = window.findChild<QAction*>(QStringLiteral("redoAction"));
+    QWidget* canvas = window.findChild<QScrollArea*>()->widget();
+    const QSize sizeBefore = canvas->size();
+    const QSize sizeAfter = sizeBefore + QSize(2 * kCellSize, 0);
+    const QPoint start((0 - bounds.left()) * kCellSize + kCellSize / 2,
+                       (0 - bounds.top()) * kCellSize + kCellSize / 2);
+
+    const auto send = [canvas](QEvent::Type type, const QPoint& pos) {
+        const bool move = type == QEvent::MouseMove;
+        const bool release = type == QEvent::MouseButtonRelease;
+        QMouseEvent event(type, pos, canvas->mapToGlobal(pos),
+                          move ? Qt::NoButton : Qt::LeftButton,
+                          release ? Qt::NoButton : Qt::LeftButton, Qt::NoModifier);
+        QCoreApplication::sendEvent(canvas, &event);
+    };
+    const auto dragTwoLeft = [&]() {
+        send(QEvent::MouseButtonPress, start);
+        send(QEvent::MouseMove, start - QPoint(kCellSize, 0));
+        send(QEvent::MouseMove, start - QPoint(2 * kCellSize, 0));
+    };
+
+    dragTwoLeft();
+    send(QEvent::MouseButtonRelease, start - QPoint(2 * kCellSize, 0));
+    QCOMPARE(canvas->size(), sizeAfter);
+    undo->trigger();
+    QCOMPARE(canvas->size(), sizeBefore);
+    QVERIFY(!undo->isEnabled());
+
+    redo->trigger();
+    QCOMPARE(canvas->size(), sizeAfter);
+    undo->trigger();
+    dragTwoLeft();
+
+    // Undoing with the button still down cancels the whole drag.
+    undo->trigger();
+    QCOMPARE(canvas->size(), sizeBefore);
+    QVERIFY(!undo->isEnabled());
+    send(QEvent::MouseMove, start - QPoint(kCellSize, 0));
+    send(QEvent::MouseButtonRelease, start - QPoint(kCellSize, 0));
+    QCOMPARE(canvas->size(), sizeBefore);
+    QVERIFY(!undo->isEnabled());
+
+    // The bounds pinned during the drag did not come back with the undone
+    // state: an item placed at the edge still makes the map grow.
+    auto* palette = window.findChild<QListWidget*>();
+    for (int row = 0; row < palette->count(); ++row) {
+        if (palette->item(row)->data(Qt::UserRole).toInt() == static_cast<int>(ItemKind::Rail)) {
+            palette->setCurrentRow(row);
+        }
+    }
+    QTest::mouseClick(canvas, Qt::LeftButton, Qt::NoModifier, QPoint(kCellSize / 2, start.y()));
+    QVERIFY(undo->isEnabled());
+    QVERIFY(canvas->width() > sizeBefore.width());
 }
 
 void TestMainWindow::helpMenuOpensTheAboutDialogs()

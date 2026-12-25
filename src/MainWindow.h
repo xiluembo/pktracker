@@ -37,6 +37,7 @@ private:
     void syncLayerControls();
     void syncDirectionControls();
     void syncPaletteSelection();
+    void updateHistoryActions();
     void updatePaletteCounts();
     void scrollToCartIfOffscreen();
     void importMidi();
@@ -51,6 +52,8 @@ private:
 
     QAction* m_deleteAction = nullptr;
     QAction* m_rotateAction = nullptr;
+    QAction* m_undoAction = nullptr;
+    QAction* m_redoAction = nullptr;
     QAction* m_cutAction = nullptr;
     QAction* m_copyAction = nullptr;
     QAction* m_pasteAction = nullptr;

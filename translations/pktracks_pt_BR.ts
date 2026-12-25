@@ -629,6 +629,14 @@ Marcadores: %10</translation>
         <translation>Editar</translation>
     </message>
     <message>
+        <source>Undo</source>
+        <translation>Desfazer</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>Refazer</translation>
+    </message>
+    <message>
         <source>Cut</source>
         <translation>Recortar</translation>
     </message>

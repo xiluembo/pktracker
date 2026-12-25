@@ -153,6 +153,9 @@ void GridCanvas::mousePressEvent(QMouseEvent* event)
             m_dragLastCell = cell;
             m_dragAnchorOffset = cell - item->anchor;
             m_model->setPinnedBounds(m_model->visibleBounds(m_currentLayer));
+            if (onDragStarted) {
+                onDragStarted();
+            }
             if (m_state.selectedItemIds.contains(item->id)) {
                 return;
             }
@@ -216,6 +219,9 @@ void GridCanvas::endDrag()
         return;
     }
     m_dragItemId = 0;
+    if (onDragFinished) {
+        onDragFinished();
+    }
     const QPoint pinnedOrigin = m_model->visibleBounds(m_currentLayer).topLeft();
     m_model->setPinnedBounds({});
     const QPoint shift = pinnedOrigin - m_model->visibleBounds(m_currentLayer).topLeft();

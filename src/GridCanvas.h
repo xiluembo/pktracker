@@ -34,11 +34,15 @@ public:
     void setHeadOnLaserIds(const QVector<int>& ids);
     void setMapNorth(Direction mapNorth);
     void refreshGeometry();
+    // Drops the item being dragged, if any, where it is now.
+    void endDrag();
     QImage renderToImage(const MapRenderOptions& options = {}) const;
     QImage renderLayerToImage(int layer, const MapRenderOptions& options = {}) const;
 
     std::function<void(QPoint, std::optional<ItemKind>, Qt::KeyboardModifiers)> onCellClicked;
+    std::function<void()> onDragStarted;
     std::function<bool(int, QPoint)> onItemDragged;
+    std::function<void()> onDragFinished;
     std::function<void(QRect)> onRectSelectionFinished;
     // The map origin moved after a drag: content shifted by this many pixels.
     std::function<void(QPoint)> onContentShifted;
@@ -51,7 +55,6 @@ protected:
 
 private:
     MapRenderState renderState() const;
-    void endDrag();
 
     GridModel* m_model = nullptr;
     MapRenderer m_renderer;
