@@ -1,6 +1,9 @@
 // Copyright (C) 2026 Push X! <pushx.br@gmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#ifdef _WIN32
+#  include <intrin.h>
+#endif
 #include "PlannerSession.h"
 
 #include <QtCore/QTemporaryDir>
@@ -292,7 +295,9 @@ void TestPlannerSession::loadingALayoutClearsTheHistory()
 void TestPlannerSession::undoIsBlockedWhilePlayingAndStopsAPausedCart()
 {
     // Deliberate crash, only on this throwaway branch: checks that CI reports it.
-    *static_cast<volatile int*>(nullptr) = 0;
+#ifdef _WIN32
+    __fastfail(7); // ends the process past any exception handler
+#endif
     PlannerSession session;
     buildLine(session, 10);
     session.handleCellClicked(QPoint(3, 3), ItemKind::BooBox, Qt::NoModifier);
