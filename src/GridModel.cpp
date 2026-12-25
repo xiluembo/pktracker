@@ -181,6 +181,9 @@ void GridModel::setDirty(bool dirty)
 Item* GridModel::findItem(int id)
 {
     ensureIndexes();
+    // itemById() is const and does not detach: without this, writing through
+    // the pointer would also change every copy sharing the list.
+    m_items.detach();
     return const_cast<Item*>(itemById(id));
 }
 

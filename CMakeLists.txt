@@ -18,7 +18,8 @@ if(NOT EMSCRIPTEN)
     find_package(Qt6 COMPONENTS Test)
 endif()
 if(PKTRACKS_MOBILE_UI)
-    find_package(Qt6 REQUIRED COMPONENTS Quick QuickControls2)
+    # 6.9: safe areas (system bars and display cutouts)
+    find_package(Qt6 6.9 REQUIRED COMPONENTS Quick QuickControls2)
 endif()
 
 qt_standard_project_setup()
@@ -155,6 +156,8 @@ if(PKTRACKS_MOBILE_UI)
         src/mobile/main.cpp
         src/mobile/GridCanvasItem.cpp
         src/mobile/GridCanvasItem.h
+        src/mobile/ItemIcon.cpp
+        src/mobile/ItemIcon.h
         src/mobile/MidiImportController.cpp
         src/mobile/MidiImportController.h
     )
@@ -166,12 +169,38 @@ if(PKTRACKS_MOBILE_UI)
     )
     target_include_directories(${_pktracks_mobile_target} PRIVATE src src/mobile)
 
+    set_source_files_properties(
+        src/mobile/qml/Icons.qml
+        src/mobile/qml/Theme.qml
+        PROPERTIES QT_QML_SINGLETON_TYPE TRUE
+    )
     qt_add_qml_module(${_pktracks_mobile_target}
         URI PokopiaMobile
         VERSION 1.0
         QML_FILES
+            src/mobile/qml/AppIcon.qml
+            src/mobile/qml/AppMenuItem.qml
+            src/mobile/qml/EditorPage.qml
+            src/mobile/qml/EmptyState.qml
+            src/mobile/qml/FloatingPanel.qml
+            src/mobile/qml/FormPage.qml
+            src/mobile/qml/IconButton.qml
+            src/mobile/qml/Icons.qml
+            src/mobile/qml/LayerControl.qml
             src/mobile/qml/Main.qml
             src/mobile/qml/MidiImportPage.qml
+            src/mobile/qml/NoticeDialog.qml
+            src/mobile/qml/PaletteBar.qml
+            src/mobile/qml/PlaybackControls.qml
+            src/mobile/qml/PrimaryButton.qml
+            src/mobile/qml/SectionCard.qml
+            src/mobile/qml/SegmentedControl.qml
+            src/mobile/qml/SelectionBar.qml
+            src/mobile/qml/SettingRow.qml
+            src/mobile/qml/SettingsSheet.qml
+            src/mobile/qml/Snackbar.qml
+            src/mobile/qml/StepIndicator.qml
+            src/mobile/qml/Theme.qml
         NO_PLUGIN
     )
 
@@ -319,6 +348,19 @@ if(NOT ANDROID AND Qt6Test_FOUND)
     )
     target_link_libraries(pktracks_session_tests PRIVATE pktracks_session Qt6::Test)
     add_test(NAME pktracks_session_tests COMMAND pktracks_session_tests)
+endif()
+
+# ---- mobile canvas tests (desktop, with -DPKTRACKS_MOBILE_UI=ON) ----
+if(PKTRACKS_MOBILE_UI AND NOT ANDROID AND Qt6Test_FOUND)
+    qt_add_executable(pktracks_canvas_tests
+        tests/tst_grid_canvas_item.cpp
+        src/mobile/GridCanvasItem.cpp
+        src/mobile/GridCanvasItem.h
+    )
+    target_include_directories(pktracks_canvas_tests PRIVATE src src/mobile)
+    target_link_libraries(pktracks_canvas_tests PRIVATE pktracks_session Qt6::Quick Qt6::Test)
+    add_test(NAME pktracks_canvas_tests COMMAND pktracks_canvas_tests)
+    set_tests_properties(pktracks_canvas_tests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()
 
 # ---- main window tests (desktop) ----

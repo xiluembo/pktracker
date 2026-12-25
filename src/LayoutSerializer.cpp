@@ -14,13 +14,15 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace {
 
-// The simulator packs coordinates into 16 bits and the layer into 8.
+// Far beyond the size of any real track.
 constexpr int kMinCoordinate = -32768;
 constexpr int kMaxCoordinate = 32767;
-constexpr int kMaxLayer = 255;
+// Layers have no practical limit; this only leaves room for "layer + 1" in int.
+constexpr int kMaxLayer = std::numeric_limits<int>::max() / 2;
 
 // Reads a whole number within [minimum, maximum].
 bool readBoundedInt(const QJsonValue& value, int minimum, int maximum, int* out)

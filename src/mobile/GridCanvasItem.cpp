@@ -5,6 +5,15 @@
 #include <QtGui/QPainter>
 
 #include <algorithm>
+#include <cmath>
+
+namespace {
+
+constexpr qreal kMinScale = 0.2;
+constexpr qreal kMaxScale = 4.0;
+constexpr qreal kMaxFitScale = 1.6;
+
+} // namespace
 
 GridCanvasItem::GridCanvasItem(QQuickItem* parent)
     : QQuickPaintedItem(parent)
@@ -37,6 +46,7 @@ void GridCanvasItem::setSession(PlannerSession* session)
             followCartIfNeeded();
             update();
         });
+        connect(m_session, &PlannerSession::layoutReplaced, this, &GridCanvasItem::fitToView);
         connect(m_session, &PlannerSession::playbackStateChanged, this, [this]() {
             m_playing = m_session && m_session->isPlaying();
             setAntialiasing(!m_playing);
@@ -55,6 +65,7 @@ void GridCanvasItem::setSession(PlannerSession* session)
         });
         m_playing = m_session->isPlaying();
     }
+    m_origin.reset();
     emit sessionChanged();
     refreshFromSession();
 }
@@ -64,25 +75,9 @@ qreal GridCanvasItem::contentScale() const
     return m_scale;
 }
 
-void GridCanvasItem::setContentScale(qreal scale)
-{
-    scale = std::clamp(scale, 0.35, 4.0);
-    if (qFuzzyCompare(m_scale, scale)) {
-        return;
-    }
-    m_scale = scale;
-    emit contentScaleChanged();
-    update();
-}
-
 qreal GridCanvasItem::contentX() const
 {
     return m_contentX;
-}
-
-void GridCanvasItem::setContentX(qreal x)
-{
-    setContentOffset(x, m_contentY, true);
 }
 
 qreal GridCanvasItem::contentY() const
@@ -90,9 +85,96 @@ qreal GridCanvasItem::contentY() const
     return m_contentY;
 }
 
-void GridCanvasItem::setContentY(qreal y)
+bool GridCanvasItem::darkMode() const
 {
-    setContentOffset(m_contentX, y, true);
+    return m_darkMode;
+}
+
+void GridCanvasItem::setDarkMode(bool dark)
+{
+    if (m_darkMode == dark) {
+        return;
+    }
+    m_darkMode = dark;
+    emit darkModeChanged();
+    update();
+}
+
+QPointF GridCanvasItem::boundedOffset(qreal x, qreal y) const
+{
+    // The center of the view never leaves the map, so it cannot get lost.
+    const auto bound = [](qreal offset, qreal view, qreal content) {
+        return std::clamp(offset, -view / 2.0, content - view / 2.0);
+    };
+    return {bound(x, width(), m_contentWidth * m_scale), bound(y, height(), m_contentHeight * m_scale)};
+}
+
+void GridCanvasItem::panBy(qreal dx, qreal dy)
+{
+    const QPointF offset = boundedOffset(m_contentX - dx, m_contentY - dy);
+    setContentOffset(offset.x(), offset.y(), true);
+}
+
+void GridCanvasItem::zoomAt(qreal x, qreal y, qreal scale)
+{
+    scale = std::clamp(scale, kMinScale, kMaxScale);
+    if (qFuzzyCompare(m_scale, scale)) {
+        return;
+    }
+    const QPointF anchor = mapToContent(x, y);
+    m_scale = scale;
+    const QPointF offset = boundedOffset(anchor.x() * scale - x, anchor.y() * scale - y);
+    setContentOffset(offset.x(), offset.y(), true);
+    emit contentScaleChanged();
+    update();
+}
+
+void GridCanvasItem::fitToView()
+{
+    if (!m_session || width() <= 1.0 || height() <= 1.0) {
+        return;
+    }
+    updateContentSize();
+    const QRect bounds = m_session->visibleBounds();
+    m_origin = bounds.topLeft();
+    const QRect cells = m_session->model().contentBounds(m_session->currentLayer());
+    // One cell of breathing room on each side.
+    const QRectF target(
+        (cells.left() - bounds.left() - 1) * kCellSize,
+        (cells.top() - bounds.top() - 1) * kCellSize,
+        (cells.width() + 2) * kCellSize,
+        (cells.height() + 2) * kCellSize);
+    const qreal viewW = std::max(1.0, width() - m_rightInset);
+    const qreal viewH = std::max(1.0, height() - m_bottomInset);
+    const qreal wanted = std::min(viewW / target.width(), viewH / target.height());
+    m_scale = m_session->isEmpty() ? 1.0 : std::clamp(wanted, kMinScale, kMaxFitScale);
+    emit contentScaleChanged();
+
+    QPointF focus = target.center();
+    const auto start = m_session->model().firstHandcarCell();
+    if (wanted < kMinScale && start.has_value() && start->layer == m_session->currentLayer()) {
+        // Too long to fit: better the start of the track than its middle.
+        focus = QPointF(start->cell - bounds.topLeft()) * kCellSize + QPointF(kCellSize, kCellSize) / 2.0;
+    }
+    const QPointF offset = boundedOffset(focus.x() * m_scale - viewW / 2.0, focus.y() * m_scale - viewH / 2.0);
+    setContentOffset(offset.x(), offset.y(), true);
+    update();
+}
+
+void GridCanvasItem::geometryChange(const QRectF& newGeometry, const QRectF& oldGeometry)
+{
+    QQuickPaintedItem::geometryChange(newGeometry, oldGeometry);
+    if (newGeometry.width() <= 1.0 || newGeometry.height() <= 1.0) {
+        return;
+    }
+    if (!m_viewReady) {
+        m_viewReady = true;
+        fitToView();
+    } else if (newGeometry.size() != oldGeometry.size()) {
+        // Keep the same map point in the center.
+        setContentOffset(m_contentX + (oldGeometry.width() - newGeometry.width()) / 2.0,
+                         m_contentY + (oldGeometry.height() - newGeometry.height()) / 2.0, true);
+    }
 }
 
 void GridCanvasItem::setContentOffset(qreal x, qreal y, bool emitSignal)
@@ -130,8 +212,10 @@ QPoint GridCanvasItem::cellAtViewPos(qreal x, qreal y) const
     if (!m_session) {
         return {};
     }
-    const QPointF content = mapToContent(x, y);
-    return m_session->cellAtPixel(static_cast<int>(content.x()), static_cast<int>(content.y()));
+    // Rounds down, so that cells left of and above the bounds work as well.
+    const QPointF content = mapToContent(x, y) / kCellSize;
+    return m_session->visibleBounds().topLeft()
+        + QPoint(static_cast<int>(std::floor(content.x())), static_cast<int>(std::floor(content.y())));
 }
 
 void GridCanvasItem::tapAt(qreal x, qreal y, int modifiers)
@@ -158,7 +242,7 @@ bool GridCanvasItem::beginDragAt(qreal x, qreal y)
     m_dragItemId = item->id;
     m_dragLastCell = cell;
     m_dragAnchorOffset = cell - item->anchor;
-    m_session->model().setPinnedBounds(m_session->visibleBounds());
+    m_session->beginEditGroup();
     return true;
 }
 
@@ -167,11 +251,7 @@ void GridCanvasItem::dragTo(qreal x, qreal y)
     if (!m_session || m_dragItemId == 0) {
         return;
     }
-    // The map does not grow during a drag, so the item stops at its edge.
-    const QRect bounds = m_session->visibleBounds();
-    QPoint cell = cellAtViewPos(x, y);
-    cell.setX(std::clamp(cell.x(), bounds.left(), bounds.right()));
-    cell.setY(std::clamp(cell.y(), bounds.top(), bounds.bottom()));
+    const QPoint cell = cellAtViewPos(x, y);
     if (cell == m_dragLastCell) {
         return;
     }
@@ -183,18 +263,10 @@ void GridCanvasItem::dragTo(qreal x, qreal y)
 
 void GridCanvasItem::endDrag()
 {
-    if (!m_session || m_dragItemId == 0) {
-        m_dragItemId = 0;
-        return;
+    if (m_session && m_dragItemId != 0) {
+        m_session->endEditGroup();
     }
     m_dragItemId = 0;
-    const QPoint pinnedOrigin = m_session->visibleBounds().topLeft();
-    m_session->model().setPinnedBounds({});
-    const QPoint shift = pinnedOrigin - m_session->visibleBounds().topLeft();
-    // Keep the dropped item where the finger left it.
-    setContentOffset(m_contentX + shift.x() * kCellSize * m_scale,
-                     m_contentY + shift.y() * kCellSize * m_scale, true);
-    refreshFromSession();
 }
 
 void GridCanvasItem::beginRectSelectionAt(qreal x, qreal y)
@@ -309,6 +381,16 @@ void GridCanvasItem::updateContentSize()
 void GridCanvasItem::refreshFromSession()
 {
     updateContentSize();
+    if (m_session) {
+        // The bounds follow the items. Compensate, or the map would jump under
+        // the finger whenever an edit moves its top left corner.
+        const QPoint origin = m_session->visibleBounds().topLeft();
+        if (m_origin.has_value() && *m_origin != origin) {
+            const QPointF shift = QPointF(*m_origin - origin) * kCellSize * m_scale;
+            setContentOffset(m_contentX + shift.x(), m_contentY + shift.y(), true);
+        }
+        m_origin = origin;
+    }
     update();
 }
 
@@ -319,7 +401,12 @@ void GridCanvasItem::paint(QPainter* painter)
     }
 
     painter->setRenderHint(QPainter::Antialiasing, !m_playing);
-    painter->fillRect(boundingRect(), QColor("#f7f7f2"));
+    MapRenderOptions options;
+    if (m_darkMode) {
+        options.colors = MapColors::dark();
+    }
+    options.boundedGrid = false;
+    painter->fillRect(boundingRect(), options.colors.background);
     painter->save();
     painter->translate(-m_contentX, -m_contentY);
     painter->scale(m_scale, m_scale);
@@ -332,14 +419,15 @@ void GridCanvasItem::paint(QPainter* painter)
         state.rectSelectionEnd = m_rectEnd;
     }
 
-    MapRenderOptions options;
     options.showTriggerCounts = state.showTriggerCountOverlay && !m_playing;
     options.showLaserHighlights = !m_playing;
     options.showSelection = !m_playing;
     options.showSelectionRectangle = !m_playing;
-    // The warning panel is expensive and of little use during mobile playback.
+    // Warnings are expensive and of little use during mobile playback.
     options.showWarnings = !m_playing;
-    options.showMapNorth = !m_playing;
+    // Shown by the interface, where they do not scroll away with the map.
+    options.showWarningPanel = false;
+    options.showMapNorth = false;
 
     const qreal invScale = m_scale > 0.0 ? (1.0 / m_scale) : 1.0;
     const QRect clipPixels(

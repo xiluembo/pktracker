@@ -1,4 +1,5 @@
 #include "GridCanvasItem.h"
+#include "ItemIcon.h"
 #include "MidiImportController.h"
 #include "PlannerSession.h"
 #include "Translations.h"
@@ -22,6 +23,7 @@ int main(int argc, char* argv[])
     QQuickStyle::setStyle(QStringLiteral("Material"));
 
     qmlRegisterType<GridCanvasItem>("PokopiaMobile", 1, 0, "GridCanvasItem");
+    qmlRegisterType<ItemIcon>("PokopiaMobile", 1, 0, "ItemIcon");
     qmlRegisterType<PlannerSession>("PokopiaMobile", 1, 0, "PlannerSession");
     qmlRegisterType<MidiImportController>("PokopiaMobile", 1, 0, "MidiImportController");
 

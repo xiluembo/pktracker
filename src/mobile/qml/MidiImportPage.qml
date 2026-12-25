@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Controls.Material
 import QtQuick.Layouts
 import QtQuick.Dialogs
+import PokopiaMobile
 
 Page {
     id: page
@@ -11,256 +12,398 @@ Page {
     signal closeRequested()
     signal applyRequested()
 
+    readonly property int lastStep: 3
+    readonly property bool anyTrackEnabled: midiImport.tracks.some((track) => track.enabled)
+    property bool generating: false
+
+    function chooseFile() {
+        if (pktracksIsWeb)
+            webFiles.openMidi()
+        else
+            midiFileDialog.open()
+    }
+
+    function goBack() {
+        if (pager.currentIndex > 0)
+            pager.currentIndex -= 1
+        else
+            closeRequested()
+        return true
+    }
+
+    function primaryAction() {
+        if (pager.currentIndex === 0 && !midiImport.hasSong) {
+            chooseFile()
+        } else if (pager.currentIndex < lastStep) {
+            pager.currentIndex += 1
+        } else if (midiImport.hasResult) {
+            applyRequested()
+        } else {
+            generating = true
+            generateTimer.start()
+        }
+    }
+
+    // Generating blocks the interface: let it show the progress first.
+    Timer {
+        id: generateTimer
+        interval: 80
+        onTriggered: {
+            midiImport.generate()
+            page.generating = false
+        }
+    }
+
+    background: Rectangle { color: Theme.background }
+
     header: ToolBar {
-        RowLayout {
+        Material.background: Theme.surface
+        Material.elevation: 0
+
+        ColumnLayout {
             anchors.fill: parent
-            ToolButton {
-                text: "←"
-                onClicked: page.closeRequested()
+            spacing: 0
+
+            RowLayout {
+                spacing: 4
+                Layout.leftMargin: 4
+                Layout.preferredHeight: 56
+                IconButton {
+                    text: qsTr("Close")
+                    glyph: "close"
+                    onClicked: page.closeRequested()
+                }
+                Label {
+                    text: page.title
+                    font.pixelSize: Theme.titleSize
+                    font.weight: Font.DemiBold
+                    color: Theme.text
+                    elide: Text.ElideRight
+                    Layout.fillWidth: true
+                }
             }
-            Label {
-                text: qsTr("Import MIDI")
-                font.bold: true
+            StepIndicator {
+                steps: [qsTr("File"), qsTr("Tracks"), qsTr("Adjust"), qsTr("Generate")]
+                currentIndex: pager.currentIndex
+                enabled: !page.generating
+                onChosen: (index) => pager.currentIndex = index
+                Layout.fillWidth: true
+                Layout.maximumWidth: Theme.maxContentWidth
+                Layout.alignment: Qt.AlignHCenter
+                Layout.leftMargin: Theme.margin
+                Layout.rightMargin: Theme.margin
+            }
+            Rectangle {
+                implicitHeight: 1
+                color: Theme.outline
                 Layout.fillWidth: true
             }
         }
     }
 
     StackLayout {
-        id: steps
+        id: pager
         anchors.fill: parent
         currentIndex: 0
 
         // Step 0: file
-        ScrollView {
-            ColumnLayout {
-                width: page.width
-                spacing: 12
-                anchors.margins: 16
-
+        FormPage {
+            SectionCard {
+                AppIcon {
+                    name: "music"
+                    size: 56
+                    color: Theme.primary
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.topMargin: 8
+                }
                 Label {
-                    text: midiImport.songSummary
+                    text: midiImport.hasSong ? qsTr("Song loaded") : qsTr("Turn a song into a track")
+                    font.pixelSize: 18
+                    font.weight: Font.DemiBold
+                    horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.WordWrap
                     Layout.fillWidth: true
-                    Layout.leftMargin: 16
-                    Layout.rightMargin: 16
-                    Layout.topMargin: 16
+                }
+                Label {
+                    text: midiImport.hasSong
+                          ? midiImport.songSummary
+                          : qsTr("Choose a MIDI file. The planner lays out the rails, the lasers and the music mats that play it.")
+                    color: Theme.textMuted
+                    font.pixelSize: Theme.bodySize
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.WordWrap
+                    Layout.fillWidth: true
                 }
                 Button {
-                    text: qsTr("Choose MIDI file…")
+                    visible: midiImport.hasSong
+                    flat: true
+                    highlighted: true
+                    text: qsTr("Choose another file")
                     Layout.alignment: Qt.AlignHCenter
-                    onClicked: pktracksIsWeb ? webFiles.openMidi() : midiFileDialog.open()
-                }
-                BusyIndicator {
-                    running: midiImport.busy
-                    Layout.alignment: Qt.AlignHCenter
+                    onClicked: page.chooseFile()
                 }
             }
         }
 
         // Step 1: tracks
-        ListView {
-            clip: true
-            model: midiImport.tracks
-            delegate: ItemDelegate {
-                width: ListView.view.width
-                height: 72
-                contentItem: RowLayout {
-                    anchors.fill: parent
-                    anchors.margins: 8
-                    Switch {
-                        checked: modelData.enabled
-                        onToggled: midiImport.setTrackEnabled(modelData.index, checked)
-                    }
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 2
-                        Label {
-                            text: modelData.name
-                            font.bold: true
-                            elide: Text.ElideRight
-                            Layout.fillWidth: true
-                        }
-                        Label {
-                            text: qsTr("%1 · %2 notes · %3").arg(modelData.instrument).arg(modelData.notes).arg(modelData.range)
-                            font.pixelSize: 12
-                            opacity: 0.7
-                            elide: Text.ElideRight
-                            Layout.fillWidth: true
+        FormPage {
+            Label {
+                text: qsTr("Choose which tracks to use and the part each one plays.")
+                color: Theme.textMuted
+                font.pixelSize: Theme.bodySize
+                wrapMode: Text.WordWrap
+                Layout.fillWidth: true
+            }
+            Repeater {
+                // A count, not the list: it is rebuilt on every change, which
+                // would recreate the cards and lose the scroll position.
+                model: midiImport.tracks.length
+                SectionCard {
+                    id: trackCard
+                    required property int index
+                    readonly property var track: midiImport.tracks[index] ?? ({})
+
+                    SettingRow {
+                        label: trackCard.track.name ?? ""
+                        description: [trackCard.track.instrument, qsTr("%1 notes").arg(trackCard.track.notes)].filter(Boolean).join(" · ")
+                        Switch {
+                            checked: trackCard.track.enabled ?? false
+                            onToggled: midiImport.setTrackEnabled(trackCard.track.index, checked)
+                            Accessible.name: trackCard.track.name ?? ""
                         }
                     }
-                    ComboBox {
+                    SegmentedControl {
+                        visible: trackCard.track.enabled ?? false
                         model: [qsTr("Melody"), qsTr("Accomp."), qsTr("Bass"), qsTr("Perc.")]
-                        currentIndex: modelData.role
-                        Layout.preferredWidth: 110
-                        onActivated: midiImport.setTrackRole(modelData.index, currentIndex)
+                        currentIndex: trackCard.track.role ?? 0
+                        onActivated: (index) => midiImport.setTrackRole(trackCard.track.index, index)
+                        Layout.fillWidth: true
                     }
                 }
             }
         }
 
         // Step 2: settings
-        ScrollView {
-            ColumnLayout {
-                width: page.width - 32
-                x: 16
-                spacing: 10
-
-                Label { text: qsTr("ms/tile"); font.bold: true; Layout.topMargin: 16 }
-                SpinBox {
-                    from: 1; to: 5000; stepSize: 25
-                    value: midiImport.msPerTile
-                    onValueModified: midiImport.msPerTile = value
-                    Layout.fillWidth: true
-                }
-
-                Label { text: qsTr("Grid divisor"); font.bold: true }
-                ComboBox {
-                    id: gridDivisorCombo
-                    model: ["2", "3", "4", "8"]
-                    Component.onCompleted: {
-                        const values = [2, 3, 4, 8]
-                        currentIndex = Math.max(0, values.indexOf(midiImport.gridDivisor))
+        FormPage {
+            Label {
+                text: qsTr("The suggested values suit most songs.")
+                color: Theme.textMuted
+                font.pixelSize: Theme.bodySize
+                wrapMode: Text.WordWrap
+                Layout.fillWidth: true
+            }
+            SectionCard {
+                title: qsTr("Rhythm")
+                SettingRow {
+                    label: qsTr("Grid divisor")
+                    description: qsTr("Steps per beat. More steps follow fast notes better, but make a longer track.")
+                    stacked: true
+                    SegmentedControl {
+                        readonly property var values: [2, 3, 4, 8]
+                        model: values.map(String)
+                        currentIndex: values.indexOf(midiImport.gridDivisor)
+                        onActivated: (index) => midiImport.gridDivisor = values[index]
+                        Layout.fillWidth: true
                     }
-                    onActivated: {
-                        const values = [2, 3, 4, 8]
-                        midiImport.gridDivisor = values[currentIndex]
+                }
+                SettingRow {
+                    label: qsTr("Speed (ms/tile)")
+                    description: qsTr("Follows the tempo of the song.")
+                    SpinBox {
+                        from: 1; to: 5000; stepSize: 5
+                        editable: true
+                        value: midiImport.msPerTile
+                        onValueModified: midiImport.msPerTile = value
+                        Layout.preferredWidth: 150
+                        Accessible.name: qsTr("Speed (ms/tile)")
                     }
-                    Layout.fillWidth: true
                 }
-
-                Label { text: qsTr("Transposition"); font.bold: true }
-                SpinBox {
-                    from: -12; to: 12
-                    value: midiImport.transpose
-                    onValueModified: midiImport.transpose = value
-                    Layout.fillWidth: true
+            }
+            SectionCard {
+                title: qsTr("Notes")
+                SettingRow {
+                    label: qsTr("Transposition")
+                    description: qsTr("In semitones.")
+                    SpinBox {
+                        from: -12; to: 12
+                        value: midiImport.transpose
+                        onValueModified: midiImport.transpose = value
+                        Layout.preferredWidth: 150
+                        Accessible.name: qsTr("Transposition")
+                    }
                 }
-
-                Switch {
-                    text: qsTr("Fold into playable range")
-                    checked: midiImport.foldToRange
-                    onToggled: midiImport.foldToRange = checked
+                SettingRow {
+                    label: qsTr("Max. notes per step")
+                    description: qsTr("Notes beyond this are dropped.")
+                    SpinBox {
+                        from: 1; to: 12
+                        value: midiImport.maxNotesPerStep
+                        onValueModified: midiImport.maxNotesPerStep = value
+                        Layout.preferredWidth: 150
+                        Accessible.name: qsTr("Max. notes per step")
+                    }
                 }
-                Switch {
-                    text: qsTr("Outer voices only")
-                    checked: midiImport.outerVoicesOnly
-                    onToggled: midiImport.outerVoicesOnly = checked
+                SettingRow {
+                    label: qsTr("Fold into playable range")
+                    description: qsTr("Moves notes the mats cannot play by octaves.")
+                    Switch {
+                        checked: midiImport.foldToRange
+                        onToggled: midiImport.foldToRange = checked
+                        Accessible.name: qsTr("Fold into playable range")
+                    }
                 }
-                Label { text: qsTr("Max. notes per step"); font.bold: true }
-                SpinBox {
-                    from: 1; to: 12
-                    value: midiImport.maxNotesPerStep
-                    onValueModified: midiImport.maxNotesPerStep = value
-                    Layout.fillWidth: true
+                SettingRow {
+                    label: qsTr("Outer voices only")
+                    description: qsTr("Keeps the melody and the bass of dense chords.")
+                    Switch {
+                        checked: midiImport.outerVoicesOnly
+                        onToggled: midiImport.outerVoicesOnly = checked
+                        Accessible.name: qsTr("Outer voices only")
+                    }
                 }
-                Switch {
-                    text: qsTr("Map kick → Big Drum")
-                    checked: midiImport.mapKick
-                    onToggled: midiImport.mapKick = checked
+            }
+            SectionCard {
+                title: qsTr("Percussion")
+                SettingRow {
+                    label: qsTr("Map kick → Big Drum")
+                    Switch {
+                        checked: midiImport.mapKick
+                        onToggled: midiImport.mapKick = checked
+                        Accessible.name: qsTr("Map kick → Big Drum")
+                    }
                 }
-                Switch {
-                    text: qsTr("Map snare → Boo Box")
-                    checked: midiImport.mapSnare
-                    onToggled: midiImport.mapSnare = checked
+                SettingRow {
+                    label: qsTr("Map snare → Boo Box")
+                    Switch {
+                        checked: midiImport.mapSnare
+                        onToggled: midiImport.mapSnare = checked
+                        Accessible.name: qsTr("Map snare → Boo Box")
+                    }
                 }
-
-                Label { text: qsTr("Geometry"); font.bold: true }
-                ComboBox {
-                    model: [qsTr("Linear"), qsTr("Rectangular"), qsTr("Zigzag")]
-                    currentIndex: midiImport.geometry
-                    onActivated: midiImport.geometry = currentIndex
-                    Layout.fillWidth: true
+            }
+            SectionCard {
+                title: qsTr("Track shape")
+                SettingRow {
+                    label: qsTr("Geometry")
+                    stacked: true
+                    SegmentedControl {
+                        model: [qsTr("Linear"), qsTr("Rectangular"), qsTr("Zigzag")]
+                        currentIndex: midiImport.geometry
+                        onActivated: (index) => midiImport.geometry = index
+                        Layout.fillWidth: true
+                    }
                 }
-                Label { text: qsTr("Pinwheel depth"); font.bold: true }
-                SpinBox {
-                    from: 0; to: 4
-                    value: midiImport.maxPinwheelDepth
-                    onValueModified: midiImport.maxPinwheelDepth = value
-                    Layout.fillWidth: true
+                SettingRow {
+                    label: qsTr("Pinwheel depth")
+                    description: qsTr("Only added when a laser runs out of room. 0 forbids pinwheels.")
+                    SpinBox {
+                        from: 0; to: 4
+                        value: midiImport.maxPinwheelDepth
+                        onValueModified: midiImport.maxPinwheelDepth = value
+                        Layout.preferredWidth: 150
+                        Accessible.name: qsTr("Pinwheel depth")
+                    }
                 }
-                Item { Layout.preferredHeight: 24 }
             }
         }
 
-        // Step 3: preview / generate
-        ScrollView {
-            ColumnLayout {
-                width: page.width - 32
-                x: 16
-                spacing: 12
-
-                Label {
-                    text: qsTr("Quantization")
-                    font.bold: true
-                    Layout.topMargin: 16
-                }
-                Label {
-                    text: midiImport.quantizationReport || qsTr("Not quantized yet.")
-                    wrapMode: Text.WordWrap
-                    Layout.fillWidth: true
-                }
-                Button {
-                    text: qsTr("Quantize")
-                    Layout.fillWidth: true
-                    enabled: midiImport.hasSong && !midiImport.busy
-                    onClicked: midiImport.quantize()
-                }
-
-                Label {
-                    text: qsTr("Generation")
-                    font.bold: true
-                }
-                Label {
-                    text: midiImport.generationReport || qsTr("Not generated yet.")
-                    wrapMode: Text.WordWrap
-                    Layout.fillWidth: true
-                }
-                Button {
-                    text: qsTr("Generate track")
-                    Layout.fillWidth: true
-                    enabled: midiImport.hasSong && !midiImport.busy
-                    onClicked: midiImport.generate()
-                }
-                Button {
-                    text: qsTr("Apply to planner")
-                    Layout.fillWidth: true
-                    enabled: midiImport.hasResult && !midiImport.busy
-                    highlighted: true
-                    onClicked: page.applyRequested()
-                }
+        // Step 3: generate
+        FormPage {
+            SectionCard {
                 BusyIndicator {
-                    running: midiImport.busy
+                    visible: page.generating
+                    running: visible
                     Layout.alignment: Qt.AlignHCenter
                 }
-                Item { Layout.preferredHeight: 24 }
+                AppIcon {
+                    visible: !page.generating
+                    name: midiImport.hasResult ? "check" : "music"
+                    size: 56
+                    color: Theme.primary
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.topMargin: 8
+                }
+                Label {
+                    text: page.generating ? qsTr("Generating…")
+                          : midiImport.hasResult ? qsTr("Your track is ready")
+                          : qsTr("Ready to generate")
+                    font.pixelSize: 18
+                    font.weight: Font.DemiBold
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.WordWrap
+                    Layout.fillWidth: true
+                }
+                Label {
+                    text: midiImport.hasResult
+                          ? qsTr("Apply it to replace the current map. You can still go back and change the settings.")
+                          : qsTr("The current map only changes when you apply the result.")
+                    color: Theme.textMuted
+                    font.pixelSize: Theme.bodySize
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.WordWrap
+                    Layout.fillWidth: true
+                }
+            }
+            SectionCard {
+                visible: midiImport.hasResult
+                title: qsTr("Generated track")
+                Label {
+                    text: midiImport.generationReport
+                    font.pixelSize: 14
+                    lineHeight: 1.25
+                    wrapMode: Text.WordWrap
+                    Layout.fillWidth: true
+                }
+            }
+            SectionCard {
+                visible: midiImport.hasResult
+                title: qsTr("Quantization")
+                Label {
+                    text: midiImport.quantizationReport
+                    font.pixelSize: 14
+                    lineHeight: 1.25
+                    wrapMode: Text.WordWrap
+                    Layout.fillWidth: true
+                }
             }
         }
     }
 
     footer: ToolBar {
-        RowLayout {
+        Material.background: Theme.surface
+        Material.elevation: 0
+
+        ColumnLayout {
             anchors.fill: parent
-            anchors.margins: 8
-            Button {
-                text: qsTr("Back")
-                enabled: steps.currentIndex > 0
-                onClicked: steps.currentIndex -= 1
+            spacing: 0
+
+            Rectangle {
+                implicitHeight: 1
+                color: Theme.outline
+                Layout.fillWidth: true
             }
-            Item { Layout.fillWidth: true }
-            Label {
-                text: qsTr("%1 / 4").arg(steps.currentIndex + 1)
-            }
-            Item { Layout.fillWidth: true }
-            Button {
-                text: steps.currentIndex >= steps.count - 1 ? qsTr("Close") : qsTr("Next")
-                enabled: steps.currentIndex === 0 ? midiImport.hasSong : true
-                highlighted: steps.currentIndex < steps.count - 1
-                onClicked: {
-                    if (steps.currentIndex >= steps.count - 1)
-                        page.closeRequested()
-                    else
-                        steps.currentIndex += 1
+            RowLayout {
+                spacing: Theme.gap
+                Layout.fillWidth: true
+                Layout.maximumWidth: Theme.maxContentWidth
+                Layout.alignment: Qt.AlignHCenter
+                Layout.margins: Theme.gap
+
+                Button {
+                    visible: pager.currentIndex > 0
+                    flat: true
+                    text: qsTr("Back")
+                    enabled: !page.generating
+                    onClicked: pager.currentIndex -= 1
+                }
+                PrimaryButton {
+                    text: pager.currentIndex === 0 && !midiImport.hasSong ? qsTr("Choose MIDI file…")
+                          : pager.currentIndex < page.lastStep ? qsTr("Next")
+                          : midiImport.hasResult ? qsTr("Apply to map")
+                          : qsTr("Generate track")
+                    enabled: !page.generating && (pager.currentIndex !== 1 || page.anyTrackEnabled)
+                    onClicked: page.primaryAction()
+                    Layout.fillWidth: true
                 }
             }
         }
@@ -273,37 +416,15 @@ Page {
         fileMode: FileDialog.OpenFile
         options: FileDialog.ReadOnly
         onAccepted: {
-            if (!midiImport.loadMidiUrl(selectedFile))
-                return
-            steps.currentIndex = 1
+            if (midiImport.loadMidiUrl(selectedFile))
+                pager.currentIndex = 1
         }
     }
 
     Connections {
         target: pktracksIsWeb ? webFiles : null
         function onMidiLoaded() {
-            steps.currentIndex = 1
-        }
-    }
-
-    Connections {
-        target: midiImport
-        function onErrorOccurred(message) {
-            midiError.text = message
-            midiError.open()
-        }
-    }
-
-    Dialog {
-        id: midiError
-        property alias text: midiErrorLabel.text
-        title: qsTr("MIDI error")
-        standardButtons: Dialog.Ok
-        anchors.centerIn: parent
-        Label {
-            id: midiErrorLabel
-            wrapMode: Text.WordWrap
-            width: 280
+            pager.currentIndex = 1
         }
     }
 }
