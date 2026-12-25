@@ -20,7 +20,27 @@ QRect inclusiveCellRect(const QPoint& a, const QPoint& b)
         QPoint(std::max(a.x(), b.x()), std::max(a.y(), b.y())));
 }
 
+// Rounds down for positions left of or above the bounds too.
+int cellIndex(int pixels)
+{
+    return pixels >= 0 ? pixels / kCellSize : -((-pixels + kCellSize - 1) / kCellSize);
+}
+
 } // namespace
+
+MapColors MapColors::dark()
+{
+    MapColors colors;
+    colors.background = QColor("#15161b");
+    colors.grid = QColor("#2b2d36");
+    colors.rail = QColor("#8d909c");
+    colors.railJoint = QColor("#43454f");
+    colors.layerMarker = QColor("#a9c7f0");
+    colors.cartOutline = QColor("#c9cbd6");
+    colors.cartWheels = QColor("#c9cbd6");
+    colors.selection = QColor("#8fb0ff");
+    return colors;
+}
 
 MapRenderer::MapRenderer(const GridModel* model)
     : m_model(model)
@@ -87,7 +107,7 @@ QImage MapRenderer::renderLayerToImage(int layer, const MapRenderState& state, c
 {
     const QSize size = canvasSize(layer);
     QImage image(size, QImage::Format_ARGB32_Premultiplied);
-    image.fill(QColor("#f7f7f2"));
+    image.fill(options.colors.background);
 
     QPainter painter(&image);
     painter.setRenderHint(QPainter::Antialiasing);
@@ -109,17 +129,17 @@ void MapRenderer::paintMap(QPainter& painter,
     const QRect bounds = m_model->visibleBounds(layer);
     const QSize size(bounds.width() * kCellSize + 1, bounds.height() * kCellSize + 1);
     if (clipPixels) {
-        painter.fillRect(*clipPixels, QColor("#f7f7f2"));
+        painter.fillRect(*clipPixels, options.colors.background);
     } else {
-        painter.fillRect(QRect(QPoint(0, 0), size), QColor("#f7f7f2"));
+        painter.fillRect(QRect(QPoint(0, 0), size), options.colors.background);
     }
 
-    drawGrid(painter, bounds, clipPixels);
+    drawGrid(painter, bounds, options, clipPixels);
 
     if (options.showGhostLayer && layer > 0) {
         painter.save();
         painter.setOpacity(0.25);
-        drawLayer(painter, bounds, layer - 1, false, clipPixels);
+        drawLayer(painter, bounds, layer - 1, false, options.colors, clipPixels);
         painter.restore();
     }
 
@@ -130,25 +150,25 @@ void MapRenderer::paintMap(QPainter& painter,
     const bool hidePlacedHandcar = options.showSimulationCart
         && state.simulationCart.has_value()
         && state.simulationCart->layer == layer;
-    drawLayer(painter, bounds, layer, hidePlacedHandcar, clipPixels);
+    drawLayer(painter, bounds, layer, hidePlacedHandcar, options.colors, clipPixels);
 
     if (options.showSimulationCart && state.simulationCart.has_value() && state.simulationCart->layer == layer) {
         if (!clipPixels || cartDirtyRect(state.simulationCart->cell, bounds).intersects(*clipPixels)) {
-            drawHandcar(painter, cellRect(state.simulationCart->cell, bounds));
+            drawHandcar(painter, cellRect(state.simulationCart->cell, bounds), options.colors);
         }
     }
 
     if (options.showWarnings) {
-        drawWarnings(painter, bounds, layer, size, state);
+        drawWarnings(painter, bounds, layer, size, state, options.showWarningPanel);
     }
     if (options.showTriggerCounts && state.showTriggerCountOverlay) {
         drawTriggerCountOverlay(painter, bounds, layer);
     }
     if (options.showSelection) {
-        drawSelection(painter, bounds, layer, state);
+        drawSelection(painter, bounds, layer, state, options.colors.selection);
     }
     if (options.showSelectionRectangle) {
-        drawSelectionRectangle(painter, bounds, state);
+        drawSelectionRectangle(painter, bounds, state, options.colors.selection);
     }
     if (options.showMapNorth) {
         drawMapNorthIndicator(painter, size, state.mapNorth);
@@ -172,14 +192,19 @@ bool MapRenderer::itemIntersectsClip(const Item& item, const QRect& bounds, cons
     return footprintRect(item, bounds).intersects(*clipPixels);
 }
 
-void MapRenderer::drawGrid(QPainter& painter, const QRect& bounds, const QRect* clipPixels) const
+void MapRenderer::drawGrid(QPainter& painter, const QRect& bounds, const MapRenderOptions& options, const QRect* clipPixels) const
 {
-    painter.setPen(QPen(QColor("#d6d6d6"), 1));
+    painter.setPen(QPen(options.colors.grid, 1));
     int yStart = 0;
     int yEnd = bounds.height();
     int xStart = 0;
     int xEnd = bounds.width();
-    if (clipPixels) {
+    if (clipPixels && !options.boundedGrid) {
+        xStart = cellIndex(clipPixels->left());
+        xEnd = cellIndex(clipPixels->right()) + 1;
+        yStart = cellIndex(clipPixels->top());
+        yEnd = cellIndex(clipPixels->bottom()) + 1;
+    } else if (clipPixels) {
         const QRect cells = cellsCoveredByPixels(bounds, *clipPixels);
         xStart = std::max(0, cells.left() - bounds.left());
         xEnd = std::min(bounds.width(), cells.right() - bounds.left() + 1);
@@ -194,11 +219,11 @@ void MapRenderer::drawGrid(QPainter& painter, const QRect& bounds, const QRect* 
     }
 }
 
-void MapRenderer::drawLayer(QPainter& painter, const QRect& bounds, int layer, bool hidePlacedHandcar, const QRect* clipPixels) const
+void MapRenderer::drawLayer(QPainter& painter, const QRect& bounds, int layer, bool hidePlacedHandcar, const MapColors& colors, const QRect* clipPixels) const
 {
     for (const Item& item : m_model->items()) {
         if (item.layer == layer && item.kind == ItemKind::Rail && itemIntersectsClip(item, bounds, clipPixels)) {
-            drawRail(painter, item, bounds);
+            drawRail(painter, item, bounds, colors);
         }
     }
 
@@ -212,19 +237,19 @@ void MapRenderer::drawLayer(QPainter& painter, const QRect& bounds, int layer, b
     for (const Item& item : m_model->items()) {
         if (item.layer == layer && item.kind == ItemKind::Handcar && !hidePlacedHandcar
             && itemIntersectsClip(item, bounds, clipPixels)) {
-            drawHandcar(painter, cellRect(item.anchor, bounds));
+            drawHandcar(painter, cellRect(item.anchor, bounds), colors);
         }
     }
 }
 
-void MapRenderer::drawRail(QPainter& painter, const Item& item, const QRect& bounds) const
+void MapRenderer::drawRail(QPainter& painter, const Item& item, const QRect& bounds, const MapColors& colors) const
 {
     const QRect rect = cellRect(item.anchor, bounds).adjusted(3, 3, -3, -3);
     const QPointF center = rect.center();
     const QVector<LayerCell> neighbors = m_model->railNeighbors({item.anchor, item.layer});
 
     painter.save();
-    painter.setPen(QPen(QColor("#666666"), 8, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    painter.setPen(QPen(colors.rail, 8, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
     if (neighbors.isEmpty()) {
         painter.drawEllipse(center, 5, 5);
     } else {
@@ -248,7 +273,7 @@ void MapRenderer::drawRail(QPainter& painter, const Item& item, const QRect& bou
         }
         if (connectsUp || connectsDown) {
             painter.setPen(Qt::NoPen);
-            painter.setBrush(QColor("#3d5a80"));
+            painter.setBrush(colors.layerMarker);
             QPolygonF marker;
             if (connectsUp) {
                 marker << QPointF(rect.center().x(), rect.top() + 5) << QPointF(rect.left() + 7, rect.center().y()) << QPointF(rect.right() - 7, rect.center().y());
@@ -258,7 +283,7 @@ void MapRenderer::drawRail(QPainter& painter, const Item& item, const QRect& bou
             painter.drawPolygon(marker);
         }
     }
-    painter.setPen(QPen(QColor("#bdbdbd"), 2, Qt::SolidLine, Qt::RoundCap));
+    painter.setPen(QPen(colors.railJoint, 2, Qt::SolidLine, Qt::RoundCap));
     if (neighbors.size() >= 2) {
         painter.drawEllipse(center, 3, 3);
     }
@@ -276,7 +301,7 @@ void MapRenderer::drawItem(QPainter& painter, const Item& item, const QRect& bou
         drawBooBox(painter, cellRect(item.anchor, bounds));
         break;
     case ItemKind::BigDrum:
-        drawBigDrum(painter, item, bounds);
+        drawBigDrum(painter, item, footprintRect(item, bounds));
         break;
     case ItemKind::Laser:
         drawLaser(painter, item, cellRect(item.anchor, bounds));
@@ -287,6 +312,34 @@ void MapRenderer::drawItem(QPainter& painter, const Item& item, const QRect& bou
     default:
         break;
     }
+}
+
+void MapRenderer::paintItemIcon(QPainter& painter, ItemKind kind, const QRectF& square, const MapColors& colors)
+{
+    const MapRenderer renderer(nullptr);
+    // The drum is drawn for a footprint larger than one cell.
+    const int size = kind == ItemKind::BigDrum ? kCellSize + 12 : kCellSize;
+    const QRect cell(0, 0, size, size);
+
+    painter.save();
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.translate(square.topLeft());
+    painter.scale(square.width() / size, square.height() / size);
+    if (kind == ItemKind::Rail) {
+        const QPointF center = QRectF(cell).center();
+        painter.setPen(QPen(colors.rail, 8, Qt::SolidLine, Qt::RoundCap));
+        painter.drawLine(QPointF(5, center.y()), QPointF(size - 5, center.y()));
+        painter.setPen(QPen(colors.railJoint, 2));
+        painter.setBrush(Qt::NoBrush);
+        painter.drawEllipse(center, 3, 3);
+    } else if (kind == ItemKind::Handcar) {
+        renderer.drawHandcar(painter, cell, colors);
+    } else if (kind == ItemKind::BigDrum) {
+        renderer.drawBigDrum(painter, Item{0, kind, {}, 0, 0}, cell);
+    } else {
+        renderer.drawItem(painter, Item{0, kind, {}, 0, 0}, QRect(0, 0, 1, 1));
+    }
+    painter.restore();
 }
 
 void MapRenderer::drawMusicMat(QPainter& painter, const Item& item, QRect rect) const
@@ -326,9 +379,9 @@ void MapRenderer::drawBooBox(QPainter& painter, QRect rect) const
     painter.restore();
 }
 
-void MapRenderer::drawBigDrum(QPainter& painter, const Item& item, const QRect& bounds) const
+void MapRenderer::drawBigDrum(QPainter& painter, const Item& item, QRect rect) const
 {
-    QRect rect = footprintRect(item, bounds).adjusted(4, 4, -4, -4);
+    rect.adjust(4, 4, -4, -4);
     painter.save();
     painter.setPen(QPen(QColor("#333333"), 2, Qt::DashLine));
     painter.setBrush(QColor("#d9a441"));
@@ -397,22 +450,22 @@ void MapRenderer::drawPinwheel(QPainter& painter, const Item&, QRect rect) const
     painter.restore();
 }
 
-void MapRenderer::drawHandcar(QPainter& painter, QRect rect) const
+void MapRenderer::drawHandcar(QPainter& painter, QRect rect, const MapColors& colors) const
 {
     rect.adjust(5, 8, -5, -7);
     painter.save();
-    painter.setPen(QPen(QColor("#333333"), 2));
+    painter.setPen(QPen(colors.cartOutline, 2));
     painter.setBrush(QColor("#c65d3a"));
     painter.drawRoundedRect(rect.adjusted(2, 3, -2, -5), 4, 4);
-    painter.setBrush(QColor("#222222"));
+    painter.setBrush(colors.cartWheels);
     painter.drawEllipse(QRect(rect.left() + 4, rect.bottom() - 7, 7, 7));
     painter.drawEllipse(QRect(rect.right() - 11, rect.bottom() - 7, 7, 7));
-    painter.setPen(QPen(QColor("#333333"), 2));
+    painter.setPen(QPen(colors.cartOutline, 2));
     painter.drawLine(rect.center().x(), rect.top(), rect.center().x(), rect.top() + 8);
     painter.restore();
 }
 
-void MapRenderer::drawWarnings(QPainter& painter, const QRect& bounds, int layer, const QSize& canvasSize, const MapRenderState& state) const
+void MapRenderer::drawWarnings(QPainter& painter, const QRect& bounds, int layer, const QSize& canvasSize, const MapRenderState& state, bool showPanel) const
 {
     for (const LayerCell& cell : m_model->tJunctionCells()) {
         if (cell.layer != layer) {
@@ -453,6 +506,10 @@ void MapRenderer::drawWarnings(QPainter& painter, const QRect& bounds, int layer
         }
     }
     painter.restore();
+
+    if (!showPanel) {
+        return;
+    }
 
     painter.save();
     painter.setRenderHint(QPainter::Antialiasing);
@@ -495,10 +552,10 @@ void MapRenderer::drawWarnings(QPainter& painter, const QRect& bounds, int layer
     painter.restore();
 }
 
-void MapRenderer::drawSelection(QPainter& painter, const QRect& bounds, int layer, const MapRenderState& state) const
+void MapRenderer::drawSelection(QPainter& painter, const QRect& bounds, int layer, const MapRenderState& state, const QColor& color) const
 {
     painter.save();
-    painter.setPen(QPen(QColor("#246bfe"), 3));
+    painter.setPen(QPen(color, 3));
     painter.setBrush(Qt::NoBrush);
     for (int id : state.selectedItemIds) {
         const Item* selected = m_model->findItem(id);
@@ -510,7 +567,7 @@ void MapRenderer::drawSelection(QPainter& painter, const QRect& bounds, int laye
     painter.restore();
 }
 
-void MapRenderer::drawSelectionRectangle(QPainter& painter, const QRect& bounds, const MapRenderState& state) const
+void MapRenderer::drawSelectionRectangle(QPainter& painter, const QRect& bounds, const MapRenderState& state, const QColor& color) const
 {
     if (!state.rectSelectionActive) {
         return;
@@ -528,8 +585,10 @@ void MapRenderer::drawSelectionRectangle(QPainter& painter, const QRect& bounds,
     }
 
     painter.save();
-    painter.setPen(QPen(QColor("#246bfe"), 2, Qt::DashLine));
-    painter.setBrush(QColor(36, 107, 254, 35));
+    painter.setPen(QPen(color, 2, Qt::DashLine));
+    QColor fill = color;
+    fill.setAlpha(35);
+    painter.setBrush(fill);
     painter.drawRect(drawRect.adjusted(1, 1, -1, -1));
     painter.restore();
 }

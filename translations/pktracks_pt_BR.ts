@@ -57,6 +57,93 @@
     </message>
 </context>
 <context>
+    <name>EditorPage</name>
+    <message>
+        <source>Pokopia</source>
+        <translation>Pokopia</translation>
+    </message>
+    <message>
+        <source>Unsaved changes</source>
+        <translation>Alterações não salvas</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>Desfazer</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>Refazer</translation>
+    </message>
+    <message>
+        <source>Menu</source>
+        <translation>Menu</translation>
+    </message>
+    <message>
+        <source>Open…</source>
+        <translation>Abrir…</translation>
+    </message>
+    <message>
+        <source>Save…</source>
+        <translation>Salvar…</translation>
+    </message>
+    <message>
+        <source>Import MIDI…</source>
+        <translation>Importar MIDI…</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>Ajustes</translation>
+    </message>
+    <message>
+        <source>Drag to select an area, or tap items one by one.</source>
+        <translation>Arraste para selecionar uma área ou toque nos itens um a um.</translation>
+    </message>
+    <message>
+        <source>Track map, layer %1</source>
+        <translation>Mapa do trilho, camada %1</translation>
+    </message>
+    <message>
+        <source>Map north: %1</source>
+        <translation>Norte do mapa: %1</translation>
+    </message>
+    <message>
+        <source>N</source>
+        <comment>Compass: north</comment>
+        <translation>N</translation>
+    </message>
+    <message>
+        <source>Fit to screen</source>
+        <translation>Ajustar à tela</translation>
+    </message>
+    <message>
+        <source>Laser order may differ</source>
+        <translation>Ordem dos lasers pode variar</translation>
+    </message>
+    <message>
+        <source>Beams hit head-on by the cart may fire before the others in game.</source>
+        <translation>Feixes acionados de frente pelo carrinho podem disparar antes dos demais no jogo.</translation>
+    </message>
+</context>
+<context>
+    <name>EmptyState</name>
+    <message>
+        <source>Build your first track</source>
+        <translation>Monte seu primeiro trilho</translation>
+    </message>
+    <message>
+        <source>Pick an item below and tap the map to place it, or start from a file.</source>
+        <translation>Escolha um item abaixo e toque no mapa para colocá-lo, ou comece por um arquivo.</translation>
+    </message>
+    <message>
+        <source>Import a MIDI song</source>
+        <translation>Importar música MIDI</translation>
+    </message>
+    <message>
+        <source>Open a saved layout</source>
+        <translation>Abrir layout salvo</translation>
+    </message>
+</context>
+<context>
     <name>FilePage</name>
     <message>
         <source>MIDI file</source>
@@ -250,6 +337,38 @@ Marcadores: %10</translation>
     </message>
 </context>
 <context>
+    <name>LayerControl</name>
+    <message>
+        <source>Next layer</source>
+        <translation>Próxima camada</translation>
+    </message>
+    <message>
+        <source>Layer %1 of %2. Add a layer</source>
+        <translation>Camada %1 de %2. Adicionar camada</translation>
+    </message>
+    <message>
+        <source>Layer</source>
+        <translation>Camada</translation>
+    </message>
+    <message>
+        <source>%1/%2</source>
+        <comment>current layer / last layer</comment>
+        <translation>%1/%2</translation>
+    </message>
+    <message>
+        <source>Add layer above</source>
+        <translation>Adicionar camada acima</translation>
+    </message>
+    <message>
+        <source>Add layer below</source>
+        <translation>Adicionar camada abaixo</translation>
+    </message>
+    <message>
+        <source>Previous layer</source>
+        <translation>Camada anterior</translation>
+    </message>
+</context>
+<context>
     <name>LayoutSerializer</name>
     <message>
         <source>An item has a missing or out-of-range position.</source>
@@ -322,86 +441,6 @@ Marcadores: %10</translation>
         <translation>Pokopia - Planejador de Pistas</translation>
     </message>
     <message>
-        <source>Pokopia</source>
-        <translation>Pokopia</translation>
-    </message>
-    <message>
-        <source>❚❚</source>
-        <translation>❚❚</translation>
-    </message>
-    <message>
-        <source>▶</source>
-        <translation>▶</translation>
-    </message>
-    <message>
-        <source>■</source>
-        <translation>■</translation>
-    </message>
-    <message>
-        <source>Import MIDI…</source>
-        <translation>Importar MIDI…</translation>
-    </message>
-    <message>
-        <source>Trigger counts</source>
-        <translation>Contagem de disparos</translation>
-    </message>
-    <message>
-        <source>Initial direction</source>
-        <translation>Direção inicial</translation>
-    </message>
-    <message>
-        <source>Map north</source>
-        <translation>Norte do mapa</translation>
-    </message>
-    <message>
-        <source>Speed…</source>
-        <translation>Velocidade…</translation>
-    </message>
-    <message>
-        <source>Previous layer</source>
-        <translation>Camada anterior</translation>
-    </message>
-    <message>
-        <source>Next layer</source>
-        <translation>Próxima camada</translation>
-    </message>
-    <message>
-        <source>Add layer above</source>
-        <translation>Adicionar camada acima</translation>
-    </message>
-    <message>
-        <source>Add layer below</source>
-        <translation>Adicionar camada abaixo</translation>
-    </message>
-    <message>
-        <source>Delete</source>
-        <translation>Excluir</translation>
-    </message>
-    <message>
-        <source>Rotate</source>
-        <translation>Girar</translation>
-    </message>
-    <message>
-        <source>Layer</source>
-        <translation>Camada</translation>
-    </message>
-    <message>
-        <source>%1 / %2</source>
-        <translation>%1 / %2</translation>
-    </message>
-    <message>
-        <source>+ above</source>
-        <translation>+ acima</translation>
-    </message>
-    <message>
-        <source>+ below</source>
-        <translation>+ abaixo</translation>
-    </message>
-    <message>
-        <source>Palette</source>
-        <translation>Paleta</translation>
-    </message>
-    <message>
         <source>Pokopia track (*.pktrack.json *.json)</source>
         <translation>Pista Pokopia (*.pktrack.json *.json)</translation>
     </message>
@@ -410,36 +449,20 @@ Marcadores: %10</translation>
         <translation>Pista Pokopia (*.pktrack.json)</translation>
     </message>
     <message>
-        <source>North</source>
-        <translation>Norte</translation>
+        <source>MIDI error</source>
+        <translation>Erro MIDI</translation>
     </message>
     <message>
-        <source>East</source>
-        <translation>Leste</translation>
+        <source>Discard</source>
+        <translation>Descartar</translation>
     </message>
     <message>
-        <source>South</source>
-        <translation>Sul</translation>
+        <source>Keep editing</source>
+        <translation>Continuar editando</translation>
     </message>
     <message>
-        <source>West</source>
-        <translation>Oeste</translation>
-    </message>
-    <message>
-        <source>Speed (ms/tile)</source>
-        <translation>Velocidade (ms/tile)</translation>
-    </message>
-    <message>
-        <source>Warning</source>
-        <translation>Aviso</translation>
-    </message>
-    <message>
-        <source>Open…</source>
-        <translation>Abrir…</translation>
-    </message>
-    <message>
-        <source>Save…</source>
-        <translation>Salvar…</translation>
+        <source>OK</source>
+        <translation>OK</translation>
     </message>
     <message>
         <source>Open layout</source>
@@ -732,10 +755,6 @@ Notas colocadas: %6/%7 · Eventos: %8 · %9 s</translation>
         <translation>Escolher arquivo MIDI…</translation>
     </message>
     <message>
-        <source>%1 · %2 notes · %3</source>
-        <translation>%1 · %2 notas · %3</translation>
-    </message>
-    <message>
         <source>Melody</source>
         <translation>Melodia</translation>
     </message>
@@ -750,10 +769,6 @@ Notas colocadas: %6/%7 · Eventos: %8 · %9 s</translation>
     <message>
         <source>Perc.</source>
         <translation>Perc.</translation>
-    </message>
-    <message>
-        <source>ms/tile</source>
-        <translation>ms/tile</translation>
     </message>
     <message>
         <source>Grid divisor</source>
@@ -776,12 +791,100 @@ Notas colocadas: %6/%7 · Eventos: %8 · %9 s</translation>
         <translation>Máx. notas por step</translation>
     </message>
     <message>
+        <source>File</source>
+        <translation>Arquivo</translation>
+    </message>
+    <message>
+        <source>Tracks</source>
+        <translation>Faixas</translation>
+    </message>
+    <message>
+        <source>Adjust</source>
+        <translation>Ajustes</translation>
+    </message>
+    <message>
+        <source>Generate</source>
+        <translation>Gerar</translation>
+    </message>
+    <message>
+        <source>Song loaded</source>
+        <translation>Música carregada</translation>
+    </message>
+    <message>
+        <source>Turn a song into a track</source>
+        <translation>Transforme uma música em trilho</translation>
+    </message>
+    <message>
+        <source>Choose a MIDI file. The planner lays out the rails, the lasers and the music mats that play it.</source>
+        <translation>Escolha um arquivo MIDI. O app posiciona os trilhos, os lasers e os tapetes musicais que tocam a música.</translation>
+    </message>
+    <message>
+        <source>Choose another file</source>
+        <translation>Escolher outro arquivo</translation>
+    </message>
+    <message>
+        <source>Choose which tracks to use and the part each one plays.</source>
+        <translation>Escolha as faixas a usar e o papel de cada uma.</translation>
+    </message>
+    <message>
+        <source>%1 notes</source>
+        <translation>%1 notas</translation>
+    </message>
+    <message>
+        <source>The suggested values suit most songs.</source>
+        <translation>Os valores sugeridos servem para a maioria das músicas.</translation>
+    </message>
+    <message>
+        <source>Rhythm</source>
+        <translation>Ritmo</translation>
+    </message>
+    <message>
+        <source>Steps per beat. More steps follow fast notes better, but make a longer track.</source>
+        <translation>Steps por batida. Mais steps acompanham melhor notas rápidas, mas alongam o trilho.</translation>
+    </message>
+    <message>
+        <source>Speed (ms/tile)</source>
+        <translation>Velocidade (ms/tile)</translation>
+    </message>
+    <message>
+        <source>Follows the tempo of the song.</source>
+        <translation>Acompanha o andamento da música.</translation>
+    </message>
+    <message>
+        <source>Notes</source>
+        <translation>Notas</translation>
+    </message>
+    <message>
+        <source>In semitones.</source>
+        <translation>Em semitons.</translation>
+    </message>
+    <message>
+        <source>Notes beyond this are dropped.</source>
+        <translation>As notas além disso são descartadas.</translation>
+    </message>
+    <message>
+        <source>Moves notes the mats cannot play by octaves.</source>
+        <translation>Muda de oitava as notas que os tapetes não alcançam.</translation>
+    </message>
+    <message>
+        <source>Keeps the melody and the bass of dense chords.</source>
+        <translation>Mantém a melodia e o baixo dos acordes densos.</translation>
+    </message>
+    <message>
+        <source>Percussion</source>
+        <translation>Percussão</translation>
+    </message>
+    <message>
         <source>Map kick → Big Drum</source>
         <translation>Mapear bumbo → Big Drum</translation>
     </message>
     <message>
         <source>Map snare → Boo Box</source>
         <translation>Mapear caixa → Boo Box</translation>
+    </message>
+    <message>
+        <source>Track shape</source>
+        <translation>Formato do trilho</translation>
     </message>
     <message>
         <source>Geometry</source>
@@ -804,48 +907,56 @@ Notas colocadas: %6/%7 · Eventos: %8 · %9 s</translation>
         <translation>Profundidade de pinwheels</translation>
     </message>
     <message>
+        <source>Generating…</source>
+        <translation>Gerando…</translation>
+    </message>
+    <message>
+        <source>Your track is ready</source>
+        <translation>Seu trilho está pronto</translation>
+    </message>
+    <message>
+        <source>Ready to generate</source>
+        <translation>Tudo pronto para gerar</translation>
+    </message>
+    <message>
+        <source>Apply it to replace the current map. You can still go back and change the settings.</source>
+        <translation>Aplique para substituir o mapa atual. Você ainda pode voltar e mudar os ajustes.</translation>
+    </message>
+    <message>
+        <source>The current map only changes when you apply the result.</source>
+        <translation>O mapa atual só muda quando você aplicar o resultado.</translation>
+    </message>
+    <message>
+        <source>Generated track</source>
+        <translation>Trilho gerado</translation>
+    </message>
+    <message>
         <source>Quantization</source>
         <translation>Quantização</translation>
-    </message>
-    <message>
-        <source>Not quantized yet.</source>
-        <translation>Ainda não quantizado.</translation>
-    </message>
-    <message>
-        <source>Quantize</source>
-        <translation>Quantizar</translation>
-    </message>
-    <message>
-        <source>Generation</source>
-        <translation>Geração</translation>
-    </message>
-    <message>
-        <source>Not generated yet.</source>
-        <translation>Ainda não gerado.</translation>
     </message>
     <message>
         <source>Generate track</source>
         <translation>Gerar pista</translation>
     </message>
     <message>
-        <source>Apply to planner</source>
-        <translation>Aplicar no planner</translation>
-    </message>
-    <message>
         <source>Back</source>
         <translation>Voltar</translation>
-    </message>
-    <message>
-        <source>%1 / 4</source>
-        <translation>%1 / 4</translation>
     </message>
     <message>
         <source>Close</source>
         <translation>Fechar</translation>
     </message>
     <message>
+        <source>Only added when a laser runs out of room. 0 forbids pinwheels.</source>
+        <translation>Só são usados quando falta espaço em um laser. 0 proíbe pinwheels.</translation>
+    </message>
+    <message>
         <source>Next</source>
         <translation>Avançar</translation>
+    </message>
+    <message>
+        <source>Apply to map</source>
+        <translation>Aplicar ao mapa</translation>
     </message>
     <message>
         <source>Open MIDI</source>
@@ -854,10 +965,6 @@ Notas colocadas: %6/%7 · Eventos: %8 · %9 s</translation>
     <message>
         <source>MIDI (*.mid *.midi)</source>
         <translation>MIDI (*.mid *.midi)</translation>
-    </message>
-    <message>
-        <source>MIDI error</source>
-        <translation>Erro MIDI</translation>
     </message>
 </context>
 <context>
@@ -928,6 +1035,85 @@ Notas colocadas: %6/%7 · Eventos: %8 · %9 s</translation>
     <message>
         <source>Could not parse the MIDI file.</source>
         <translation>Não foi possível interpretar o arquivo MIDI.</translation>
+    </message>
+</context>
+<context>
+    <name>PaletteBar</name>
+    <message>
+        <source>Low Do</source>
+        <translation>Dó grave</translation>
+    </message>
+    <message>
+        <source>Re</source>
+        <translation>Ré</translation>
+    </message>
+    <message>
+        <source>Mi</source>
+        <translation>Mi</translation>
+    </message>
+    <message>
+        <source>Fa</source>
+        <translation>Fá</translation>
+    </message>
+    <message>
+        <source>Sol</source>
+        <translation>Sol</translation>
+    </message>
+    <message>
+        <source>La</source>
+        <translation>Lá</translation>
+    </message>
+    <message>
+        <source>Ti</source>
+        <translation>Si</translation>
+    </message>
+    <message>
+        <source>High Do</source>
+        <translation>Dó agudo</translation>
+    </message>
+    <message>
+        <source>Boo box</source>
+        <translation>Boo box</translation>
+    </message>
+    <message>
+        <source>Drum</source>
+        <translation>Drum</translation>
+    </message>
+    <message>
+        <source>Rail</source>
+        <translation>Trilho</translation>
+    </message>
+    <message>
+        <source>Handcar</source>
+        <translation>Handcar</translation>
+    </message>
+    <message>
+        <source>Laser</source>
+        <translation>Laser</translation>
+    </message>
+    <message>
+        <source>Pinwheel</source>
+        <translation>Pinwheel</translation>
+    </message>
+    <message>
+        <source>%1, %2 on the map</source>
+        <translation>%1, %2 no mapa</translation>
+    </message>
+    <message>
+        <source>Select and preview</source>
+        <translation>Selecionar e ouvir</translation>
+    </message>
+    <message>
+        <source>Select</source>
+        <translation>Selecionar</translation>
+    </message>
+    <message>
+        <source>Select several items</source>
+        <translation>Selecionar vários itens</translation>
+    </message>
+    <message>
+        <source>Area</source>
+        <translation>Área</translation>
     </message>
 </context>
 <context>
@@ -1069,6 +1255,14 @@ Notas colocadas: %6/%7 · Eventos: %8 · %9 s</translation>
         </translation>
     </message>
     <message>
+        <source>Edit undone.</source>
+        <translation>Edição desfeita.</translation>
+    </message>
+    <message>
+        <source>Edit redone.</source>
+        <translation>Edição refeita.</translation>
+    </message>
+    <message>
         <source>Playing.</source>
         <translation>Reproduzindo.</translation>
     </message>
@@ -1111,6 +1305,21 @@ Notas colocadas: %6/%7 · Eventos: %8 · %9 s</translation>
     <message>
         <source>Layout saved.</source>
         <translation>Layout salvo.</translation>
+    </message>
+</context>
+<context>
+    <name>PlaybackControls</name>
+    <message>
+        <source>Stop</source>
+        <translation>Parar</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>Pausar</translation>
+    </message>
+    <message>
+        <source>Play</source>
+        <translation>Reproduzir</translation>
     </message>
 </context>
 <context>
@@ -1329,6 +1538,29 @@ Ornamentos removidos: %9 | Pedal/trêmulo fundido: %10 | Steps acima do teto (%1
     </message>
 </context>
 <context>
+    <name>SelectionBar</name>
+    <message>
+        <source>Rotate</source>
+        <translation>Girar</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Copiar</translation>
+    </message>
+    <message>
+        <source>Cut</source>
+        <translation>Recortar</translation>
+    </message>
+    <message>
+        <source>Paste</source>
+        <translation>Colar</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Excluir</translation>
+    </message>
+</context>
+<context>
     <name>SettingsPage</name>
     <message>
         <source>Track settings</source>
@@ -1469,6 +1701,72 @@ Ornamentos removidos: %9 | Pedal/trêmulo fundido: %10 | Steps acima do teto (%1
     <message>
         <source>suggested · BPM %1 · %2 ms/tile</source>
         <translation>sugerida · BPM %1 · %2 ms/tile</translation>
+    </message>
+</context>
+<context>
+    <name>SettingsSheet</name>
+    <message>
+        <source>North</source>
+        <translation>Norte</translation>
+    </message>
+    <message>
+        <source>East</source>
+        <translation>Leste</translation>
+    </message>
+    <message>
+        <source>South</source>
+        <translation>Sul</translation>
+    </message>
+    <message>
+        <source>West</source>
+        <translation>Oeste</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>Ajustes</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Fechar</translation>
+    </message>
+    <message>
+        <source>Speed (ms/tile)</source>
+        <translation>Velocidade (ms/tile)</translation>
+    </message>
+    <message>
+        <source>About %1 tiles per second.</source>
+        <translation>Cerca de %1 tiles por segundo.</translation>
+    </message>
+    <message>
+        <source>Initial direction</source>
+        <translation>Direção inicial</translation>
+    </message>
+    <message>
+        <source>Where the handcar heads when playback starts.</source>
+        <translation>Para onde o handcar segue ao iniciar a reprodução.</translation>
+    </message>
+    <message>
+        <source>Map north</source>
+        <translation>Norte do mapa</translation>
+    </message>
+    <message>
+        <source>Music mats turn along, so they keep their notes.</source>
+        <translation>Os tapetes musicais giram junto e mantêm suas notas.</translation>
+    </message>
+    <message>
+        <source>Trigger counts</source>
+        <translation>Contagem de disparos</translation>
+    </message>
+    <message>
+        <source>Shows on each sound item how many lasers play it.</source>
+        <translation>Mostra em cada item sonoro quantos lasers o acionam.</translation>
+    </message>
+</context>
+<context>
+    <name>StepIndicator</name>
+    <message>
+        <source>Step %1 of %2: %3</source>
+        <translation>Etapa %1 de %2: %3</translation>
     </message>
 </context>
 <context>

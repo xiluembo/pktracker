@@ -11,20 +11,13 @@ namespace LayoutSimulation {
 
 namespace {
 
-quint64 stateKey(const LayerCell& current, const std::optional<LayerCell>& previous)
+// Where the cart is and where it came from. The first step has no previous cell,
+// marked by a layer that no real cell has.
+using CartState = std::pair<LayerCell, LayerCell>;
+
+CartState cartState(const LayerCell& current, const std::optional<LayerCell>& previous)
 {
-    auto pack = [](const LayerCell& cell) -> quint64 {
-        const quint64 x = static_cast<quint64>(static_cast<quint32>(cell.cell.x() + 0x8000));
-        const quint64 y = static_cast<quint64>(static_cast<quint32>(cell.cell.y() + 0x8000));
-        const quint64 layer = static_cast<quint64>(static_cast<quint32>(cell.layer));
-        return (x & 0xFFFF) | ((y & 0xFFFF) << 16) | ((layer & 0xFF) << 32);
-    };
-    quint64 key = pack(current);
-    if (previous.has_value()) {
-        key ^= pack(*previous) << 20;
-        key |= quint64(1) << 62;
-    }
-    return key;
+    return {current, previous.value_or(LayerCell{QPoint(), -1})};
 }
 
 void fireLaser(
@@ -183,10 +176,10 @@ Result run(const GridModel& model, Direction initialDirection, int maxSteps)
     LayerCell current = *model.firstHandcarCell();
     std::optional<LayerCell> previous;
     QVector<int> activeLaserIds;
-    QSet<quint64> visitedStates;
+    QSet<CartState> visitedStates;
 
     result.cartCells.push_back(current);
-    visitedStates.insert(stateKey(current, previous));
+    visitedStates.insert(cartState(current, previous));
 
     int step = -1;
     auto record = [&](const Item& item) {
@@ -201,7 +194,7 @@ Result run(const GridModel& model, Direction initialDirection, int maxSteps)
             result.endedAtDeadEnd = true;
             return result;
         }
-        const quint64 key = stateKey(*next, current);
+        const CartState key = cartState(*next, current);
         if (visitedStates.contains(key)) {
             result.loopClosed = true;
             return result;

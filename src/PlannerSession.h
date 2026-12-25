@@ -29,6 +29,10 @@ class PlannerSession : public QObject {
     Q_PROPERTY(bool canPlay READ canPlay NOTIFY playAvailabilityChanged)
     Q_PROPERTY(bool hasSelection READ hasSelection NOTIFY selectionChanged)
     Q_PROPERTY(bool hasClipboard READ hasClipboard NOTIFY clipboardChanged)
+    Q_PROPERTY(bool canUndo READ canUndo NOTIFY historyChanged)
+    Q_PROPERTY(bool canRedo READ canRedo NOTIFY historyChanged)
+    Q_PROPERTY(bool empty READ isEmpty NOTIFY paletteCountsChanged)
+    Q_PROPERTY(bool hasHeadOnLasers READ hasHeadOnLasers NOTIFY headOnLasersChanged)
     Q_PROPERTY(bool dirty READ isDirty NOTIFY dirtyChanged)
     Q_PROPERTY(bool triggerOverlayVisible READ triggerOverlayVisible WRITE setTriggerOverlayVisible NOTIFY triggerOverlayChanged)
     Q_PROPERTY(QString statusMessage READ statusMessage NOTIFY statusMessageChanged)
@@ -61,6 +65,10 @@ public:
     bool canPlay() const;
     bool hasSelection() const;
     bool hasClipboard() const;
+    bool canUndo() const;
+    bool canRedo() const;
+    bool isEmpty() const;
+    bool hasHeadOnLasers() const;
     bool isDirty() const;
     bool triggerOverlayVisible() const;
     void setTriggerOverlayVisible(bool visible);
@@ -93,6 +101,11 @@ public:
     Q_INVOKABLE void cutSelection();
     Q_INVOKABLE void copySelection();
     Q_INVOKABLE void pasteClipboard();
+    Q_INVOKABLE void undo();
+    Q_INVOKABLE void redo();
+    // Edits made between these two calls (e.g. one drag) undo as a single step.
+    void beginEditGroup();
+    void endEditGroup();
     Q_INVOKABLE void play();
     Q_INVOKABLE void pause();
     Q_INVOKABLE void stop();
@@ -119,6 +132,9 @@ signals:
     void playAvailabilityChanged();
     void selectionChanged();
     void clipboardChanged();
+    void layoutReplaced(); // a whole new map was installed
+    void historyChanged();
+    void headOnLasersChanged();
     void dirtyChanged();
     void triggerOverlayChanged();
     void statusMessageChanged();
@@ -129,6 +145,20 @@ signals:
     void errorOccurred(const QString& title, const QString& message);
 
 private:
+    // What undo and redo bring back. Speed and initial direction are settings,
+    // not edits, and stay as they are.
+    struct EditState {
+        GridModel model;
+        int currentLayer = 0;
+        int maxLayer = 0;
+        Direction mapNorth = Direction::North;
+    };
+    EditState captureState() const;
+    void restoreState(const EditState& state);
+    void recordEdit(const EditState& before);
+    void clearHistory();
+    // The states kept for undo no longer match the saved file.
+    void markHistoryModified();
     void setStatus(const QString& message);
     void updatePlayAvailability();
     void updateHeadOnLaserWarnings();
@@ -150,6 +180,11 @@ private:
     MapRenderer m_renderer;
     AudioEngine m_audio;
     MapRenderState m_renderState;
+
+    QVector<EditState> m_undoStack;
+    QVector<EditState> m_redoStack;
+    bool m_editGroupOpen = false;
+    bool m_editGroupRecorded = false;
 
     std::optional<ItemKind> m_currentTool;
     int m_currentLayer = 0;
