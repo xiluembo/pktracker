@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Push X! <pushx.br@gmail.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 # Does not use the org.kde.Platform runtime: Qt 6.12 ships inside the bundle,
 # copied from the AppDir assembled by linuxdeploy (see build-appimage.sh).
 app-id: io.github.xiluembo.Railtune
@@ -24,6 +27,9 @@ modules:
       - cp -a desktop/usr/lib/. mobile/usr/lib/. /app/lib/
       - cp -a desktop/usr/plugins/. mobile/usr/plugins/. /app/plugins/
       - cp -a mobile/usr/qml/. /app/qml/
+      # Copyright files of the system libraries, collected by linuxdeploy.
+      - mkdir -p /app/share/doc
+      - cp -a desktop/usr/share/doc/. mobile/usr/share/doc/. /app/share/doc/
       - printf '[Paths]\nPrefix = ..\n' > /app/bin/qt.conf
       - install -Dm644 -t /app/share/applications linux/*.desktop
       - for f in icons/hicolor/*/apps/*.png; do install -Dm644 "$f" "/app/share/$f"; done
