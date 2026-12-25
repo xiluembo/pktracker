@@ -1,5 +1,5 @@
 import QtQuick
-import PokopiaMobile
+import RailtuneUi
 
 // What can be done with the selected items or with what was copied.
 FloatingPanel {

@@ -16,7 +16,7 @@
 
     <application
         android:name="org.qtproject.qt.android.bindings.QtApplication"
-        android:label="Pokopia Track Planner"
+        android:label="Railtune"
         android:icon="@mipmap/ic_launcher"
         android:hardwareAccelerated="true"
         android:requestLegacyExternalStorage="false"
@@ -36,7 +36,7 @@
 
             <meta-data
                 android:name="android.app.lib_name"
-                android:value="PokopiaTrackPlanner" />
+                android:value="Railtune" />
         </activity>
     </application>
 </manifest>

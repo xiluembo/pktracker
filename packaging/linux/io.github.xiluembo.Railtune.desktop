@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Railtune
+Comment=Plan musical tracks
+Exec=Railtune
+Icon=io.github.xiluembo.Railtune
+Categories=AudioVideo;Audio;
+Terminal=false

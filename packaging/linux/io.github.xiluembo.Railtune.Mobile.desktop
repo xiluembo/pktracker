@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Pokopia Track Planner
+Name=Railtune (Mobile UI)
 Comment=Plan musical tracks
-Exec=PokopiaTrackPlanner
-Icon=io.github.xiluembo.PokopiaTrackPlanner
+Exec=RailtuneMobile
+Icon=io.github.xiluembo.Railtune
 Categories=AudioVideo;Audio;
 Terminal=false

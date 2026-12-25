@@ -66,7 +66,7 @@ QString formatSeconds(double ms)
 MidiImportWizard::MidiImportWizard(QWidget* parent)
     : QWizard(parent)
 {
-    setWindowTitle(tr("Pokopia MIDI Import Wizard"));
+    setWindowTitle(tr("Railtune MIDI Import Wizard"));
     setWizardStyle(QWizard::ModernStyle);
     resize(980, 720);
 
@@ -1015,7 +1015,7 @@ QString PreviewPage::saveToFile()
         suggested.isEmpty() ? QStringLiteral("track.pktrack.json") : suggested);
 #else
     const QString path = QFileDialog::getSaveFileName(
-        this, tr("Save track"), suggested, tr("Pokopia track (*.pktrack.json);;JSON (*.json)"));
+        this, tr("Save track"), suggested, tr("Music track layout (*.pktrack.json);;JSON (*.json)"));
 #endif
     if (path.isEmpty()) {
         return QString();

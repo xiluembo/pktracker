@@ -83,7 +83,7 @@ bool layoutFromJson(const QJsonObject& root, TrackLayout* layout, QString* error
 {
     if (root.value("format").toString() != "pktracks-layout") {
         if (error) {
-            *error = QCoreApplication::translate("LayoutSerializer", "This file is not a Pokopia track layout.");
+            *error = QCoreApplication::translate("LayoutSerializer", "This file is not a valid track layout.");
         }
         return false;
     }

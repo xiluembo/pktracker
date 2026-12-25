@@ -35,7 +35,7 @@ MainWindow::MainWindow()
     : m_session(this)
     , m_canvas(new GridCanvas(&m_session.model(), this))
 {
-    setWindowTitle(tr("Pokopia Music Track Planner"));
+    setWindowTitle(tr("Railtune – Music Track Planner"));
     resize(1100, 760);
 
     m_scrollArea = new QScrollArea(this);
@@ -503,7 +503,7 @@ bool MainWindow::exportLayout()
     const QString path = WebFiles::temporaryPath(QStringLiteral("track.pktrack.json"));
     return m_session.saveLayoutToPath(path) && WebFiles::download(path);
 #else
-    const QString path = QFileDialog::getSaveFileName(this, tr("Save Layout"), QString(), tr("Pokopia track (*.pktrack.json);;JSON (*.json)"));
+    const QString path = QFileDialog::getSaveFileName(this, tr("Save Layout"), QString(), tr("Music track layout (*.pktrack.json);;JSON (*.json)"));
     if (path.isEmpty()) {
         return false;
     }
@@ -593,11 +593,11 @@ void MainWindow::importLayout()
     }
 
 #ifdef Q_OS_WASM
-    WebFiles::open(tr("Pokopia track (*.pktrack.json);;JSON (*.json)"), [this](const QString& path) {
+    WebFiles::open(tr("Music track layout (*.pktrack.json);;JSON (*.json)"), [this](const QString& path) {
         m_session.loadLayoutFromPath(path);
     });
 #else
-    const QString path = QFileDialog::getOpenFileName(this, tr("Open Layout"), QString(), tr("Pokopia track (*.pktrack.json);;JSON (*.json)"));
+    const QString path = QFileDialog::getOpenFileName(this, tr("Open Layout"), QString(), tr("Music track layout (*.pktrack.json);;JSON (*.json)"));
     if (path.isEmpty()) {
         return;
     }

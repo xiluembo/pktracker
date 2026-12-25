@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls
-import PokopiaMobile
+import RailtuneUi
 
 // Moves between layers; the number opens the menu that adds one.
 FloatingPanel {

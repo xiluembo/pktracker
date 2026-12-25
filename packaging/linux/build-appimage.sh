@@ -8,7 +8,7 @@ tools=$(realpath "$2")
 mkdir -p "$3"
 out=$(realpath "$3")
 root=$(realpath "$(dirname "$0")/../..")
-id=io.github.xiluembo.PokopiaTrackPlanner
+id=io.github.xiluembo.Railtune
 
 export QMAKE="${QMAKE:-$(command -v qmake)}"
 export LD_LIBRARY_PATH="$("$QMAKE" -query QT_INSTALL_LIBS)${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
@@ -26,7 +26,7 @@ build() {
     done
     (
         cd "$out"
-        LDAI_OUTPUT="PokopiaTrackPlanner-$label-x86_64.AppImage" \
+        LDAI_OUTPUT="Railtune-$label-x86_64.AppImage" \
         "$tools/linuxdeploy-x86_64.AppImage" \
             --appdir "$appdir" \
             "${args[@]}" \
@@ -37,5 +37,5 @@ build() {
     )
 }
 
-build "" Desktop PokopiaTrackPlanner
-QML_SOURCES_PATHS="$root/src/mobile/qml" build .Mobile Mobile PokopiaTrackPlannerMobile
+build "" Desktop Railtune
+QML_SOURCES_PATHS="$root/src/mobile/qml" build .Mobile Mobile RailtuneMobile

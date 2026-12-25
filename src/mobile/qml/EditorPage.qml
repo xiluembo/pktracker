@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.Material
 import QtQuick.Layouts
-import PokopiaMobile
+import RailtuneUi
 
 Page {
     id: page
@@ -42,7 +42,7 @@ Page {
             spacing: 0
 
             Label {
-                text: qsTr("Pokopia")
+                text: qsTr("Railtune")
                 font.pixelSize: Theme.titleSize
                 font.weight: Font.DemiBold
                 color: Theme.text

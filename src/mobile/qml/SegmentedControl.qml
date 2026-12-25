@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import PokopiaMobile
+import RailtuneUi
 
 // One choice among a few, all visible at once.
 Rectangle {

@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.Material
-import PokopiaMobile
+import RailtuneUi
 
 Dialog {
     id: dialog

@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls
-import PokopiaMobile
+import RailtuneUi
 
 MenuItem {
     id: control
