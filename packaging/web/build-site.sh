@@ -20,12 +20,14 @@ add_app() {
     mkdir -p "$dir"
     cp "$build/$target.js" "$build/$target.wasm" "$build/qtloader.js" "$dir/"
     # Qt's generated page, plus the icon and the cross-origin isolation script,
-    # with the app's logo instead of Qt's on the loading screen.
+    # with the app's logo and name instead of Qt's on the loading screen.
     sed -e 's|<img src="qtlogo.svg" width="320" height="200"|<img src="../icon.svg" alt="" width="160" height="160"|' \
+        -e "s|<strong>Qt for WebAssembly: $target</strong>|<strong>Railtune</strong>|" \
         -e 's|</head>|<link rel="icon" type="image/svg+xml" href="../icon.svg">\n<script src="../coi-sw.js"></script>\n</head>|' \
         "$build/$target.html" > "$dir/index.html"
     grep -q coi-sw.js "$dir/index.html"
     grep -q '<img src="../icon.svg"' "$dir/index.html"
+    grep -q '<strong>Railtune</strong>' "$dir/index.html"
 }
 
 add_app desktop Railtune
