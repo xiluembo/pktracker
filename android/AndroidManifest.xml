@@ -1,4 +1,8 @@
 <?xml version="1.0"?>
+<!--
+  Copyright (C) 2026 Push X! <pushx.br@gmail.com>
+  SPDX-License-Identifier: GPL-3.0-or-later
+-->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.pktracks.planner"
     android:versionCode="1"

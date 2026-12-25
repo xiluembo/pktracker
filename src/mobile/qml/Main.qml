@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Push X! <pushx.br@gmail.com>
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.Material
@@ -60,6 +63,32 @@ ApplicationWindow {
             onOpenRequested: root.openLayout()
             onSaveRequested: pktracksIsWeb ? webFiles.saveLayout() : saveLayoutDialog.open()
             onMidiRequested: stack.push(midiPage)
+            onAboutRequested: stack.push(aboutPage)
+            onThirdPartyRequested: stack.push(thirdPartyPage)
+        }
+    }
+
+    Component {
+        id: aboutPage
+        AboutPage {
+            onCloseRequested: stack.pop()
+            onLicenseRequested: (title, licenseFile) => stack.push(licensePage, { title: title, licenseFile: licenseFile })
+            onThirdPartyRequested: stack.push(thirdPartyPage)
+        }
+    }
+
+    Component {
+        id: thirdPartyPage
+        ThirdPartyPage {
+            onCloseRequested: stack.pop()
+            onLicenseRequested: (title, licenseFile) => stack.push(licensePage, { title: title, licenseFile: licenseFile })
+        }
+    }
+
+    Component {
+        id: licensePage
+        LicensePage {
+            onCloseRequested: stack.pop()
         }
     }
 

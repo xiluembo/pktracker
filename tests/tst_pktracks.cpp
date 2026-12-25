@@ -1,3 +1,7 @@
+// Copyright (C) 2026 Push X! <pushx.br@gmail.com>
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "AboutInfo.h"
 #include "GridModel.h"
 #include "LayoutSerializer.h"
 #include "LayoutSimulator.h"
@@ -59,6 +63,8 @@ class TestPktracks : public QObject {
     Q_OBJECT
 
 private slots:
+    void aboutInfoHasEveryLicenseText();
+    void licenseParagraphsJoinWrappedLines();
     void midiMapCoversPlayableRange();
     void foldKeepsRange();
     void foldPreservesPhraseContour();
@@ -1682,6 +1688,29 @@ void TestPktracks::playbackHotPathKeepsPace()
                             .arg(targetSteps)
                             .arg(budgetMs)
                             .arg(sounds)));
+}
+
+void TestPktracks::aboutInfoHasEveryLicenseText()
+{
+    QVERIFY(!AboutInfo::version().isEmpty());
+    QVERIFY(AboutInfo::licenseText(AboutInfo::licenseFile()).contains(QLatin1String("GNU GENERAL PUBLIC LICENSE")));
+
+    const QList<ThirdPartyComponent> components = AboutInfo::components();
+    QVERIFY(!components.isEmpty());
+    for (const ThirdPartyComponent& component : components) {
+        QVERIFY2(!component.license.isEmpty(), qPrintable(component.name));
+        QVERIFY2(!AboutInfo::licenseText(component.licenseFile).isEmpty(), qPrintable(component.name));
+    }
+}
+
+void TestPktracks::licenseParagraphsJoinWrappedLines()
+{
+    const QStringList paragraphs = AboutInfo::licenseParagraphs(QStringLiteral("midifile.txt"));
+    QCOMPARE(paragraphs.value(0),
+             QStringLiteral("Copyright (c) 1999-2018, Craig Stuart Sapp\nAll rights reserved."));
+    QCOMPARE(paragraphs.value(1),
+             QStringLiteral("Redistribution and use in source and binary forms, with or without modification, "
+                            "are permitted provided that the following conditions are met:"));
 }
 
 QTEST_MAIN(TestPktracks)

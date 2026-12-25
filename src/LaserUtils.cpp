@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Push X! <pushx.br@gmail.com>
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 #include "LaserUtils.h"
 
 QVector<LayerCell> laserBeamCells(const Item& laser)

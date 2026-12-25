@@ -1,3 +1,7 @@
+// Copyright (C) 2026 Push X! <pushx.br@gmail.com>
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "AboutInfo.h"
 #include "ItemIcon.h"
 #include "MidiImportController.h"
 
@@ -13,6 +17,7 @@ class TestMobileQml : public QObject {
 
 private slots:
     void gridDivisorControlFollowsTheController();
+    void aboutPagesLoad();
 };
 
 namespace {
@@ -80,6 +85,45 @@ void TestMobileQml::gridDivisorControlFollowsTheController()
     QVERIFY(controller.loadMidi(path));
     QVERIFY(controller.gridDivisor() != defaultDivisor);
     QTRY_COMPARE(shownDivisor(), controller.gridDivisor());
+}
+
+void TestMobileQml::aboutPagesLoad()
+{
+    QTemporaryDir dir;
+    QVERIFY(makeModule(dir.path()));
+
+    AboutInfo aboutInfo;
+    QQmlEngine engine;
+    engine.addImportPath(dir.path());
+    engine.rootContext()->setContextProperty(QStringLiteral("aboutInfo"), &aboutInfo);
+    const auto create = [&](const char* file, const QVariantMap& properties = {}) {
+        QQmlComponent component(&engine, QUrl::fromLocalFile(
+            dir.filePath(QLatin1String("RailtuneUi/") + QLatin1String(file))));
+        QObject* page = component.createWithInitialProperties(properties);
+        if (!page) {
+            qWarning().noquote() << component.errorString();
+        }
+        return page;
+    };
+    QSignalSpy warnings(&engine, &QQmlEngine::warnings);
+
+    const QScopedPointer<QObject> about(create("AboutPage.qml"));
+    QVERIFY(about);
+
+    const QScopedPointer<QObject> thirdParty(create("ThirdPartyPage.qml"));
+    QVERIFY(thirdParty);
+    auto* components = thirdParty->findChild<QObject*>(QStringLiteral("componentList"));
+    QVERIFY(components);
+    QCOMPARE(components->property("count").toInt(), int(AboutInfo::components().size()));
+
+    const QScopedPointer<QObject> license(
+        create("LicensePage.qml", {{QStringLiteral("licenseFile"), AboutInfo::licenseFile()}}));
+    QVERIFY(license);
+    auto* text = license->findChild<QObject*>(QStringLiteral("licenseView"));
+    QVERIFY(text);
+    QVERIFY(text->property("count").toInt() > 0);
+
+    QCOMPARE(warnings.count(), 0);
 }
 
 QTEST_MAIN(TestMobileQml)

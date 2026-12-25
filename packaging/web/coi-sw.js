@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Push X! <pushx.br@gmail.com>
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Cross-origin isolation for static hosts that cannot send response headers
 // (GitHub Pages). The multi-threaded WebAssembly build needs SharedArrayBuffer,
 // which browsers only expose to pages served with COOP and COEP. This file is

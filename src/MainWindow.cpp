@@ -1,5 +1,9 @@
+// Copyright (C) 2026 Push X! <pushx.br@gmail.com>
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 #include "MainWindow.h"
 
+#include "AboutDialogs.h"
 #include "AppConstants.h"
 #include "BusyProgress.h"
 #include "wizard/MidiImportWizard.h"
@@ -183,6 +187,21 @@ void MainWindow::createMenus()
     m_triggerCountOverlayAction->setCheckable(true);
     connect(m_triggerCountOverlayAction, &QAction::toggled, this, [this](bool checked) {
         m_session.setTriggerOverlayVisible(checked);
+    });
+
+    QMenu* helpMenu = menuBar()->addMenu(tr("Help"));
+    QAction* aboutAction = helpMenu->addAction(tr("About Railtune"));
+    aboutAction->setObjectName(QStringLiteral("aboutAction"));
+    aboutAction->setMenuRole(QAction::AboutRole);
+    connect(aboutAction, &QAction::triggered, this, [this]() {
+        showAboutDialog(this);
+    });
+
+    QAction* thirdPartyAction = helpMenu->addAction(tr("Third-Party Software"));
+    thirdPartyAction->setObjectName(QStringLiteral("thirdPartyAction"));
+    thirdPartyAction->setMenuRole(QAction::NoRole);
+    connect(thirdPartyAction, &QAction::triggered, this, [this]() {
+        showThirdPartyDialog(this);
     });
 }
 

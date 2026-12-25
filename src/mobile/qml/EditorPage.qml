@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Push X! <pushx.br@gmail.com>
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.Material
@@ -10,6 +13,8 @@ Page {
     signal openRequested()
     signal saveRequested()
     signal midiRequested()
+    signal aboutRequested()
+    signal thirdPartyRequested()
 
     // Dragging selects an area instead of moving the map or an item.
     property bool areaMode: false
@@ -84,6 +89,7 @@ Page {
                     id: menu
                     y: parent.height
                     x: parent.width - width
+                    width: 240 // items do not widen the menu
                     AppMenuItem {
                         text: qsTr("Open…")
                         glyph: "open"
@@ -104,6 +110,17 @@ Page {
                         text: qsTr("Settings")
                         glyph: "settings"
                         onTriggered: settings.open()
+                    }
+                    MenuSeparator {}
+                    AppMenuItem {
+                        text: qsTr("About Railtune")
+                        glyph: "info"
+                        onTriggered: page.aboutRequested()
+                    }
+                    AppMenuItem {
+                        text: qsTr("Third-party software")
+                        glyph: "code"
+                        onTriggered: page.thirdPartyRequested()
                     }
                 }
             }
