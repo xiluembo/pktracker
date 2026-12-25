@@ -347,6 +347,17 @@ jobs:
             echo "QT_ANDROID_KEYSTORE_KEY_PASS=$KEY_PASS"
           } >> "$GITHUB_ENV"
 
+      # Gradle downloads its plugin and libraries from Maven Central, which
+      # sometimes answers 429 (Too Many Requests) to the shared runners.
+      - name: Cache Gradle downloads
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-android-qt${{ env.QT_VERSION }}
+          restore-keys: gradle-android-
+
       - name: Build APK
         run: |
           # The armv7 kit is extracted without the executable bit on its scripts.
@@ -356,7 +367,13 @@ jobs:
             -DANDROID_SDK_ROOT="$ANDROID_HOME" \
             -DANDROID_NDK_ROOT="$ANDROID_NDK_ROOT" \
             -DQT_ANDROID_SIGN_APK=ON
-          cmake --build build --target apk --parallel
+          # Retried because of those downloads, needed while the cache is cold.
+          # What is already compiled is not built again.
+          for attempt in 1 2 3; do
+            cmake --build build --target apk --parallel && break
+            test "$attempt" -lt 3 || exit 1
+            sleep $((attempt * 60))
+          done
           apk=$(find build -path '*outputs/apk/*' -name '*-signed.apk' | head -n1)
           test -n "$apk" || apk=$(find build -path '*outputs/apk/release/*.apk' ! -name '*unsigned*' | head -n1)
           "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n1)/apksigner" verify "$apk"
