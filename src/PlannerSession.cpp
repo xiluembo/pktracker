@@ -18,6 +18,8 @@
 
 namespace {
 
+constexpr int kMaxUndoSteps = 50;
+
 QRect inclusiveCellRect(const QPoint& a, const QPoint& b)
 {
     return QRect(
@@ -93,6 +95,7 @@ void PlannerSession::setMsPerTile(int ms)
     m_msPerTile = ms;
     emit msPerTileChanged();
     m_model.setDirty(true);
+    markHistoryModified();
     emit dirtyChanged();
 }
 
@@ -115,6 +118,7 @@ void PlannerSession::setInitialDirection(int rotationQuarters)
     m_initialDirection = direction;
     emit initialDirectionChanged();
     m_model.setDirty(true);
+    markHistoryModified();
     emit dirtyChanged();
     updatePlayAvailability();
 }
@@ -144,6 +148,7 @@ void PlannerSession::setMapNorth(Direction mapNorth, bool remapMusicMats)
         emit mapNorthChanged();
         return;
     }
+    const EditState before = captureState();
     if (remapMusicMats) {
         m_model.remapMusicMatRotationsForMapNorth(m_mapNorth, mapNorth);
     }
@@ -152,6 +157,7 @@ void PlannerSession::setMapNorth(Direction mapNorth, bool remapMusicMats)
     emit mapNorthChanged();
     emit modelChanged();
     m_model.setDirty(true);
+    recordEdit(before);
     emit dirtyChanged();
     updatePlayAvailability();
     setStatus(tr("Map north set to %1. Music mat rotations updated.").arg(directionDisplayName(m_mapNorth)));
@@ -180,6 +186,26 @@ bool PlannerSession::hasSelection() const
 bool PlannerSession::hasClipboard() const
 {
     return m_hasClipboard;
+}
+
+bool PlannerSession::canUndo() const
+{
+    return !m_undoStack.isEmpty();
+}
+
+bool PlannerSession::canRedo() const
+{
+    return !m_redoStack.isEmpty();
+}
+
+bool PlannerSession::isEmpty() const
+{
+    return m_model.items().isEmpty();
+}
+
+bool PlannerSession::hasHeadOnLasers() const
+{
+    return !m_renderState.headOnLaserIds.isEmpty();
 }
 
 bool PlannerSession::isDirty() const
@@ -327,6 +353,7 @@ void PlannerSession::addTopLayer()
         setStatus(tr("Stop playback before adding a layer."));
         return;
     }
+    recordEdit(captureState());
     ++m_maxLayer;
     emit layerChanged();
     setCurrentLayer(m_maxLayer);
@@ -339,6 +366,7 @@ void PlannerSession::addBottomLayer()
         setStatus(tr("Stop playback before adding a layer."));
         return;
     }
+    recordEdit(captureState());
     m_model.shiftLayersUp(0);
     ++m_maxLayer;
     // A paused cart must move up with the track it is on.
@@ -374,7 +402,9 @@ void PlannerSession::handleCellClicked(const QPoint& cell, std::optional<ItemKin
         int newId = 0;
         QString reason;
         const int placementRotation = isMusicMat(*tool) ? directionToRotation(m_mapNorth) : 0;
+        const EditState before = captureState();
         if (m_model.addItem(*tool, cell, m_currentLayer, placementRotation, &newId, &reason)) {
+            recordEdit(before);
             setSelectedItem(newId);
             emit geometryChanged();
             emit modelChanged();
@@ -446,11 +476,15 @@ bool PlannerSession::handleItemDragged(int itemId, const QPoint& targetAnchor)
     QVector<int> movingIds = m_selectedItemIds.contains(itemId) ? m_selectedItemIds : QVector<int>{itemId};
     const QPoint delta = targetAnchor - draggedItem->anchor;
     QString reason;
+    const EditState before = captureState();
     if (!m_model.moveItems(movingIds, delta, &reason)) {
         if (!reason.isEmpty()) {
             setStatus(reason);
         }
         return false;
+    }
+    if (!delta.isNull()) {
+        recordEdit(before);
     }
 
     setSelectedItems(movingIds);
@@ -558,7 +592,9 @@ void PlannerSession::deleteSelected()
         return;
     }
     const int deletedCount = m_selectedItemIds.size();
+    const EditState before = captureState();
     if (m_model.removeItems(m_selectedItemIds)) {
+        recordEdit(before);
         setSelectedItems({});
         m_selectionAnchorCell.reset();
         emit geometryChanged();
@@ -581,10 +617,12 @@ void PlannerSession::rotateSelected()
         return;
     }
     QString reason;
+    const EditState before = captureState();
     if (!m_model.rotateItem(m_selectedItemId, &reason)) {
         setStatus(reason);
         return;
     }
+    recordEdit(before);
     emit geometryChanged();
     emit modelChanged();
     emit dirtyChanged();
@@ -682,6 +720,7 @@ void PlannerSession::pasteClipboard()
         return;
     }
 
+    recordEdit(captureState());
     m_model = nextModel;
     m_renderer.setModel(&m_model);
     setSelectedItems(newIds);
@@ -692,6 +731,108 @@ void PlannerSession::pasteClipboard()
     emit dirtyChanged();
     updatePlayAvailability();
     setStatus(tr("%n item(s) pasted.", nullptr, newIds.size()));
+}
+
+PlannerSession::EditState PlannerSession::captureState() const
+{
+    return {m_model, m_currentLayer, m_maxLayer, m_mapNorth};
+}
+
+void PlannerSession::recordEdit(const EditState& before)
+{
+    if (m_editGroupOpen) {
+        if (m_editGroupRecorded) {
+            return;
+        }
+        m_editGroupRecorded = true;
+    }
+    if (m_undoStack.size() >= kMaxUndoSteps) {
+        m_undoStack.removeFirst();
+    }
+    m_undoStack.push_back(before);
+    m_redoStack.clear();
+    emit historyChanged();
+}
+
+void PlannerSession::clearHistory()
+{
+    m_undoStack.clear();
+    m_redoStack.clear();
+    m_editGroupOpen = false;
+    m_editGroupRecorded = false;
+    emit historyChanged();
+}
+
+void PlannerSession::markHistoryModified()
+{
+    for (QVector<EditState>* stack : {&m_undoStack, &m_redoStack}) {
+        for (EditState& state : *stack) {
+            state.model.setDirty(true);
+        }
+    }
+}
+
+void PlannerSession::beginEditGroup()
+{
+    m_editGroupOpen = true;
+    m_editGroupRecorded = false;
+}
+
+void PlannerSession::endEditGroup()
+{
+    m_editGroupOpen = false;
+    m_editGroupRecorded = false;
+}
+
+void PlannerSession::restoreState(const EditState& state)
+{
+    if (isPaused()) {
+        stop(); // the track under the cart may no longer exist
+    }
+    m_model = state.model;
+    m_maxLayer = state.maxLayer;
+    m_currentLayer = std::min(state.currentLayer, m_maxLayer);
+    m_mapNorth = state.mapNorth;
+    m_renderState.mapNorth = m_mapNorth;
+    m_selectionAnchorCell.reset();
+    setSelectedItems({});
+    emit mapNorthChanged();
+    emit layerChanged();
+    emit geometryChanged();
+    emit modelChanged();
+    emit dirtyChanged();
+    emit historyChanged();
+    updatePlayAvailability();
+}
+
+void PlannerSession::undo()
+{
+    if (m_stepTimer.isActive()) {
+        setStatus(tr("Stop playback before editing."));
+        return;
+    }
+    if (m_undoStack.isEmpty()) {
+        return;
+    }
+    endEditGroup();
+    m_redoStack.push_back(captureState());
+    restoreState(m_undoStack.takeLast());
+    setStatus(tr("Edit undone."));
+}
+
+void PlannerSession::redo()
+{
+    if (m_stepTimer.isActive()) {
+        setStatus(tr("Stop playback before editing."));
+        return;
+    }
+    if (m_redoStack.isEmpty()) {
+        return;
+    }
+    endEditGroup();
+    m_undoStack.push_back(captureState());
+    restoreState(m_redoStack.takeLast());
+    setStatus(tr("Edit redone."));
 }
 
 QRect PlannerSession::selectedItemsBounds() const
@@ -733,6 +874,7 @@ void PlannerSession::updatePlayAvailability()
 void PlannerSession::updateHeadOnLaserWarnings()
 {
     m_renderState.headOnLaserIds = m_model.headOnLaserIds(m_initialDirection);
+    emit headOnLasersChanged();
     emit modelChanged();
 }
 
@@ -954,6 +1096,7 @@ bool PlannerSession::loadTrackLayout(const TrackLayout& layout, QString* error)
 bool PlannerSession::installGridModel(GridModel model, const TrackLayout& layout, bool markDirty)
 {
     stop();
+    clearHistory();
     m_model = std::move(model);
     m_renderer.setModel(&m_model);
     m_model.setDirty(markDirty);
@@ -972,6 +1115,7 @@ bool PlannerSession::installGridModel(GridModel model, const TrackLayout& layout
     emit modelChanged();
     emit dirtyChanged();
     updatePlayAvailability();
+    emit layoutReplaced();
     return true;
 }
 
@@ -1015,6 +1159,7 @@ bool PlannerSession::saveLayoutToPath(const QString& path)
         return false;
     }
     m_model.setDirty(false);
+    markHistoryModified();
     emit dirtyChanged();
     setStatus(tr("Layout saved."));
     return true;
