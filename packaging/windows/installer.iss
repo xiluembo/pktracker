@@ -1,3 +1,6 @@
+; Copyright (C) 2026 Push X! <pushx.br@gmail.com>
+; SPDX-License-Identifier: GPL-3.0-or-later
+
 ; Compiled by CI:
 ;   iscc /DStageDir=<cmake --install prefix> /DOutputDir=<output dir> /DAppVersion=x.y.z /DFlavor=msvc installer.iss
 [Setup]

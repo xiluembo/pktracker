@@ -1,12 +1,18 @@
+// Copyright (C) 2026 Push X! <pushx.br@gmail.com>
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 #include "MainWindow.h"
 
 #include "AppConstants.h"
 
+#include <QtGui/QAction>
 #include <QtTest/QtTest>
 #include <QtWidgets/QAbstractButton>
 #include <QtWidgets/QApplication>
+#include <QtWidgets/QDialog>
 #include <QtWidgets/QListWidget>
 #include <QtWidgets/QMessageBox>
+#include <QtWidgets/QPlainTextEdit>
 #include <QtWidgets/QScrollArea>
 
 class TestMainWindow : public QObject {
@@ -15,6 +21,7 @@ class TestMainWindow : public QObject {
 private slots:
     void closingAsksAboutUnsavedChanges();
     void draggingPastTheEdgeDoesNotRunAway();
+    void helpMenuOpensTheAboutDialogs();
 };
 
 void TestMainWindow::closingAsksAboutUnsavedChanges()
@@ -97,6 +104,37 @@ void TestMainWindow::draggingPastTheEdgeDoesNotRunAway()
 
     // The rail moved one cell, so the map grew by exactly one column.
     QCOMPARE(canvas->size(), sizeBefore + QSize(kCellSize, 0));
+}
+
+void TestMainWindow::helpMenuOpensTheAboutDialogs()
+{
+    MainWindow window;
+    window.show();
+
+    const auto open = [&window](const char* action, const char* dialog) {
+        window.findChild<QAction*>(QLatin1String(action))->trigger();
+        return window.findChild<QDialog*>(QLatin1String(dialog));
+    };
+
+    QPointer<QDialog> about = open("aboutAction", "aboutDialog");
+    QVERIFY(about);
+    QVERIFY(about->isVisible());
+    about->close();
+    QTRY_VERIFY(!about);
+
+    QPointer<QDialog> thirdParty = open("thirdPartyAction", "thirdPartyDialog");
+    QVERIFY(thirdParty);
+    QVERIFY(thirdParty->isVisible());
+    auto* list = thirdParty->findChild<QListWidget*>();
+    auto* license = thirdParty->findChild<QPlainTextEdit*>();
+    QVERIFY(list && list->count() > 0);
+    QVERIFY(license);
+    for (int row = 0; row < list->count(); ++row) {
+        license->clear();
+        list->setCurrentRow(-1);
+        list->setCurrentRow(row);
+        QVERIFY2(!license->toPlainText().isEmpty(), qPrintable(list->item(row)->text()));
+    }
 }
 
 QTEST_MAIN(TestMainWindow)

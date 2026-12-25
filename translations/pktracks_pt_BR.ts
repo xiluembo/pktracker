@@ -2,6 +2,115 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="pt_BR" sourcelanguage="en_US">
 <context>
+    <name>AboutDialogs</name>
+    <message>
+        <source>Source code: %1</source>
+        <translation>Código-fonte: %1</translation>
+    </message>
+    <message>
+        <source>GNU General Public License</source>
+        <translation>Licença Pública Geral GNU (GPL)</translation>
+    </message>
+    <message>
+        <source>About Railtune</source>
+        <translation>Sobre o Railtune</translation>
+    </message>
+    <message>
+        <source>License</source>
+        <translation>Licença</translation>
+    </message>
+    <message>
+        <source>Third-Party Software</source>
+        <translation>Software de terceiros</translation>
+    </message>
+    <message>
+        <source>License: %1</source>
+        <translation>Licença: %1</translation>
+    </message>
+    <message>
+        <source>Railtune is built with the software below.</source>
+        <translation>O Railtune usa os softwares abaixo.</translation>
+    </message>
+</context>
+<context>
+    <name>AboutInfo</name>
+    <message>
+        <source>Plan music tracks for the game Pokémon Pokopia.</source>
+        <translation>Planeje trilhos musicais para o jogo Pokémon Pokopia.</translation>
+    </message>
+    <message>
+        <source>Railtune is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. It comes with ABSOLUTELY NO WARRANTY.</source>
+        <translation>O Railtune é software livre: você pode redistribuí-lo e/ou modificá-lo sob os termos da Licença Pública Geral GNU, publicada pela Free Software Foundation, na versão 3 da licença ou (a seu critério) em qualquer versão posterior. Ele é fornecido SEM NENHUMA GARANTIA.</translation>
+    </message>
+    <message>
+        <source>Unofficial, fan-made tool. Not affiliated with or endorsed by Nintendo, The Pokémon Company or any other rights holder. Pokémon and Pokopia are trademarks of their respective owners.</source>
+        <translation>Ferramenta não oficial, feita por fãs. Sem afiliação nem endosso da Nintendo, da The Pokémon Company ou de qualquer outro detentor de direitos. Pokémon e Pokopia são marcas de seus respectivos proprietários.</translation>
+    </message>
+    <message>
+        <source>Application framework: interface, audio and file access.</source>
+        <translation>Framework do aplicativo: interface, áudio e acesso a arquivos.</translation>
+    </message>
+    <message>
+        <source>Third-party code in Qt</source>
+        <translation>Código de terceiros no Qt</translation>
+    </message>
+    <message>
+        <source>Libraries, fonts and data included in Qt, such as FreeType, HarfBuzz, libpng and PCRE2.</source>
+        <translation>Bibliotecas, fontes e dados incluídos no Qt, como FreeType, HarfBuzz, libpng e PCRE2.</translation>
+    </message>
+    <message>
+        <source>Several authors, listed in the license text</source>
+        <translation>Vários autores, listados no texto da licença</translation>
+    </message>
+    <message>
+        <source>Several licenses</source>
+        <translation>Várias licenças</translation>
+    </message>
+    <message>
+        <source>Reads MIDI files.</source>
+        <translation>Lê arquivos MIDI.</translation>
+    </message>
+    <message>
+        <source>Audio and video library used by Qt Multimedia.</source>
+        <translation>Biblioteca de áudio e vídeo usada pelo Qt Multimedia.</translation>
+    </message>
+    <message>
+        <source>Android support library used by Qt, with its AndroidX and Kotlin dependencies.</source>
+        <translation>Biblioteca de suporte do Android usada pelo Qt, com suas dependências AndroidX e Kotlin.</translation>
+    </message>
+    <message>
+        <source>Runtime of the WebAssembly build, with the musl C library.</source>
+        <translation>Runtime da versão WebAssembly, com a biblioteca C musl.</translation>
+    </message>
+    <message>
+        <source>C++ standard library.</source>
+        <translation>Biblioteca padrão do C++.</translation>
+    </message>
+</context>
+<context>
+    <name>AboutPage</name>
+    <message>
+        <source>About Railtune</source>
+        <translation>Sobre o Railtune</translation>
+    </message>
+    <message>
+        <source>License</source>
+        <translation>Licença</translation>
+    </message>
+    <message>
+        <source>GNU General Public License</source>
+        <translation>Licença Pública Geral GNU (GPL)</translation>
+    </message>
+    <message>
+        <source>Third-party software</source>
+        <translation>Software de terceiros</translation>
+    </message>
+    <message>
+        <source>Source code</source>
+        <translation>Código-fonte</translation>
+    </message>
+</context>
+<context>
     <name>DropReason</name>
     <message>
         <source>unmapped percussion</source>
@@ -93,6 +202,14 @@
     <message>
         <source>Settings</source>
         <translation>Ajustes</translation>
+    </message>
+    <message>
+        <source>About Railtune</source>
+        <translation>Sobre o Railtune</translation>
+    </message>
+    <message>
+        <source>Third-party software</source>
+        <translation>Software de terceiros</translation>
     </message>
     <message>
         <source>Drag to select an area, or tap items one by one.</source>
@@ -530,6 +647,18 @@ Marcadores: %10</translation>
     <message>
         <source>Show Trigger Counts</source>
         <translation>Mostrar contagem de disparos</translation>
+    </message>
+    <message>
+        <source>Help</source>
+        <translation>Ajuda</translation>
+    </message>
+    <message>
+        <source>About Railtune</source>
+        <translation>Sobre o Railtune</translation>
+    </message>
+    <message>
+        <source>Third-Party Software</source>
+        <translation>Software de terceiros</translation>
     </message>
     <message>
         <source>Transport</source>
@@ -1035,6 +1164,13 @@ Notas colocadas: %6/%7 · Eventos: %8 · %9 s</translation>
     <message>
         <source>Could not parse the MIDI file.</source>
         <translation>Não foi possível interpretar o arquivo MIDI.</translation>
+    </message>
+</context>
+<context>
+    <name>PageHeader</name>
+    <message>
+        <source>Back</source>
+        <translation>Voltar</translation>
     </message>
 </context>
 <context>
@@ -1767,6 +1903,25 @@ Ornamentos removidos: %9 | Pedal/trêmulo fundido: %10 | Steps acima do teto (%1
     <message>
         <source>Step %1 of %2: %3</source>
         <translation>Etapa %1 de %2: %3</translation>
+    </message>
+</context>
+<context>
+    <name>ThirdPartyPage</name>
+    <message>
+        <source>Third-party software</source>
+        <translation>Software de terceiros</translation>
+    </message>
+    <message>
+        <source>Railtune is built with the software below.</source>
+        <translation>O Railtune usa os softwares abaixo.</translation>
+    </message>
+    <message>
+        <source>License</source>
+        <translation>Licença</translation>
+    </message>
+    <message>
+        <source>Source code</source>
+        <translation>Código-fonte</translation>
     </message>
 </context>
 <context>

@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Copyright (C) 2026 Push X! <pushx.br@gmail.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
 # Usage: build-appimage.sh <install-prefix> <linuxdeploy-dir> <output-dir>
 # Builds one AppImage for the desktop UI and another for the mobile UI.
 set -euo pipefail

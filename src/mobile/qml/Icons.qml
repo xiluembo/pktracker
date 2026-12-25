@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Push X! <pushx.br@gmail.com>
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 pragma Singleton
 import QtQuick
 
@@ -26,6 +29,8 @@ QtObject {
         open: "M3 18V6A1 1 0 0 1 4 5H9L11 8H20A1 1 0 0 1 21 9V18A1 1 0 0 1 20 19H4A1 1 0 0 1 3 18",
         save: "M12 4V15M7 10.5L12 15.5L17 10.5M4 20H20",
         music: "M9 18V5L20 3V16M4 18A2.5 2.5 0 1 0 9 18A2.5 2.5 0 1 0 4 18M15 16A2.5 2.5 0 1 0 20 16A2.5 2.5 0 1 0 15 16",
+        info: "M3.5 12A8.5 8.5 0 1 0 20.5 12A8.5 8.5 0 1 0 3.5 12M12 11V16.5M12 7.5V8",
+        code: "M8 7L3 12L8 17M16 7L21 12L16 17",
         warning: "M12 4L2.5 20H21.5L12 4M12 10V14.5M12 17V17.4"
     })
     readonly property var filled: ({

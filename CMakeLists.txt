@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Push X! <pushx.br@gmail.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 cmake_minimum_required(VERSION 3.21)
 
 project(Railtune VERSION 0.1.0 LANGUAGES CXX)
@@ -54,6 +57,8 @@ endif()
 
 # ---- shared core (model, serialization, simulation, rendering) ----
 qt_add_library(pktracks_core STATIC
+    src/AboutInfo.cpp
+    src/AboutInfo.h
     src/AppConstants.h
     src/GridModel.cpp
     src/GridModel.h
@@ -72,6 +77,31 @@ qt_add_library(pktracks_core STATIC
 )
 target_include_directories(pktracks_core PUBLIC src)
 target_link_libraries(pktracks_core PUBLIC Qt6::Core Qt6::Gui)
+set_source_files_properties(src/AboutInfo.cpp PROPERTIES
+    COMPILE_DEFINITIONS "RAILTUNE_VERSION=\"${PROJECT_VERSION}\""
+)
+
+# Shown by the about screens. Embedded, so that every package carries them.
+set_source_files_properties(LICENSE PROPERTIES QT_RESOURCE_ALIAS GPL-3.0.txt)
+qt_add_resources(pktracks_core "licenses"
+    PREFIX /licenses
+    BASE licenses
+    FILES
+        LICENSE
+        licenses/Apache-2.0.txt
+        licenses/LGPL-2.1.txt
+        licenses/LGPL-3.0.txt
+        licenses/emscripten.txt
+        licenses/libcxx.txt
+        licenses/midifile.txt
+        licenses/qt-third-party.txt
+)
+set(_pktracks_about_icon packaging/icons/hicolor/256x256/apps/io.github.xiluembo.Railtune.png)
+set_source_files_properties(${_pktracks_about_icon} PROPERTIES QT_RESOURCE_ALIAS railtune.png)
+qt_add_resources(pktracks_core "about_icon"
+    PREFIX /icons
+    FILES ${_pktracks_about_icon}
+)
 
 # ---- MIDI pipeline + track generators ----
 qt_add_library(pktracks_midigen STATIC
@@ -108,6 +138,8 @@ endif()
 
 # ---- shared Widgets UI (desktop canvas) ----
 qt_add_library(pktracks_ui STATIC
+    src/AboutDialogs.cpp
+    src/AboutDialogs.h
     src/GridCanvas.cpp
     src/GridCanvas.h
 )
@@ -178,6 +210,7 @@ if(PKTRACKS_MOBILE_UI)
         URI RailtuneUi
         VERSION 1.0
         QML_FILES
+            src/mobile/qml/AboutPage.qml
             src/mobile/qml/AppIcon.qml
             src/mobile/qml/AppMenuItem.qml
             src/mobile/qml/EditorPage.qml
@@ -187,9 +220,12 @@ if(PKTRACKS_MOBILE_UI)
             src/mobile/qml/IconButton.qml
             src/mobile/qml/Icons.qml
             src/mobile/qml/LayerControl.qml
+            src/mobile/qml/LicensePage.qml
+            src/mobile/qml/LinkButton.qml
             src/mobile/qml/Main.qml
             src/mobile/qml/MidiImportPage.qml
             src/mobile/qml/NoticeDialog.qml
+            src/mobile/qml/PageHeader.qml
             src/mobile/qml/PaletteBar.qml
             src/mobile/qml/PlaybackControls.qml
             src/mobile/qml/PrimaryButton.qml
@@ -201,6 +237,7 @@ if(PKTRACKS_MOBILE_UI)
             src/mobile/qml/Snackbar.qml
             src/mobile/qml/StepIndicator.qml
             src/mobile/qml/Theme.qml
+            src/mobile/qml/ThirdPartyPage.qml
         NO_PLUGIN
     )
 

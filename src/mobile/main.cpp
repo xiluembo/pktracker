@@ -1,3 +1,7 @@
+// Copyright (C) 2026 Push X! <pushx.br@gmail.com>
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "AboutInfo.h"
 #include "GridCanvasItem.h"
 #include "ItemIcon.h"
 #include "MidiImportController.h"
@@ -29,10 +33,12 @@ int main(int argc, char* argv[])
 
     PlannerSession session;
     MidiImportController midiImport;
+    AboutInfo aboutInfo;
 
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty(QStringLiteral("plannerSession"), &session);
     engine.rootContext()->setContextProperty(QStringLiteral("midiImport"), &midiImport);
+    engine.rootContext()->setContextProperty(QStringLiteral("aboutInfo"), &aboutInfo);
     engine.rootContext()->setContextProperty(
         QStringLiteral("pktracksIsAndroid"),
 #ifdef Q_OS_ANDROID

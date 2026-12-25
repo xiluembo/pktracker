@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Push X! <pushx.br@gmail.com>
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 #include "MidiImportWizard.h"
 #ifdef Q_OS_WASM
 #  include "web/WebFiles.h"
