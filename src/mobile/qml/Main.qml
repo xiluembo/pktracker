@@ -2,12 +2,12 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.Material
 import QtQuick.Dialogs
-import PokopiaMobile
+import RailtuneUi
 
 ApplicationWindow {
     id: root
     visible: true
-    title: qsTr("Pokopia Track Planner")
+    title: qsTr("Railtune")
     width: 400
     height: 800
     color: Theme.surface
@@ -77,7 +77,7 @@ ApplicationWindow {
     FileDialog {
         id: openLayoutDialog
         title: qsTr("Open layout")
-        nameFilters: [qsTr("Pokopia track (*.pktrack.json *.json)")]
+        nameFilters: [qsTr("Music track layout (*.pktrack.json *.json)")]
         fileMode: FileDialog.OpenFile
         options: FileDialog.ReadOnly
         onAccepted: plannerSession.loadLayoutFromUrl(selectedFile)
@@ -86,7 +86,7 @@ ApplicationWindow {
     FileDialog {
         id: saveLayoutDialog
         title: qsTr("Save layout")
-        nameFilters: [qsTr("Pokopia track (*.pktrack.json)")]
+        nameFilters: [qsTr("Music track layout (*.pktrack.json)")]
         fileMode: FileDialog.SaveFile
         defaultSuffix: "pktrack.json"
         onAccepted: plannerSession.saveLayoutToUrl(selectedFile)

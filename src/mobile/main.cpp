@@ -19,13 +19,13 @@ int main(int argc, char* argv[])
     QGuiApplication app(argc, argv);
     installTranslations(app);
     QCoreApplication::setOrganizationName(QStringLiteral("pktracks"));
-    QCoreApplication::setApplicationName(QStringLiteral("PokopiaTrackPlanner"));
+    QCoreApplication::setApplicationName(QStringLiteral("Railtune"));
     QQuickStyle::setStyle(QStringLiteral("Material"));
 
-    qmlRegisterType<GridCanvasItem>("PokopiaMobile", 1, 0, "GridCanvasItem");
-    qmlRegisterType<ItemIcon>("PokopiaMobile", 1, 0, "ItemIcon");
-    qmlRegisterType<PlannerSession>("PokopiaMobile", 1, 0, "PlannerSession");
-    qmlRegisterType<MidiImportController>("PokopiaMobile", 1, 0, "MidiImportController");
+    qmlRegisterType<GridCanvasItem>("RailtuneUi", 1, 0, "GridCanvasItem");
+    qmlRegisterType<ItemIcon>("RailtuneUi", 1, 0, "ItemIcon");
+    qmlRegisterType<PlannerSession>("RailtuneUi", 1, 0, "PlannerSession");
+    qmlRegisterType<MidiImportController>("RailtuneUi", 1, 0, "MidiImportController");
 
     PlannerSession session;
     MidiImportController midiImport;
@@ -58,7 +58,7 @@ int main(int argc, char* argv[])
     });
 #endif
 
-    const QUrl url(QStringLiteral("qrc:/qt/qml/PokopiaMobile/Main.qml"));
+    const QUrl url(QStringLiteral("qrc:/qt/qml/RailtuneUi/Main.qml"));
     QObject::connect(
         &engine,
         &QQmlApplicationEngine::objectCreated,
@@ -69,7 +69,7 @@ int main(int argc, char* argv[])
             }
         },
         Qt::QueuedConnection);
-    engine.loadFromModule("PokopiaMobile", "Main");
+    engine.loadFromModule("RailtuneUi", "Main");
 
 #if !defined(Q_OS_ANDROID) && !defined(Q_OS_WASM)
     if (!engine.rootObjects().isEmpty()) {

@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import PokopiaMobile
+import RailtuneUi
 
 // Named steps of a wizard. Earlier steps can be tapped to go back.
 RowLayout {

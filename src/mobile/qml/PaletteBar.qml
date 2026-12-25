@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import PokopiaMobile
+import RailtuneUi
 
 // Tools and items, always one tap away.
 RowLayout {

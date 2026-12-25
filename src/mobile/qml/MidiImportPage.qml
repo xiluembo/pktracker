@@ -3,7 +3,7 @@ import QtQuick.Controls
 import QtQuick.Controls.Material
 import QtQuick.Layouts
 import QtQuick.Dialogs
-import PokopiaMobile
+import RailtuneUi
 
 Page {
     id: page

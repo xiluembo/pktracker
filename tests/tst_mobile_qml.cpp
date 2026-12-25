@@ -17,15 +17,15 @@ private slots:
 
 namespace {
 
-// Lays out the QML files as the "PokopiaMobile" module the app compiles in.
+// Lays out the QML files as the "RailtuneUi" module the app compiles in.
 bool makeModule(const QString& root)
 {
     const QDir source(QStringLiteral(PKTRACKS_ROOT "/src/mobile/qml"));
-    const QString target = root + QStringLiteral("/PokopiaMobile");
+    const QString target = root + QStringLiteral("/RailtuneUi");
     if (!QDir().mkpath(target)) {
         return false;
     }
-    QByteArray qmldir = "module PokopiaMobile\n";
+    QByteArray qmldir = "module RailtuneUi\n";
     for (const QString& name : source.entryList({QStringLiteral("*.qml")}, QDir::Files)) {
         if (!QFile::copy(source.filePath(name), target + QLatin1Char('/') + name)) {
             return false;
@@ -56,7 +56,7 @@ void TestMobileQml::gridDivisorControlFollowsTheController()
     QVERIFY(midi.write(path.toStdString()));
 
     QVERIFY(makeModule(dir.path()));
-    qmlRegisterType<ItemIcon>("PokopiaMobile", 1, 0, "ItemIcon");
+    qmlRegisterType<ItemIcon>("RailtuneUi", 1, 0, "ItemIcon");
 
     MidiImportController controller;
     const int defaultDivisor = controller.gridDivisor();
@@ -66,7 +66,7 @@ void TestMobileQml::gridDivisorControlFollowsTheController()
     engine.rootContext()->setContextProperty(QStringLiteral("midiImport"), &controller);
     engine.rootContext()->setContextProperty(QStringLiteral("pktracksIsWeb"), false);
     QQmlComponent component(&engine, QUrl::fromLocalFile(
-        dir.filePath(QStringLiteral("PokopiaMobile/MidiImportPage.qml"))));
+        dir.filePath(QStringLiteral("RailtuneUi/MidiImportPage.qml"))));
     const QScopedPointer<QObject> page(component.create());
     QVERIFY2(page, qPrintable(component.errorString()));
     auto* control = page->findChild<QObject*>(QStringLiteral("gridDivisorControl"));

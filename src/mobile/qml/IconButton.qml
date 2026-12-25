@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls
-import PokopiaMobile
+import RailtuneUi
 
 // Icon-only button. `text` is not shown: it names the button for screen
 // readers and in the tooltip.

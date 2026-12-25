@@ -59,8 +59,8 @@
 <context>
     <name>EditorPage</name>
     <message>
-        <source>Pokopia</source>
-        <translation>Pokopia</translation>
+        <source>Railtune</source>
+        <translation>Railtune</translation>
     </message>
     <message>
         <source>Unsaved changes</source>
@@ -379,8 +379,8 @@ Marcadores: %10</translation>
         <translation>Um item está em uma camada fora dos limites.</translation>
     </message>
     <message>
-        <source>This file is not a Pokopia track layout.</source>
-        <translation>Este arquivo não é um layout de pista do Pokopia.</translation>
+        <source>This file is not a valid track layout.</source>
+        <translation>Este arquivo não é um layout de pista válido.</translation>
     </message>
     <message>
         <source>Unsupported layout format version.</source>
@@ -437,16 +437,16 @@ Marcadores: %10</translation>
         <translation>O mapa atual tem alterações não salvas que serão perdidas.</translation>
     </message>
     <message>
-        <source>Pokopia Track Planner</source>
-        <translation>Pokopia - Planejador de Pistas</translation>
+        <source>Railtune</source>
+        <translation>Railtune</translation>
     </message>
     <message>
-        <source>Pokopia track (*.pktrack.json *.json)</source>
-        <translation>Pista Pokopia (*.pktrack.json *.json)</translation>
+        <source>Music track layout (*.pktrack.json *.json)</source>
+        <translation>Layout de pista musical (*.pktrack.json *.json)</translation>
     </message>
     <message>
-        <source>Pokopia track (*.pktrack.json)</source>
-        <translation>Pista Pokopia (*.pktrack.json)</translation>
+        <source>Music track layout (*.pktrack.json)</source>
+        <translation>Layout de pista musical (*.pktrack.json)</translation>
     </message>
     <message>
         <source>MIDI error</source>
@@ -484,8 +484,8 @@ Marcadores: %10</translation>
         <translation>Salvar o layout antes de fechar?</translation>
     </message>
     <message>
-        <source>Pokopia Music Track Planner</source>
-        <translation>Pokopia - Planejador de Pistas Musicais</translation>
+        <source>Railtune – Music Track Planner</source>
+        <translation>Railtune – Planejador de Pistas Musicais</translation>
     </message>
     <message>
         <source>Palette</source>
@@ -616,8 +616,8 @@ Marcadores: %10</translation>
         <translation>Pista importada do MIDI.</translation>
     </message>
     <message>
-        <source>Pokopia track (*.pktrack.json);;JSON (*.json)</source>
-        <translation>Pista Pokopia (*.pktrack.json);;JSON (*.json)</translation>
+        <source>Music track layout (*.pktrack.json);;JSON (*.json)</source>
+        <translation>Layout de pista musical (*.pktrack.json);;JSON (*.json)</translation>
     </message>
     <message>
         <source>Export Failed</source>
@@ -970,8 +970,8 @@ Notas colocadas: %6/%7 · Eventos: %8 · %9 s</translation>
 <context>
     <name>MidiImportWizard</name>
     <message>
-        <source>Pokopia MIDI Import Wizard</source>
-        <translation>Assistente de Importação MIDI do Pokopia</translation>
+        <source>Railtune MIDI Import Wizard</source>
+        <translation>Assistente de Importação MIDI do Railtune</translation>
     </message>
     <message>
         <source>Next &gt;</source>
@@ -1383,8 +1383,8 @@ Notas colocadas: %9/%10 | Descartadas: %11 | Disparos simulados: %12 | Duração
         <translation>Salvar pista</translation>
     </message>
     <message>
-        <source>Pokopia track (*.pktrack.json);;JSON (*.json)</source>
-        <translation>Pista Pokopia (*.pktrack.json);;JSON (*.json)</translation>
+        <source>Music track layout (*.pktrack.json);;JSON (*.json)</source>
+        <translation>Layout de pista musical (*.pktrack.json);;JSON (*.json)</translation>
     </message>
     <message>
         <source>Save failed</source>

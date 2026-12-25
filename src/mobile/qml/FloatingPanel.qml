@@ -1,5 +1,5 @@
 import QtQuick
-import PokopiaMobile
+import RailtuneUi
 
 // Raised surface for controls that float over the map.
 Rectangle {

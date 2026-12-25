@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import PokopiaMobile
+import RailtuneUi
 
 // Name and explanation of a setting, with its control on the right or, when it
 // needs the full width, below.

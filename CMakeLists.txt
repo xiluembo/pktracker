@@ -1,13 +1,13 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(PokopiaTrackPlanner VERSION 0.1.0 LANGUAGES CXX)
+project(Railtune VERSION 0.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 # ---- Options ----
 # On desktop, use -DPKTRACKS_MOBILE_UI=ON to build the QML UI (target
-# PokopiaTrackPlannerMobile) and test the phone layout without an Android kit.
+# RailtuneMobile) and test the phone layout without an Android kit.
 option(PKTRACKS_MOBILE_UI "Build mobile QML UI (also available on desktop for testing)" OFF)
 if(ANDROID OR EMSCRIPTEN)
     set(PKTRACKS_MOBILE_UI ON CACHE BOOL "Build mobile QML UI" FORCE)
@@ -129,13 +129,13 @@ if(NOT ANDROID)
         set(_pktracks_win32_flag WIN32)
     endif()
 
-    qt_add_executable(PokopiaTrackPlanner
+    qt_add_executable(Railtune
         ${_pktracks_win32_flag}
         src/MainWindow.cpp
         src/MainWindow.h
         src/main.cpp
     )
-    target_link_libraries(PokopiaTrackPlanner PRIVATE pktracks_wizard)
+    target_link_libraries(Railtune PRIVATE pktracks_wizard)
 endif()
 
 # ---- mobile UI (QML): always on Android; on desktop with -DPKTRACKS_MOBILE_UI=ON ----
@@ -146,9 +146,9 @@ if(PKTRACKS_MOBILE_UI)
     endif()
 
     if(ANDROID)
-        set(_pktracks_mobile_target PokopiaTrackPlanner)
+        set(_pktracks_mobile_target Railtune)
     else()
-        set(_pktracks_mobile_target PokopiaTrackPlannerMobile)
+        set(_pktracks_mobile_target RailtuneMobile)
     endif()
 
     qt_add_executable(${_pktracks_mobile_target}
@@ -175,7 +175,7 @@ if(PKTRACKS_MOBILE_UI)
         PROPERTIES QT_QML_SINGLETON_TYPE TRUE
     )
     qt_add_qml_module(${_pktracks_mobile_target}
-        URI PokopiaMobile
+        URI RailtuneUi
         VERSION 1.0
         QML_FILES
             src/mobile/qml/AppIcon.qml
@@ -208,7 +208,7 @@ if(PKTRACKS_MOBILE_UI)
         set_target_properties(${_pktracks_mobile_target} PROPERTIES
             QT_ANDROID_PACKAGE_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/android"
             QT_ANDROID_PACKAGE_NAME "com.pktracks.planner"
-            QT_ANDROID_APP_NAME "Pokopia Track Planner"
+            QT_ANDROID_APP_NAME "Railtune"
         )
     endif()
 endif()
@@ -216,19 +216,19 @@ endif()
 # ---- WebAssembly (multi-threaded kit, required by Qt Multimedia) ----
 if(EMSCRIPTEN)
     target_link_libraries(pktracks_wizard PUBLIC pktracks_web)
-    target_link_libraries(PokopiaTrackPlannerMobile PRIVATE pktracks_web)
-    target_sources(PokopiaTrackPlannerMobile PRIVATE
+    target_link_libraries(RailtuneMobile PRIVATE pktracks_web)
+    target_sources(RailtuneMobile PRIVATE
         src/mobile/WebFileBridge.cpp
         src/mobile/WebFileBridge.h
     )
-    set_target_properties(PokopiaTrackPlanner PokopiaTrackPlannerMobile PROPERTIES
+    set_target_properties(Railtune RailtuneMobile PROPERTIES
         QT_WASM_PTHREAD_POOL_SIZE 4
         QT_WASM_INITIAL_MEMORY 64MB
     )
     # The Widgets UI relies on nested event loops (modal dialogs, busy
     # indicator), which the browser only allows with Asyncify. Its default 4 KB
     # stack overflows ("unreachable") on a dialog opened from the wizard.
-    target_link_options(PokopiaTrackPlanner PRIVATE -sASYNCIFY -sASYNCIFY_STACK_SIZE=65536 -Os)
+    target_link_options(Railtune PRIVATE -sASYNCIFY -sASYNCIFY_STACK_SIZE=65536 -Os)
 endif()
 
 # ---- translations (source language: English) ----
@@ -238,7 +238,7 @@ qt_add_lrelease(pktracks_core
     QM_FILES_OUTPUT_VARIABLE PKTRACKS_QM_FILES
 )
 # Which of these exist depends on the platform and on PKTRACKS_MOBILE_UI.
-foreach(app_target PokopiaTrackPlanner PokopiaTrackPlannerMobile)
+foreach(app_target Railtune RailtuneMobile)
     if(TARGET ${app_target})
         qt_add_resources(${app_target} "translations"
             PREFIX /i18n
@@ -267,9 +267,9 @@ add_custom_target(update_translations
 # Base of the packages built by CI. On Windows and macOS the Qt deployment
 # happens here; on Linux linuxdeploy takes care of it (AppImage and Flatpak).
 if(NOT ANDROID AND NOT EMSCRIPTEN)
-    set(_pktracks_apps PokopiaTrackPlanner)
+    set(_pktracks_apps Railtune)
     if(PKTRACKS_MOBILE_UI)
-        list(APPEND _pktracks_apps PokopiaTrackPlannerMobile)
+        list(APPEND _pktracks_apps RailtuneMobile)
     endif()
 
     set(_pktracks_icons ${CMAKE_CURRENT_SOURCE_DIR}/packaging/icons)
@@ -296,7 +296,7 @@ if(NOT ANDROID AND NOT EMSCRIPTEN)
         )
 
         if(WIN32 OR APPLE)
-            if(_app STREQUAL "PokopiaTrackPlannerMobile")
+            if(_app STREQUAL "RailtuneMobile")
                 qt_generate_deploy_qml_app_script(TARGET ${_app} OUTPUT_SCRIPT _deploy_script)
             else()
                 qt_generate_deploy_app_script(TARGET ${_app} OUTPUT_SCRIPT _deploy_script)

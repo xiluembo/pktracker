@@ -145,13 +145,13 @@ jobs:
         run: |
           # Ubuntu 24.04 restricts user namespaces, which flatpak-builder needs.
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          id=io.github.xiluembo.PokopiaTrackPlanner
+          id=io.github.xiluembo.Railtune
           flathub=https://dl.flathub.org/repo/flathub.flatpakrepo
           flatpak remote-add --user --if-not-exists flathub $flathub
           flatpak-builder --user --install-deps-from=flathub --force-clean \
             --repo=flatpak-repo flatpak-build packaging/flatpak/$id.yml
           flatpak build-bundle --runtime-repo=$flathub \
-            flatpak-repo dist/PokopiaTrackPlanner-x86_64.flatpak $id
+            flatpak-repo dist/Railtune-x86_64.flatpak $id
 
       - uses: actions/upload-artifact@v7
         with:
@@ -201,8 +201,8 @@ jobs:
           ln -s /Applications stage/Applications
           version=$(sed -nE 's/^project\([^ ]+ VERSION ([0-9.]+).*/\1/p' CMakeLists.txt)
           mkdir dist
-          hdiutil create -volname "Pokopia Track Planner" -srcfolder stage -ov \
-            -format UDZO "dist/PokopiaTrackPlanner-$version-macos-universal.dmg"
+          hdiutil create -volname "Railtune" -srcfolder stage -ov \
+            -format UDZO "dist/Railtune-$version-macos-universal.dmg"
 
       - uses: actions/upload-artifact@v7
         with:
@@ -304,7 +304,7 @@ jobs:
           "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n1)/apksigner" verify "$apk"
           version=$(sed -nE 's/^project\([^ ]+ VERSION ([0-9.]+).*/\1/p' CMakeLists.txt)
           mkdir dist
-          cp "$apk" "dist/PokopiaTrackPlanner-$version-android-${{ matrix.abi }}.apk"
+          cp "$apk" "dist/Railtune-$version-android-${{ matrix.abi }}.apk"
 
       - uses: actions/upload-artifact@v7
         with:

@@ -9,7 +9,7 @@ web=$(dirname "$0")
 
 mkdir -p "$site"
 cp "$web/index.html" "$web/coi-sw.js" "$site/"
-cp "$web/../icons/io.github.xiluembo.PokopiaTrackPlanner.svg" "$site/icon.svg"
+cp "$web/../icons/io.github.xiluembo.Railtune.svg" "$site/icon.svg"
 touch "$site/.nojekyll"
 
 add_app() {
@@ -22,5 +22,5 @@ add_app() {
     grep -q coi-sw.js "$dir/index.html"
 }
 
-add_app desktop PokopiaTrackPlanner
-add_app mobile PokopiaTrackPlannerMobile
+add_app desktop Railtune
+add_app mobile RailtuneMobile

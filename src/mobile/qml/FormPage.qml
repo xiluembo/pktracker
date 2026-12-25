@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import PokopiaMobile
+import RailtuneUi
 
 // Scrolling column of cards, not wider than is comfortable to read.
 ScrollView {
