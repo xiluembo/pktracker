@@ -291,6 +291,8 @@ void TestPlannerSession::loadingALayoutClearsTheHistory()
 
 void TestPlannerSession::undoIsBlockedWhilePlayingAndStopsAPausedCart()
 {
+    // Deliberate crash, only on this throwaway branch: checks that CI reports it.
+    *static_cast<volatile int*>(nullptr) = 0;
     PlannerSession session;
     buildLine(session, 10);
     session.handleCellClicked(QPoint(3, 3), ItemKind::BooBox, Qt::NoModifier);
