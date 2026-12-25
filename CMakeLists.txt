@@ -363,6 +363,23 @@ if(PKTRACKS_MOBILE_UI AND NOT ANDROID AND Qt6Test_FOUND)
     set_tests_properties(pktracks_canvas_tests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()
 
+# ---- mobile QML tests (desktop, with -DPKTRACKS_MOBILE_UI=ON) ----
+if(PKTRACKS_MOBILE_UI AND NOT ANDROID AND Qt6Test_FOUND)
+    qt_add_executable(pktracks_qml_tests
+        tests/tst_mobile_qml.cpp
+        src/mobile/ItemIcon.cpp
+        src/mobile/ItemIcon.h
+        src/mobile/MidiImportController.cpp
+        src/mobile/MidiImportController.h
+    )
+    target_include_directories(pktracks_qml_tests PRIVATE src src/mobile)
+    target_link_libraries(pktracks_qml_tests PRIVATE
+        pktracks_session pktracks_midigen midifile_lib Qt6::Quick Qt6::QuickControls2 Qt6::Test)
+    target_compile_definitions(pktracks_qml_tests PRIVATE PKTRACKS_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")
+    add_test(NAME pktracks_qml_tests COMMAND pktracks_qml_tests)
+    set_tests_properties(pktracks_qml_tests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endif()
+
 # ---- main window tests (desktop) ----
 if(NOT ANDROID AND Qt6Test_FOUND)
     qt_add_executable(pktracks_window_tests

@@ -199,6 +199,7 @@ Page {
                     description: qsTr("Steps per beat. More steps follow fast notes better, but make a longer track.")
                     stacked: true
                     SegmentedControl {
+                        objectName: "gridDivisorControl"
                         readonly property var values: [2, 3, 4, 8]
                         model: values.map(String)
                         currentIndex: values.indexOf(midiImport.gridDivisor)
