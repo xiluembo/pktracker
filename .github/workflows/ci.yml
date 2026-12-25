@@ -73,8 +73,49 @@ jobs:
       - name: Build
         run: cmake --build build --config Release --parallel
 
+      # A test that crashes leaves a minidump in dumps/.
+      - name: Collect crash dumps
+        run: |
+          $key = 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps'
+          New-Item -Force $key | Out-Null
+          New-Item -ItemType Directory -Force "$PWD\dumps" | Out-Null
+          Set-ItemProperty $key DumpFolder "$PWD\dumps" -Type ExpandString
+          Set-ItemProperty $key DumpType 1 -Type DWord
+
       - name: Test
         run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Show the logs and crash stacks of failed tests
+        if: failure()
+        run: |
+          if (Test-Path build\Testing\Temporary\LastTestsFailed.log) {
+            foreach ($line in Get-Content build\Testing\Temporary\LastTestsFailed.log) {
+              $name = $line.Split(':')[1]
+              Write-Host "--- $name"
+              if (Test-Path "build\test-logs\$name.txt") {
+                Get-Content "build\test-logs\$name.txt" -Tail 80
+              } else {
+                Write-Host "(no log)"
+              }
+            }
+          }
+          $cdb = "${env:ProgramFiles(x86)}\Windows Kits\10\Debuggers\x64\cdb.exe"
+          foreach ($dump in Get-ChildItem dumps -Filter *.dmp -ErrorAction SilentlyContinue) {
+            Write-Host "--- $($dump.Name)"
+            if (Test-Path $cdb) {
+              & $cdb -z $dump.FullName -y "srv*$PWD\symbols*https://msdl.microsoft.com/download/symbols" -c ".ecxr; k 60; q"
+            }
+          }
+
+      - name: Keep test logs and crash dumps
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-${{ matrix.flavor }}-test-logs
+          path: |
+            build/test-logs
+            dumps
+          if-no-files-found: ignore
 
       - name: Stage installer files
         run: |
@@ -131,6 +172,14 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
         run: ctest --test-dir build --output-on-failure
+
+      - name: Keep test logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: linux-test-logs
+          path: build/test-logs
+          if-no-files-found: ignore
 
       - name: Build AppImages
         run: |
@@ -192,6 +241,14 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
         run: ctest --test-dir build --output-on-failure
+
+      - name: Keep test logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: macos-test-logs
+          path: build/test-logs
+          if-no-files-found: ignore
 
       - name: Build DMG
         run: |

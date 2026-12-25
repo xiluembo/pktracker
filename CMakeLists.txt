@@ -348,6 +348,14 @@ if(NOT ANDROID AND NOT EMSCRIPTEN)
     endif()
 endif()
 
+# Each test also writes its log to test-logs/: ctest sometimes gets no output
+# from a failed test on Windows, and CI keeps these files.
+function(pktracks_add_test name)
+    set(logs "${CMAKE_BINARY_DIR}/test-logs")
+    file(MAKE_DIRECTORY "${logs}")
+    add_test(NAME ${name} COMMAND ${name} -v1 -o -,txt -o "${logs}/${name}.txt,txt")
+endfunction()
+
 # ---- wizard tests (desktop) ----
 if(NOT ANDROID AND Qt6Test_FOUND)
     enable_testing()
@@ -355,7 +363,7 @@ if(NOT ANDROID AND Qt6Test_FOUND)
         tests/tst_midi_import_wizard.cpp
     )
     target_link_libraries(pktracks_wizard_tests PRIVATE pktracks_wizard midifile_lib Qt6::Test)
-    add_test(NAME pktracks_wizard_tests COMMAND pktracks_wizard_tests)
+    pktracks_add_test(pktracks_wizard_tests)
     set_tests_properties(pktracks_wizard_tests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()
 
@@ -371,20 +379,20 @@ if(NOT ANDROID AND Qt6Test_FOUND)
     target_include_directories(pktracks_import_tests PRIVATE src src/mobile)
     target_link_libraries(pktracks_import_tests PRIVATE
         pktracks_session pktracks_midigen midifile_lib Qt6::Test)
-    add_test(NAME pktracks_import_tests COMMAND pktracks_import_tests)
+    pktracks_add_test(pktracks_import_tests)
 
     qt_add_executable(pktracks_tests
         tests/tst_pktracks.cpp
     )
     target_link_libraries(pktracks_tests PRIVATE pktracks_midigen midifile_lib Qt6::Test)
     target_compile_definitions(pktracks_tests PRIVATE PKTRACKS_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")
-    add_test(NAME pktracks_tests COMMAND pktracks_tests)
+    pktracks_add_test(pktracks_tests)
 
     qt_add_executable(pktracks_session_tests
         tests/tst_planner_session.cpp
     )
     target_link_libraries(pktracks_session_tests PRIVATE pktracks_session Qt6::Test)
-    add_test(NAME pktracks_session_tests COMMAND pktracks_session_tests)
+    pktracks_add_test(pktracks_session_tests)
 endif()
 
 # ---- mobile canvas tests (desktop, with -DPKTRACKS_MOBILE_UI=ON) ----
@@ -396,7 +404,7 @@ if(PKTRACKS_MOBILE_UI AND NOT ANDROID AND Qt6Test_FOUND)
     )
     target_include_directories(pktracks_canvas_tests PRIVATE src src/mobile)
     target_link_libraries(pktracks_canvas_tests PRIVATE pktracks_session Qt6::Quick Qt6::Test)
-    add_test(NAME pktracks_canvas_tests COMMAND pktracks_canvas_tests)
+    pktracks_add_test(pktracks_canvas_tests)
     set_tests_properties(pktracks_canvas_tests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()
 
@@ -413,7 +421,7 @@ if(PKTRACKS_MOBILE_UI AND NOT ANDROID AND Qt6Test_FOUND)
     target_link_libraries(pktracks_qml_tests PRIVATE
         pktracks_session pktracks_midigen midifile_lib Qt6::Quick Qt6::QuickControls2 Qt6::Test)
     target_compile_definitions(pktracks_qml_tests PRIVATE PKTRACKS_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")
-    add_test(NAME pktracks_qml_tests COMMAND pktracks_qml_tests)
+    pktracks_add_test(pktracks_qml_tests)
     set_tests_properties(pktracks_qml_tests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()
 
@@ -425,6 +433,6 @@ if(NOT ANDROID AND Qt6Test_FOUND)
         src/MainWindow.h
     )
     target_link_libraries(pktracks_window_tests PRIVATE pktracks_wizard Qt6::Test)
-    add_test(NAME pktracks_window_tests COMMAND pktracks_window_tests)
+    pktracks_add_test(pktracks_window_tests)
     set_tests_properties(pktracks_window_tests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()
