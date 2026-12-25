@@ -32,6 +32,14 @@ EM_JS(void, pktracks_set_unsaved_changes, (int unsaved), {
     } : null;
 });
 
+// Tablets, and phones asked for the desktop site, hide "Android" and claim to be
+// Linux. There the touch screen as the main pointer tells them from a computer.
+EM_JS(int, pktracks_is_android, (), {
+    const agent = navigator.userAgent;
+    return /Android/.test(agent)
+        || (/Linux/.test(agent) && window.matchMedia("(pointer: coarse)").matches) ? 1 : 0;
+});
+
 namespace WebFiles {
 
 QString temporaryPath(const QString& fileName)
@@ -42,8 +50,12 @@ QString temporaryPath(const QString& fileName)
 
 void open(const QString& nameFilter, std::function<void(const QString& path)> onOpened)
 {
+    // Android's picker filters by MIME type, not by extension, and Qt declares
+    // every filter as application/octet-stream. A .mid file (audio/midi) could
+    // then not be selected, while files of unknown types could. Show all files
+    // there; the loaders report the ones they cannot read.
     QFileDialog::getOpenFileContent(
-        nameFilter,
+        pktracks_is_android() ? QString() : nameFilter,
         [onOpened = std::move(onOpened)](const QString& fileName, const QByteArray& content) {
             if (fileName.isEmpty()) {
                 return;

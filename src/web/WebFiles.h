@@ -12,7 +12,8 @@ namespace WebFiles {
 
 // Shows the browser file picker. Must be called from a user gesture. The
 // callback receives the path of the in-memory copy, from the Qt event loop; it
-// is not called if the user cancels.
+// is not called if the user cancels. The filter is only a hint: Android browsers
+// show all files.
 void open(const QString& nameFilter, std::function<void(const QString& path)> onOpened);
 
 // Path to write to before calling download().
