@@ -133,7 +133,7 @@ if(EMSCRIPTEN)
         src/web/WebFiles.h
     )
     target_include_directories(pktracks_web PUBLIC src)
-    target_link_libraries(pktracks_web PUBLIC Qt6::Widgets)
+    target_link_libraries(pktracks_web PUBLIC Qt6::Core)
 endif()
 
 # ---- shared Widgets UI (desktop canvas) ----

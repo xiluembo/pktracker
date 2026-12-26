@@ -1029,8 +1029,11 @@ void PlannerSession::stepSimulation()
         ++stepsTaken;
     }
 
-    // Only cartMoved: modelChanged on every tile forced a full redraw + follow.
-    emit cartMoved(m_simulationCart->cell.x(), m_simulationCart->cell.y(), m_simulationCart->layer);
+    // The timer can fire slightly early (seen on Windows): then nothing moved yet.
+    if (stepsTaken > 0) {
+        // Only cartMoved: modelChanged on every tile forced a full redraw + follow.
+        emit cartMoved(m_simulationCart->cell.x(), m_simulationCart->cell.y(), m_simulationCart->layer);
+    }
     scheduleNextStep();
 }
 
