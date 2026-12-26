@@ -15,6 +15,7 @@ class TestMidiImportController : public QObject {
 private slots:
     void profileChangeDiscardsOldResults();
     void gridChangeUpdatesPlaybackSpeed();
+    void previewFollowsTheSongAndTheSettings();
 };
 
 void TestMidiImportController::profileChangeDiscardsOldResults()
@@ -77,6 +78,45 @@ void TestMidiImportController::gridChangeUpdatesPlaybackSpeed()
     QCOMPARE(controller.msPerTile(), 63);
     controller.setGridDivisor(2);
     QCOMPARE(controller.msPerTile(), 250);
+}
+
+void TestMidiImportController::previewFollowsTheSongAndTheSettings()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = dir.filePath(QStringLiteral("two.mid"));
+
+    smf::MidiFile midi;
+    midi.setTicksPerQuarterNote(480);
+    midi.addTrack(1);
+    midi.addTempo(0, 0, 120.0);
+    for (int track = 0; track < 2; ++track) {
+        for (int beat = 0; beat < 8; ++beat) {
+            midi.addNoteOn(track, beat * 480, track, 60 + 7 * track, 90);
+            midi.addNoteOff(track, beat * 480 + 480, track, 60 + 7 * track);
+        }
+    }
+    midi.sortTracks();
+    QVERIFY(midi.write(QFile::encodeName(path).toStdString()));
+
+    MidiImportController controller;
+    SongPreview* preview = controller.preview();
+    QVERIFY(controller.loadMidi(path));
+    QCOMPARE(preview->originalSounds().size(), 16);
+
+    controller.setTrackEnabled(1, false);
+    QCOMPARE(preview->originalSounds().size(), 8);
+
+    controller.setTranspose(0);
+    const int before = preview->adaptedSounds().constFirst().midi;
+    controller.setTranspose(2);
+    QCOMPARE(preview->adaptedSounds().constFirst().midi, before + 2);
+
+    // Another file does not go on playing the old one.
+    preview->playTrack(0);
+    QCOMPARE(preview->playingTrack(), 0);
+    QVERIFY(controller.loadMidi(path));
+    QCOMPARE(preview->playingTrack(), -1);
 }
 
 QTEST_GUILESS_MAIN(TestMidiImportController)

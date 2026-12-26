@@ -62,7 +62,10 @@ ApplicationWindow {
         EditorPage {
             onOpenRequested: root.openLayout()
             onSaveRequested: pktracksIsWeb ? webFiles.saveLayout() : saveLayoutDialog.open()
-            onMidiRequested: stack.push(midiPage)
+            onMidiRequested: {
+                plannerSession.pause() // the import page plays the song
+                stack.push(midiPage)
+            }
             onAboutRequested: stack.push(aboutPage)
             onThirdPartyRequested: stack.push(thirdPartyPage)
         }

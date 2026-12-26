@@ -896,6 +896,10 @@ Notas colocadas: %6/%7 · Eventos: %8 · %9 s</translation>
         <translation>Melodia</translation>
     </message>
     <message>
+        <source>Choose which tracks to use and the part each one plays. Listen to them to find the melody.</source>
+        <translation>Escolha as faixas a usar e o papel de cada uma. Ouça-as para descobrir qual é a melodia.</translation>
+    </message>
+    <message>
         <source>Accomp.</source>
         <translation>Acomp.</translation>
     </message>
@@ -960,12 +964,16 @@ Notas colocadas: %6/%7 · Eventos: %8 · %9 s</translation>
         <translation>Escolher outro arquivo</translation>
     </message>
     <message>
-        <source>Choose which tracks to use and the part each one plays.</source>
-        <translation>Escolha as faixas a usar e o papel de cada uma.</translation>
-    </message>
-    <message>
         <source>%1 notes</source>
         <translation>%1 notas</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>Parar</translation>
+    </message>
+    <message>
+        <source>Listen</source>
+        <translation>Ouvir</translation>
     </message>
     <message>
         <source>The suggested values suit most songs.</source>
@@ -1467,6 +1475,29 @@ Notas colocadas: %6/%7 · Eventos: %8 · %9 s</translation>
     </message>
 </context>
 <context>
+    <name>PreviewBar</name>
+    <message>
+        <source>Original</source>
+        <translation>Original</translation>
+    </message>
+    <message>
+        <source>Adapted</source>
+        <translation>Adaptada</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>Pausar</translation>
+    </message>
+    <message>
+        <source>Listen</source>
+        <translation>Ouvir</translation>
+    </message>
+    <message>
+        <source>Position in the song</source>
+        <translation>Posição na música</translation>
+    </message>
+</context>
+<context>
     <name>PreviewPage</name>
     <message>
         <source>Check the generated track, the statistics and the dropped notes. Go back to adjust settings and generate again whenever you like.</source>
@@ -1831,6 +1862,10 @@ Ornamentos removidos: %9 | Pedal/trêmulo fundido: %10 | Steps acima do teto (%1
         <translation>Aninhamento máximo de pinwheels:</translation>
     </message>
     <message>
+        <source>Listen:</source>
+        <translation>Ouvir:</translation>
+    </message>
+    <message>
         <source>playback · BPM %1</source>
         <translation>playback · BPM %1</translation>
     </message>
@@ -1904,6 +1939,37 @@ Ornamentos removidos: %9 | Pedal/trêmulo fundido: %10 | Steps acima do teto (%1
     <message>
         <source>Shows on each sound item how many lasers play it.</source>
         <translation>Mostra em cada item sonoro quantos lasers o acionam.</translation>
+    </message>
+</context>
+<context>
+    <name>SongPreviewBar</name>
+    <message>
+        <source>Original</source>
+        <translation>Original</translation>
+    </message>
+    <message>
+        <source>The chosen tracks as written in the MIDI file, with the sound of the music mats.</source>
+        <translation>As faixas escolhidas como estão no arquivo MIDI, com o som dos tapetes musicais.</translation>
+    </message>
+    <message>
+        <source>Adapted</source>
+        <translation>Adaptada</translation>
+    </message>
+    <message>
+        <source>What the music mats will play with the current settings. Notes without room on the track are only dropped later, when it is generated.</source>
+        <translation>O que os tapetes musicais vão tocar com os ajustes atuais. As notas sem espaço na trilha só são descartadas depois, ao gerá-la.</translation>
+    </message>
+    <message>
+        <source>Position in the song</source>
+        <translation>Posição na música</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>Pausar</translation>
+    </message>
+    <message>
+        <source>Listen</source>
+        <translation>Ouvir</translation>
     </message>
 </context>
 <context>
@@ -1997,8 +2063,8 @@ Ornamentos removidos: %9 | Pedal/trêmulo fundido: %10 | Steps acima do teto (%1
         <translation>Faixas e instrumentos</translation>
     </message>
     <message>
-        <source>Select the tracks and set the musical role and priority of each one. Lower priority numbers are dropped last when space runs out.</source>
-        <translation>Selecione as faixas, o papel musical e a prioridade de cada uma. Prioridade menor descarta por último quando faltar espaço.</translation>
+        <source>Select the tracks and set the musical role and priority of each one. Lower priority numbers are dropped last when space runs out. Listen to them to find the melody.</source>
+        <translation>Selecione as faixas, o papel musical e a prioridade de cada uma. Prioridade menor descarta por último quando faltar espaço. Ouça-as para descobrir qual é a melodia.</translation>
     </message>
     <message>
         <source>Use</source>
@@ -2031,6 +2097,18 @@ Ornamentos removidos: %9 | Pedal/trêmulo fundido: %10 | Steps acima do teto (%1
     <message>
         <source>Chords</source>
         <translation>Acordes</translation>
+    </message>
+    <message>
+        <source>Listen</source>
+        <translation>Ouvir</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>Parar</translation>
+    </message>
+    <message>
+        <source>Listen to this track alone</source>
+        <translation>Ouvir só esta faixa</translation>
     </message>
     <message>
         <source>(channel 10)</source>

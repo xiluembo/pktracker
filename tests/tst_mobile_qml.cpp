@@ -17,6 +17,7 @@ class TestMobileQml : public QObject {
 
 private slots:
     void gridDivisorControlFollowsTheController();
+    void importPagePlaysThePreview();
     void aboutPagesLoad();
 };
 
@@ -85,6 +86,57 @@ void TestMobileQml::gridDivisorControlFollowsTheController()
     QVERIFY(controller.loadMidi(path));
     QVERIFY(controller.gridDivisor() != defaultDivisor);
     QTRY_COMPARE(shownDivisor(), controller.gridDivisor());
+}
+
+void TestMobileQml::importPagePlaysThePreview()
+{
+    QTemporaryDir dir;
+    const QString path = dir.filePath(QStringLiteral("song.mid"));
+    smf::MidiFile midi;
+    midi.setTicksPerQuarterNote(480);
+    midi.addTempo(0, 0, 120);
+    for (int i = 0; i < 16; ++i) {
+        midi.addNoteOn(0, i * 480, 0, 60 + i % 5, 90);
+        midi.addNoteOff(0, (i + 1) * 480, 0, 60 + i % 5);
+    }
+    midi.sortTracks();
+    QVERIFY(midi.write(path.toStdString()));
+    QVERIFY(makeModule(dir.path()));
+    qmlRegisterType<ItemIcon>("RailtuneUi", 1, 0, "ItemIcon");
+
+    MidiImportController controller;
+    QVERIFY(controller.loadMidi(path));
+    SongPreview* preview = controller.preview();
+
+    QQmlEngine engine;
+    QSignalSpy warnings(&engine, &QQmlEngine::warnings);
+    engine.addImportPath(dir.path());
+    engine.rootContext()->setContextProperty(QStringLiteral("midiImport"), &controller);
+    engine.rootContext()->setContextProperty(QStringLiteral("pktracksIsWeb"), false);
+    QQmlComponent component(&engine, QUrl::fromLocalFile(
+        dir.filePath(QStringLiteral("RailtuneUi/MidiImportPage.qml"))));
+    QScopedPointer<QObject> page(component.create());
+    QVERIFY2(page, qPrintable(component.errorString()));
+
+    auto* playButton = page->findChild<QObject*>(QStringLiteral("previewPlayButton"));
+    auto* versions = page->findChild<QObject*>(QStringLiteral("previewVersionControl"));
+    QVERIFY(playButton);
+    QVERIFY(versions);
+    QVERIFY(QMetaObject::invokeMethod(versions, "activated", Q_ARG(int, 1)));
+    QVERIFY(preview->isAdapted());
+    QCOMPARE(versions->property("currentIndex").toInt(), 1);
+    QVERIFY(QMetaObject::invokeMethod(playButton, "clicked"));
+    QVERIFY(preview->isPlaying());
+    QCOMPARE(playButton->property("glyph").toString(), QStringLiteral("pause"));
+    QVERIFY(QMetaObject::invokeMethod(playButton, "clicked"));
+    QVERIFY(!preview->isPlaying());
+
+    // Closing the page stops the sound.
+    preview->playTrack(0);
+    QCOMPARE(preview->playingTrack(), 0);
+    page.reset();
+    QCOMPARE(preview->playingTrack(), -1);
+    QCOMPARE(warnings.count(), 0);
 }
 
 void TestMobileQml::aboutPagesLoad()

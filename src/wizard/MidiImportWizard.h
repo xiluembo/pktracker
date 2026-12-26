@@ -8,6 +8,7 @@
 #include "generator/NoteMapping.h"
 #include "generator/TrackGenerator.h"
 #include "midi/MidiSong.h"
+#include "preview/SongPreview.h"
 
 #include <QtCore/QCoreApplication>
 #include <QtWidgets/QWizard>
@@ -45,6 +46,7 @@ public:
     QVector<int> gridSuggestedFor;
     GenerationResult result;
     GridModel generatedModel;
+    SongPreview preview;
 };
 
 class FilePage : public QWizardPage {
@@ -75,6 +77,8 @@ public:
     bool validatePage() override;
 
 private:
+    void updateListenButtons();
+
     MidiImportWizard* m_wizard = nullptr;
     QTableWidget* m_table = nullptr;
 };
@@ -110,6 +114,8 @@ public:
 private:
     void updateGeometryControls();
     void applySuggestedGrid();
+    ImportProfile currentProfile() const;
+    void updatePreview();
     QVector<int> enabledTrackIndexes() const;
 
     MidiImportWizard* m_wizard = nullptr;

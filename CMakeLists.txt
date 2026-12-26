@@ -126,6 +126,13 @@ qt_add_library(pktracks_session STATIC
 )
 target_link_libraries(pktracks_session PUBLIC pktracks_core Qt6::Multimedia)
 
+# ---- listening to a MIDI song before generating the track (no Widgets) ----
+qt_add_library(pktracks_preview STATIC
+    src/preview/SongPreview.cpp
+    src/preview/SongPreview.h
+)
+target_link_libraries(pktracks_preview PUBLIC pktracks_session pktracks_midigen)
+
 # ---- browser file access (WebAssembly only) ----
 if(EMSCRIPTEN)
     qt_add_library(pktracks_web STATIC
@@ -151,8 +158,10 @@ qt_add_library(pktracks_wizard STATIC
     src/wizard/MidiImportWizard.h
     src/wizard/QuantizationPreviewWidget.cpp
     src/wizard/QuantizationPreviewWidget.h
+    src/wizard/SongPreviewBar.cpp
+    src/wizard/SongPreviewBar.h
 )
-target_link_libraries(pktracks_wizard PUBLIC pktracks_ui pktracks_midigen)
+target_link_libraries(pktracks_wizard PUBLIC pktracks_ui pktracks_preview)
 
 # ---- desktop planner (Widgets) — not built on Android ----
 if(NOT ANDROID)
@@ -194,8 +203,7 @@ if(PKTRACKS_MOBILE_UI)
         src/mobile/MidiImportController.h
     )
     target_link_libraries(${_pktracks_mobile_target} PRIVATE
-        pktracks_session
-        pktracks_midigen
+        pktracks_preview
         Qt6::Quick
         Qt6::QuickControls2
     )
@@ -228,6 +236,7 @@ if(PKTRACKS_MOBILE_UI)
             src/mobile/qml/PageHeader.qml
             src/mobile/qml/PaletteBar.qml
             src/mobile/qml/PlaybackControls.qml
+            src/mobile/qml/PreviewBar.qml
             src/mobile/qml/PrimaryButton.qml
             src/mobile/qml/SectionCard.qml
             src/mobile/qml/SegmentedControl.qml
@@ -378,8 +387,14 @@ if(NOT ANDROID AND Qt6Test_FOUND)
     )
     target_include_directories(pktracks_import_tests PRIVATE src src/mobile)
     target_link_libraries(pktracks_import_tests PRIVATE
-        pktracks_session pktracks_midigen midifile_lib Qt6::Test)
+        pktracks_preview midifile_lib Qt6::Test)
     pktracks_add_test(pktracks_import_tests)
+
+    qt_add_executable(pktracks_preview_tests
+        tests/tst_song_preview.cpp
+    )
+    target_link_libraries(pktracks_preview_tests PRIVATE pktracks_preview Qt6::Test)
+    pktracks_add_test(pktracks_preview_tests)
 
     qt_add_executable(pktracks_tests
         tests/tst_pktracks.cpp
@@ -419,7 +434,7 @@ if(PKTRACKS_MOBILE_UI AND NOT ANDROID AND Qt6Test_FOUND)
     )
     target_include_directories(pktracks_qml_tests PRIVATE src src/mobile)
     target_link_libraries(pktracks_qml_tests PRIVATE
-        pktracks_session pktracks_midigen midifile_lib Qt6::Quick Qt6::QuickControls2 Qt6::Test)
+        pktracks_preview midifile_lib Qt6::Quick Qt6::QuickControls2 Qt6::Test)
     target_compile_definitions(pktracks_qml_tests PRIVATE PKTRACKS_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")
     pktracks_add_test(pktracks_qml_tests)
     set_tests_properties(pktracks_qml_tests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

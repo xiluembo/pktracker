@@ -38,6 +38,7 @@ enum class ItemKind {
 enum class PercussionKind {
     BooBox,
     BigDrum,
+    HiHat, // only in the preview of MIDI files: no item plays it
 };
 
 struct Item {
