@@ -76,6 +76,29 @@ jobs:
       - name: Test
         run: ctest --test-dir build -C Release --output-on-failure
 
+      - name: Show the logs of failed tests
+        if: failure()
+        run: |
+          if (Test-Path build\Testing\Temporary\LastTestsFailed.log) {
+            foreach ($line in Get-Content build\Testing\Temporary\LastTestsFailed.log) {
+              $name = $line.Split(':')[1]
+              Write-Host "--- $name"
+              if (Test-Path "build\test-logs\$name.txt") {
+                Get-Content "build\test-logs\$name.txt" -Tail 80
+              } else {
+                Write-Host "(no log)"
+              }
+            }
+          }
+
+      - name: Keep test logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-${{ matrix.flavor }}-test-logs
+          path: build/test-logs
+          if-no-files-found: ignore
+
       - name: Stage installer files
         run: |
           cmake --install build --config Release --prefix "$PWD\stage"
@@ -131,6 +154,14 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
         run: ctest --test-dir build --output-on-failure
+
+      - name: Keep test logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: linux-test-logs
+          path: build/test-logs
+          if-no-files-found: ignore
 
       - name: Build AppImages
         run: |
@@ -192,6 +223,14 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
         run: ctest --test-dir build --output-on-failure
+
+      - name: Keep test logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: macos-test-logs
+          path: build/test-logs
+          if-no-files-found: ignore
 
       - name: Build DMG
         run: |
