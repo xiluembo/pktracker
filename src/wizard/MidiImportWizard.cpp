@@ -561,6 +561,7 @@ SettingsPage::SettingsPage(MidiImportWizard* wizard)
     m_geometryCombo->addItem(tr("Linear"), static_cast<int>(TrackGeometry::Linear));
     m_geometryCombo->addItem(tr("Rectangular loop"), static_cast<int>(TrackGeometry::Rectangular));
     m_geometryCombo->addItem(tr("Zigzag"), static_cast<int>(TrackGeometry::Zigzag));
+    m_geometryCombo->addItem(tr("Zigzag loop"), static_cast<int>(TrackGeometry::CyclicZigzag));
     layout->addRow(tr("Geometry:"), m_geometryCombo);
 
     auto* squarenessRow = new QHBoxLayout();
@@ -623,8 +624,9 @@ void SettingsPage::updateGeometryControls()
 {
     const auto geometry = static_cast<TrackGeometry>(m_geometryCombo->currentData().toInt());
     m_squarenessSlider->setEnabled(geometry == TrackGeometry::Rectangular);
-    m_aspectSpin->setEnabled(geometry == TrackGeometry::Zigzag);
-    m_rowGapSpin->setEnabled(geometry == TrackGeometry::Zigzag);
+    const bool zigzag = geometry == TrackGeometry::Zigzag || geometry == TrackGeometry::CyclicZigzag;
+    m_aspectSpin->setEnabled(zigzag);
+    m_rowGapSpin->setEnabled(zigzag);
 }
 
 QVector<int> SettingsPage::enabledTrackIndexes() const

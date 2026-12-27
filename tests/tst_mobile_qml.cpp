@@ -16,7 +16,7 @@ class TestMobileQml : public QObject {
     Q_OBJECT
 
 private slots:
-    void gridDivisorControlFollowsTheController();
+    void settingsControlsFollowTheController();
     void aboutPagesLoad();
 };
 
@@ -45,7 +45,7 @@ bool makeModule(const QString& root)
 
 } // namespace
 
-void TestMobileQml::gridDivisorControlFollowsTheController()
+void TestMobileQml::settingsControlsFollowTheController()
 {
     // Eighth notes: the suggested divisor differs from the profile default.
     QTemporaryDir dir;
@@ -85,6 +85,12 @@ void TestMobileQml::gridDivisorControlFollowsTheController()
     QVERIFY(controller.loadMidi(path));
     QVERIFY(controller.gridDivisor() != defaultDivisor);
     QTRY_COMPARE(shownDivisor(), controller.gridDivisor());
+
+    auto* geometry = page->findChild<QObject*>(QStringLiteral("geometryControl"));
+    QVERIFY(geometry);
+    QCOMPARE(geometry->property("count").toInt(), 4);
+    controller.setGeometry(static_cast<int>(TrackGeometry::CyclicZigzag));
+    QCOMPARE(geometry->property("currentIndex").toInt(), 3);
 }
 
 void TestMobileQml::aboutPagesLoad()

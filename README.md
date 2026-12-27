@@ -159,7 +159,7 @@ result replaces the current map, but only when you apply it. The steps are:
 | Melody and bass only | Keeps the highest and the lowest note of each step. |
 | Maximum notes per step | Drops the notes beyond this limit. |
 | Percussion | Turns the kick into a Big drum and the snare into a Boo-in-the-box. |
-| Geometry | A straight line, a rectangular loop or a zigzag. |
+| Geometry | A straight line, a rectangular loop, a zigzag or a zigzag loop, which returns to its start. |
 | Pinwheel nesting | How far pinwheels can be chained when a laser runs out of room. 0 forbids them. |
 
 If too many notes are dropped, try fewer tracks, **Melody and bass only**, or more pinwheel nesting.

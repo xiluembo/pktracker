@@ -290,11 +290,14 @@ Page {
                 SettingRow {
                     label: qsTr("Geometry")
                     stacked: true
-                    SegmentedControl {
-                        model: [qsTr("Linear"), qsTr("Rectangular"), qsTr("Zigzag")]
+                    // Four translated names do not fit side by side on a phone.
+                    ComboBox {
+                        objectName: "geometryControl"
+                        model: [qsTr("Linear"), qsTr("Rectangular"), qsTr("Zigzag"), qsTr("Zigzag loop")]
                         currentIndex: midiImport.geometry
                         onActivated: (index) => midiImport.geometry = index
                         Layout.fillWidth: true
+                        Accessible.name: qsTr("Geometry")
                     }
                 }
                 SettingRow {

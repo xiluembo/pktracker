@@ -33,6 +33,7 @@ enum class DropReason {
     AboveNoteCap,
     PedalMerged,
     RectangleCorner,
+    LoopStart,
     NoFreeSide,
     SideCapacity,
     SideConflict,

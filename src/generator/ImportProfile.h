@@ -11,6 +11,7 @@ enum class TrackGeometry {
     Linear,
     Rectangular,
     Zigzag,
+    CyclicZigzag, // zigzag whose end returns to its start
 };
 
 struct TrackImportSettings {
@@ -55,8 +56,8 @@ struct ImportProfile {
 
     TrackGeometry geometry = TrackGeometry::Linear;
     double rectSquareness = 1.0; // 1 = squarest, 0 = flattest
-    double zigzagAspect = 1.0;   // target width/height ratio
-    int zigzagRowGap = 7;
+    double zigzagAspect = 1.0;   // target width/height ratio (both zigzags)
+    int zigzagRowGap = 7;        // both zigzags
 
     // Maximum pinwheel chaining depth per side.
     // 0 forbids pinwheels; the 3 laser levels are always preferred first.

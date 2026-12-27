@@ -110,6 +110,11 @@ private slots:
     void rectangularGenerationLoops();
     void rectangularSquarenessChangesShape();
     void zigzagGenerationMatchesSimulation();
+    void cyclicZigzagGenerationLoops();
+    void cyclicZigzagFitsAnyLength();
+    void cyclicZigzagStartsWithTheSong();
+    void cyclicZigzagReportsNotesOnTheStartingTile();
+    void shortCyclicZigzagIsAPlainLoop();
     void percussionGeneration();
     void midiFileEndToEnd();
     void midiFormat0SeparatesPercussion();
@@ -1245,6 +1250,133 @@ void TestPktracks::zigzagGenerationMatchesSimulation()
     // Zigzag should place almost everything; a few drops are tolerated.
     QVERIFY2(result.stats.placedNotes >= song.totalNotes * 9 / 10,
         qPrintable(QString("placed %1 of %2").arg(result.stats.placedNotes).arg(song.totalNotes)));
+}
+
+void TestPktracks::cyclicZigzagGenerationLoops()
+{
+    QMap<int, QVector<int>> steps;
+    for (int s = 0; s <= 180; s += 2) {
+        steps[s] = {48 + (s % 26)};
+        if (s % 8 == 0) {
+            steps[s].push_back(48 + ((s + 7) % 26));
+        }
+    }
+    const QuantizedSong song = songFromSteps(steps);
+
+    ImportProfile profile;
+    profile.geometry = TrackGeometry::CyclicZigzag;
+
+    const GenerationResult result = generateTrack(song, profile);
+    QVERIFY2(result.ok, qPrintable(result.error));
+    QVERIFY2(result.warnings.isEmpty(), qPrintable(result.warnings.join("; ")));
+    QVERIFY(result.stats.rows >= 4);
+    QCOMPARE(result.stats.rows % 2, 0);
+    QCOMPARE(result.stats.pathTiles, 182);
+    QCOMPARE(result.stats.placedNotes + result.dropped.size(), song.totalNotes);
+    QVERIFY2(result.stats.placedNotes >= song.totalNotes * 9 / 10,
+        qPrintable(QString("placed %1 of %2").arg(result.stats.placedNotes).arg(song.totalNotes)));
+
+    // The circuit must close: every rail with degree 2.
+    GridModel model;
+    QString error;
+    QVERIFY(buildGridModelFromLayout(result.layout, &model, &error));
+    for (const Item& item : model.items()) {
+        if (item.kind == ItemKind::Rail) {
+            QCOMPARE(model.railDegree({item.anchor, item.layer}), 2);
+        }
+    }
+}
+
+void TestPktracks::cyclicZigzagFitsAnyLength()
+{
+    // Tiles past the end of the song would be a pause on every lap.
+    ImportProfile profile;
+    profile.geometry = TrackGeometry::CyclicZigzag;
+    for (int gap : {5, 7, 12}) {
+        for (double aspect : {0.3, 1.0, 4.0}) {
+            profile.zigzagRowGap = gap;
+            profile.zigzagAspect = aspect;
+            for (int length = 4 * (2 * gap + 3); length < 260; length += 5) {
+                QuantizedSong song = songFromSteps({{0, {50}}, {length / 2, {52}}});
+                song.lastStep = length - 1;
+                const GenerationResult result = generateTrack(song, profile);
+                const QByteArray label = QStringLiteral("gap %1, aspect %2, length %3: %4 %5")
+                    .arg(gap).arg(aspect).arg(length)
+                    .arg(result.error, result.warnings.join("; ")).toUtf8();
+                QVERIFY2(result.ok && result.warnings.isEmpty(), label.constData());
+                QVERIFY2(result.stats.rows >= 4, label.constData());
+                QVERIFY2(result.stats.pathTiles == length + length % 2, label.constData());
+                QVERIFY2(result.stats.placedNotes == 2, label.constData());
+            }
+        }
+    }
+}
+
+void TestPktracks::cyclicZigzagStartsWithTheSong()
+{
+    QMap<int, QVector<int>> steps;
+    for (int s = 0; s < 120; s += 4) {
+        steps[s] = {48 + (s / 4) % 26};
+    }
+    QuantizedSong song = songFromSteps(steps);
+    song.lastStep = 119;
+
+    ImportProfile profile;
+    profile.geometry = TrackGeometry::CyclicZigzag;
+    const GenerationResult result = generateTrack(song, profile);
+    QVERIFY2(result.ok, qPrintable(result.error));
+    QVERIFY2(result.warnings.isEmpty(), qPrintable(result.warnings.join("; ")));
+    QCOMPARE(result.stats.placedNotes, song.totalNotes);
+
+    GridModel model;
+    QString error;
+    QVERIFY(buildGridModelFromLayout(result.layout, &model, &error));
+    const LayoutSimulation::Result sim = LayoutSimulation::run(model, result.layout.initialDirection);
+    QVERIFY(sim.loopClosed);
+    QCOMPARE(sim.events.size(), song.totalNotes);
+    for (int i = 0; i < sim.events.size(); ++i) {
+        QCOMPARE(sim.events[i].step, i * 4);
+    }
+}
+
+void TestPktracks::cyclicZigzagReportsNotesOnTheStartingTile()
+{
+    // No silent step: the starting tile costs the note of one step.
+    QMap<int, QVector<int>> steps;
+    for (int s = 0; s < 120; ++s) {
+        steps[s] = {48 + s % 26};
+    }
+    const QuantizedSong song = songFromSteps(steps);
+
+    ImportProfile profile;
+    profile.geometry = TrackGeometry::CyclicZigzag;
+    const GenerationResult result = generateTrack(song, profile);
+    QVERIFY2(result.ok, qPrintable(result.error));
+    QVERIFY2(result.warnings.isEmpty(), qPrintable(result.warnings.join("; ")));
+    QCOMPARE(result.stats.pathTiles, 120);
+    QCOMPARE(result.stats.placedNotes + result.dropped.size(), song.totalNotes);
+    const auto onStart = std::count_if(result.dropped.cbegin(), result.dropped.cend(),
+        [](const DroppedNote& note) { return note.reason == DropReason::LoopStart; });
+    QCOMPARE(onStart, 1);
+}
+
+void TestPktracks::shortCyclicZigzagIsAPlainLoop()
+{
+    QMap<int, QVector<int>> steps;
+    for (int s = 0; s < 40; s += 2) {
+        steps[s] = {48 + (s % 24)};
+    }
+    QuantizedSong song = songFromSteps(steps);
+    song.lastStep = 39;
+
+    ImportProfile profile;
+    profile.geometry = TrackGeometry::CyclicZigzag;
+    const GenerationResult result = generateTrack(song, profile);
+    QVERIFY2(result.ok, qPrintable(result.error));
+    QVERIFY2(result.warnings.isEmpty(), qPrintable(result.warnings.join("; ")));
+    QCOMPARE(result.stats.rows, 2);
+    QCOMPARE(result.stats.pathTiles, 40);
+    QCOMPARE(result.stats.placedNotes, song.totalNotes);
 }
 
 void TestPktracks::percussionGeneration()

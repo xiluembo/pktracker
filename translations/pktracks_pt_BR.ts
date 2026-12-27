@@ -153,6 +153,10 @@
         <translation>nota no canto do retângulo</translation>
     </message>
     <message>
+        <source>note on the loop&apos;s starting tile</source>
+        <translation>nota na casa inicial do loop</translation>
+    </message>
+    <message>
         <source>no free side on the rail</source>
         <translation>sem lado livre no trilho</translation>
     </message>
@@ -1040,6 +1044,10 @@ Notas colocadas: %6/%7 · Eventos: %8 · %9 s</translation>
         <translation>Zigue-zague</translation>
     </message>
     <message>
+        <source>Zigzag loop</source>
+        <translation>Loop em zigue-zague</translation>
+    </message>
+    <message>
         <source>Pinwheel depth</source>
         <translation>Profundidade de pinwheels</translation>
     </message>
@@ -1801,6 +1809,10 @@ Ornamentos removidos: %9 | Pedal/trêmulo fundido: %10 | Steps acima do teto (%1
     <message>
         <source>Zigzag</source>
         <translation>Zigue-zague</translation>
+    </message>
+    <message>
+        <source>Zigzag loop</source>
+        <translation>Loop em zigue-zague</translation>
     </message>
     <message>
         <source>Geometry:</source>

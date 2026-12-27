@@ -388,14 +388,14 @@ QPoint travelDirection(const QVector<QPoint>& path, int idx)
 struct GeometryPlan {
     QVector<QPoint> path;
     bool cyclic = false;
-    int period = 0;       // musical steps in the cycle (rectangle)
+    int period = 0;       // musical steps in the cycle
     int musicOffset = 0;  // musicStep(idx) = (idx + offset) % period
     int width = 0;
     int height = 0;
     int rows = 0;
     QString error;
-    QVector<int> connectorCols;
-    QSet<int> rowYs;
+    QSet<int> leftTurnCols;  // columns whose outer side is the left
+    QSet<int> rightTurnCols; // columns whose outer side is the right
 };
 
 GeometryPlan buildLinearPath(const QuantizedSong& song)
@@ -469,10 +469,8 @@ GeometryPlan buildZigzagPath(const QuantizedSong& song, const ImportProfile& pro
     plan.width = bestW;
     plan.height = (bestRows - 1) * gap + 1;
     plan.rows = bestRows;
-    plan.connectorCols = {0, bestW - 1};
-    for (int r = 0; r < bestRows; ++r) {
-        plan.rowYs.insert(r * gap);
-    }
+    plan.leftTurnCols = {0};
+    plan.rightTurnCols = {bestW - 1};
     return plan;
 }
 
@@ -578,6 +576,119 @@ GeometryPlan buildRectanglePath(const QuantizedSong& song, const ImportProfile& 
     return plan;
 }
 
+// Zigzag that closes on itself: an even number of rows, so that the last one ends
+// under the start of the first, plus a return column on the left (x = 0) that the
+// inner turns keep one row gap away from.
+//
+//   >-----------.
+//   |   .-------'
+//   |   '-------.
+//   '-----------'
+GeometryPlan buildCyclicZigzagPath(const QuantizedSong& song, const ImportProfile& profile, QVector<DroppedNote>* dropped)
+{
+    GeometryPlan plan;
+    int period = song.lastStep + 1;
+    if (period % 2 != 0) {
+        ++period; // a closed path on the grid always has an even length
+    }
+    const int gap = std::max(3, profile.zigzagRowGap);
+    const double aspect = std::max(0.2, profile.zigzagAspect);
+
+    // With its right turns at x = right, the loop has rows * (right + gap) tiles.
+    // The remainder is always even: each pair of rows can absorb 2 of those tiles
+    // by turning one column later, so the length matches the period exactly.
+    const int minRight = gap + 3;
+    double bestScore = -1.0;
+    int rows = 0;
+    for (int candidate = 4; period / candidate - gap >= minRight; candidate += 2) {
+        const int width = period / candidate - gap + (period % candidate != 0 ? 2 : 1);
+        const int height = (candidate - 1) * gap + 1;
+        const double score = std::abs(width - aspect * height);
+        if (bestScore < 0 || score < bestScore) {
+            bestScore = score;
+            rows = candidate;
+        }
+    }
+    if (bestScore < 0) {
+        // song too short to snake: plain loop
+        return buildRectanglePath(song, profile, dropped);
+    }
+
+    const int right = period / rows - gap;
+    const int widerPairs = (period % rows) / 2;
+
+    QVector<QPoint> loop{QPoint(0, 0)};
+    QVector<int> corners;
+    auto walkTo = [&](const QPoint& target) {
+        corners.push_back(loop.size() - 1);
+        const QPoint delta = target - loop.last();
+        const QPoint unit(delta.x() > 0 ? 1 : delta.x() < 0 ? -1 : 0, delta.y() > 0 ? 1 : delta.y() < 0 ? -1 : 0);
+        while (loop.last() != target) {
+            loop.push_back(loop.last() + unit);
+        }
+    };
+    for (int r = 0; r < rows; r += 2) {
+        const int xRight = right + (r / 2 < widerPairs ? 1 : 0);
+        const bool lastPair = r + 2 >= rows;
+        walkTo(QPoint(xRight, r * gap));
+        walkTo(QPoint(xRight, (r + 1) * gap));
+        walkTo(QPoint(lastPair ? 0 : gap, (r + 1) * gap));
+        if (!lastPair) {
+            walkTo(QPoint(gap, (r + 2) * gap));
+        }
+    }
+    walkTo(QPoint(0, 1));
+
+    QVector<int> noteCounts(period, 0);
+    for (auto it = song.steps.constBegin(); it != song.steps.constEnd(); ++it) {
+        noteCounts[it.key()] = it.value().size();
+    }
+
+    // Turns have a single usable side: slide the music along the loop so that as few
+    // notes as possible fall on them.
+    int phase = 0; // music step at loop[0]
+    int fewestOnCorners = INT_MAX;
+    for (int candidate = 0; candidate < period && fewestOnCorners > 0; ++candidate) {
+        int count = 0;
+        for (int corner : corners) {
+            count += noteCounts[(corner + candidate) % period];
+        }
+        if (count < fewestOnCorners) {
+            fewestOnCorners = count;
+            phase = candidate;
+        }
+    }
+
+    // The cart starts on a tile that cannot play anything: use the last silent step,
+    // so that the music starts from its beginning or as close to it as possible.
+    int startStep = period - 1;
+    for (int step = period - 1; step >= 0; --step) {
+        if (noteCounts[step] < noteCounts[startStep]) {
+            startStep = step;
+        }
+        if (noteCounts[startStep] == 0) {
+            break;
+        }
+    }
+    if (dropped) {
+        for (const StepNote& note : song.steps.value(startStep)) {
+            dropped->push_back({startStep, note.midi, DropReason::LoopStart});
+        }
+    }
+
+    const int startIdx = (startStep - phase + period) % period;
+    plan.path = loop.mid(startIdx) + loop.mid(0, startIdx);
+    plan.cyclic = true;
+    plan.period = period;
+    plan.musicOffset = startStep;
+    plan.width = right + (widerPairs > 0 ? 2 : 1);
+    plan.height = (rows - 1) * gap + 1;
+    plan.rows = rows;
+    plan.leftTurnCols = {0, gap};
+    plan.rightTurnCols = {right, right + 1};
+    return plan;
+}
+
 } // namespace
 
 GenerationResult generateTrack(const QuantizedSong& song, const ImportProfile& profile)
@@ -601,6 +712,9 @@ GenerationResult generateTrack(const QuantizedSong& song, const ImportProfile& p
         break;
     case TrackGeometry::Rectangular:
         geometry = buildRectanglePath(song, profile, &result.dropped);
+        break;
+    case TrackGeometry::CyclicZigzag:
+        geometry = buildCyclicZigzagPath(song, profile, &result.dropped);
         break;
     }
     if (!geometry.error.isEmpty()) {
@@ -675,7 +789,8 @@ GenerationResult generateTrack(const QuantizedSong& song, const ImportProfile& p
             candidates = {outward};
             break;
         }
-        case TrackGeometry::Zigzag: {
+        case TrackGeometry::Zigzag:
+        case TrackGeometry::CyclicZigzag: {
             candidates = normals;
             for (const QPoint& extra : {QPoint(0, -1), QPoint(0, 1), QPoint(1, 0), QPoint(-1, 0)}) {
                 if (!candidates.contains(extra)) {
@@ -689,6 +804,9 @@ GenerationResult generateTrack(const QuantizedSong& song, const ImportProfile& p
         auto sideOk = [&](const QPoint& outward) {
             if (outward == entry) {
                 return false; // guaranteed head-on
+            }
+            if (context.rails.contains(packCell(rail + outward))) {
+                return false; // the path itself is there (turns)
             }
             const QPoint beyond = rail - outward;
             const auto beyondIdx = context.railPathIndex.constFind(packCell(beyond));
@@ -713,20 +831,17 @@ GenerationResult generateTrack(const QuantizedSong& song, const ImportProfile& p
             continue;
         }
 
-        if (profile.geometry == TrackGeometry::Zigzag) {
-            const bool onConnector = !geometry.rowYs.contains(rail.y());
+        if (profile.geometry == TrackGeometry::Zigzag || profile.geometry == TrackGeometry::CyclicZigzag) {
             auto rank = [&](const QPoint& outward) {
                 int score = 0;
                 if (normals.contains(outward)) {
                     score += 10;
                 }
-                if (onConnector || geometry.connectorCols.contains(rail.x())) {
-                    if (rail.x() == geometry.width - 1 && outward == QPoint(1, 0)) {
-                        score += 5;
-                    }
-                    if (rail.x() == 0 && outward == QPoint(-1, 0)) {
-                        score += 5;
-                    }
+                if (geometry.rightTurnCols.contains(rail.x()) && outward == QPoint(1, 0)) {
+                    score += 5;
+                }
+                if (geometry.leftTurnCols.contains(rail.x()) && outward == QPoint(-1, 0)) {
+                    score += 5;
                 }
                 return -score;
             };

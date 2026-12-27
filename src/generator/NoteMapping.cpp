@@ -70,6 +70,8 @@ QString dropReasonText(DropReason reason)
         return QCoreApplication::translate("DropReason", "merged pedal/tremolo");
     case DropReason::RectangleCorner:
         return QCoreApplication::translate("DropReason", "note on a rectangle corner");
+    case DropReason::LoopStart:
+        return QCoreApplication::translate("DropReason", "note on the loop's starting tile");
     case DropReason::NoFreeSide:
         return QCoreApplication::translate("DropReason", "no free side on the rail");
     case DropReason::SideCapacity:
