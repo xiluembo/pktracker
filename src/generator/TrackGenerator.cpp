@@ -82,7 +82,19 @@ struct SidePlan {
     QVector<PlannedItem> lasers;
     QVector<PlannedItem> pinwheels;
     QVector<QPair<PlannedItem, StepNote>> soundItems;
-    QVector<QPair<StepNote, DropReason>> unplaced;
+};
+
+// One side of a rail while the notes of its step are being placed.
+struct SideAllocation {
+    QPoint outward;
+    QVector<StepNote> notes;
+    SidePlan plan;
+};
+
+struct PendingNote {
+    StepNote note;
+    int preferredSide = 0;
+    DropReason failReason = DropReason::SideCapacity;
 };
 
 struct Slot {
@@ -315,13 +327,22 @@ bool planFits(const SidePlan& plan, const PlacementContext& context, int pathIdx
                 return false; // would trigger another step's chain
             }
         }
+        // A pinwheel fires every laser whose beam reaches it.
+        for (const LayerCell& target : laserBeamCells(laser)) {
+            const auto pinIt = context.pinwheelCellStep.constFind(packLayerCell(target.cell, target.layer));
+            if (pinIt != context.pinwheelCellStep.constEnd() && *pinIt != simStep) {
+                return false; // would be fired by another step's chain
+            }
+        }
     }
     for (const auto& laserPair : context.placedLasers) {
         if (laserReachesCells(laserPair.first, newSoundCells)) {
             return false;
         }
         if (laserPair.second != simStep) {
-            for (const LayerCell& target : laserSoundTargetCells(laserPair.first)) {
+            const QVector<LayerCell> reached
+                = laserSoundTargetCells(laserPair.first) + laserBeamCells(laserPair.first);
+            for (const LayerCell& target : reached) {
                 if (newPinCells.contains(packLayerCell(target.cell, target.layer))) {
                     return false;
                 }
@@ -331,7 +352,7 @@ bool planFits(const SidePlan& plan, const PlacementContext& context, int pathIdx
     return true;
 }
 
-void commitPlan(SidePlan& plan, PlacementContext& context, int simStep)
+void commitPlan(const SidePlan& plan, PlacementContext& context, int simStep)
 {
     auto commitItem = [&](const PlannedItem& planned) {
         const int itemIndex = context.layoutItems.size();
@@ -690,6 +711,9 @@ GenerationResult generateTrack(const QuantizedSong& song, const ImportProfile& p
             if (outward == entry) {
                 return false; // guaranteed head-on
             }
+            if (context.rails.contains(packCell(rail + outward))) {
+                return false; // the track itself takes the laser's cell (corners)
+            }
             const QPoint beyond = rail - outward;
             const auto beyondIdx = context.railPathIndex.constFind(packCell(beyond));
             if (beyondIdx != context.railPathIndex.constEnd() && *beyondIdx != pathIdx + 1) {
@@ -737,31 +761,72 @@ GenerationResult generateTrack(const QuantizedSong& song, const ImportProfile& p
 
         const bool anchorsOk = !stepHasNotes(stepKey - 1) && !stepHasNotes(stepKey + 1);
 
-        QVector<QPair<QPoint, QVector<StepNote>>> sides;
-        if (freeSides.size() == 1) {
-            sides.push_back({freeSides[0], notes});
-        } else {
-            const int firstCount = (notes.size() + 1) / 2;
-            sides.push_back({freeSides[0], notes.mid(0, firstCount)});
-            sides.push_back({freeSides[1], notes.mid(firstCount)});
+        // The notes are split between the first two sides. A note that does not fit
+        // on its own side goes to any other free side before being dropped.
+        QVector<SideAllocation> sides;
+        for (const QPoint& outward : freeSides) {
+            sides.push_back({outward, {}, {}});
+        }
+        const int firstCount = sides.size() == 1 ? notes.size() : (notes.size() + 1) / 2;
+
+        QVector<PendingNote> pending;
+        for (int i = 0; i < notes.size(); ++i) {
+            pending.push_back({notes[i], i < firstCount ? 0 : 1, DropReason::SideCapacity});
         }
 
-        for (auto& side : sides) {
-            QVector<StepNote>& sideNotes = side.second;
-            while (!sideNotes.isEmpty()) {
-                SidePlan plan = planSide(rail, side.first, sideNotes, anchorsOk, maxPinwheelDepth);
-                if (plan.ok && planFits(plan, context, pathIdx, simStep)) {
-                    for (const auto& unplacedNote : plan.unplaced) {
-                        result.dropped.push_back({stepKey, unplacedNote.first.midi, unplacedNote.second});
-                    }
-                    commitPlan(plan, context, simStep);
-                    result.stats.placedNotes += plan.soundItems.size();
-                    break;
-                }
-                const StepNote removed = sideNotes.takeLast();
-                result.dropped.push_back({stepKey, removed.midi,
-                    plan.ok ? DropReason::SideConflict : plan.failReason});
+        auto placeOnSide = [&](PendingNote& pendingNote, SideAllocation& side) {
+            QVector<StepNote> sideNotes = side.notes;
+            sideNotes.push_back(pendingNote.note);
+            const SidePlan plan = planSide(rail, side.outward, sideNotes, anchorsOk, maxPinwheelDepth);
+            if (!plan.ok) {
+                return false;
             }
+            if (!planFits(plan, context, pathIdx, simStep)) {
+                pendingNote.failReason = DropReason::SideConflict;
+                return false;
+            }
+            side.notes = sideNotes;
+            side.plan = plan;
+            return true;
+        };
+        auto placeOnAnySide = [&](PendingNote& pendingNote) {
+            if (placeOnSide(pendingNote, sides[pendingNote.preferredSide])) {
+                return true;
+            }
+            for (int i = 0; i < sides.size(); ++i) {
+                if (i != pendingNote.preferredSide && placeOnSide(pendingNote, sides[i])) {
+                    return true;
+                }
+            }
+            return false;
+        };
+
+        // Each note changes the slots of the others (a Big drum fits above a mat where
+        // it would not fit on the ground), so retry the rest while something fits.
+        bool progress = true;
+        while (progress && !pending.isEmpty()) {
+            progress = false;
+            QVector<PendingNote> rest;
+            for (PendingNote& pendingNote : pending) {
+                if (placeOnAnySide(pendingNote)) {
+                    progress = true;
+                } else {
+                    rest.push_back(pendingNote);
+                }
+            }
+            pending = rest;
+        }
+
+        // The sides of a rail never share cells or sound range, so plans that fit
+        // one by one also fit together.
+        for (const SideAllocation& side : sides) {
+            if (!side.notes.isEmpty()) {
+                commitPlan(side.plan, context, simStep);
+                result.stats.placedNotes += side.plan.soundItems.size();
+            }
+        }
+        for (const PendingNote& pendingNote : pending) {
+            result.dropped.push_back({stepKey, pendingNote.note.midi, pendingNote.failReason});
         }
     }
 
