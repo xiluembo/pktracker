@@ -165,7 +165,7 @@ void MapRenderer::paintMap(QPainter& painter,
         drawWarnings(painter, bounds, layer, size, state, options.showWarningPanel);
     }
     if (options.showTriggerCounts && state.showTriggerCountOverlay) {
-        drawTriggerCountOverlay(painter, bounds, layer);
+        drawTriggerCountOverlay(painter, bounds, layer, clipPixels);
     }
     if (options.showSelection) {
         drawSelection(painter, bounds, layer, state, options.colors.selection);
@@ -596,16 +596,17 @@ void MapRenderer::drawSelectionRectangle(QPainter& painter, const QRect& bounds,
     painter.restore();
 }
 
-void MapRenderer::drawTriggerCountOverlay(QPainter& painter, const QRect& bounds, int layer) const
+void MapRenderer::drawTriggerCountOverlay(QPainter& painter, const QRect& bounds, int layer, const QRect* clipPixels) const
 {
     painter.save();
+    painter.setFont(QFont("Arial", 8, QFont::Bold));
     for (const Item& item : m_model->items()) {
-        if (item.layer != layer || !isSoundItem(item.kind)) {
+        if (item.layer != layer || !isSoundItem(item.kind) || !itemIntersectsClip(item, bounds, clipPixels)) {
             continue;
         }
 
         const QRect itemRect = footprintRect(item, bounds).adjusted(3, 3, -3, -3);
-        const int count = triggerCountForItem(item);
+        const int count = m_model->laserCountFor(item);
         const int badgeSize = 18;
         QRect badge(
             itemRect.right() - badgeSize + 1,
@@ -617,7 +618,6 @@ void MapRenderer::drawTriggerCountOverlay(QPainter& painter, const QRect& bounds
         painter.setBrush(count > 0 ? QColor("#ffffff") : QColor("#e6e6e6"));
         painter.drawEllipse(badge);
         painter.setPen(count > 0 ? QColor("#111111") : QColor("#777777"));
-        painter.setFont(QFont("Arial", 8, QFont::Bold));
         painter.drawText(badge, Qt::AlignCenter, QString::number(count));
     }
     painter.restore();
@@ -655,22 +655,6 @@ void MapRenderer::drawLaserHighlights(QPainter& painter, const QRect& bounds, in
         }
     }
     painter.restore();
-}
-
-int MapRenderer::triggerCountForItem(const Item& item) const
-{
-    int count = 0;
-    const QVector<LayerCell> occupiedCells = m_model->occupiedLayerCells(item);
-    for (const Item* laser : m_model->laserSensors()) {
-        const QVector<LayerCell> targets = laserSoundTargetCells(*laser);
-        for (const LayerCell& cell : occupiedCells) {
-            if (targets.contains(cell)) {
-                ++count;
-                break;
-            }
-        }
-    }
-    return count;
 }
 
 void MapRenderer::drawMapNorthIndicator(QPainter& painter, const QSize& canvasSize, Direction mapNorth) const

@@ -4,7 +4,9 @@
 #include "AboutInfo.h"
 #include "GridModel.h"
 #include "LayoutSerializer.h"
+#include "LaserUtils.h"
 #include "LayoutSimulator.h"
+#include "MapRenderer.h"
 #include "generator/NoteMapping.h"
 #include "generator/TrackGenerator.h"
 #include "midi/MidiSong.h"
@@ -14,6 +16,8 @@
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QHash>
 #include <QtCore/QSet>
+#include <QtGui/QImage>
+#include <QtGui/QPainter>
 #include <QtTest/QtTest>
 
 #include <algorithm>
@@ -65,6 +69,9 @@ class TestPktracks : public QObject {
 private slots:
     void aboutInfoHasEveryLicenseText();
     void licenseParagraphsJoinWrappedLines();
+    void laserCountMatchesTheLaserTargets();
+    void triggerCountsDrawTheSameWhenClipped();
+    void triggerCountsStayFastOnLargeMaps();
     void midiMapCoversPlayableRange();
     void foldKeepsRange();
     void foldPreservesPhraseContour();
@@ -1711,6 +1718,93 @@ void TestPktracks::licenseParagraphsJoinWrappedLines()
     QCOMPARE(paragraphs.value(1),
              QStringLiteral("Redistribution and use in source and binary forms, with or without modification, "
                             "are permitted provided that the following conditions are met:"));
+}
+
+void TestPktracks::laserCountMatchesTheLaserTargets()
+{
+    // Sound items of every shape among lasers facing every way, on four layers.
+    GridModel model;
+    const QVector<ItemKind> kinds = {ItemKind::Laser, ItemKind::MusicMi, ItemKind::Laser, ItemKind::BigDrum,
+                                     ItemKind::Laser, ItemKind::BooBox, ItemKind::Rail};
+    int next = 0;
+    for (int layer = 0; layer < 4; ++layer) {
+        for (int y = 0; y < 9; ++y) {
+            for (int x = 0; x < 9; ++x, ++next) {
+                model.addItem(kinds[next % kinds.size()], QPoint(x, y), layer, (next / 3) % 4);
+            }
+        }
+    }
+
+    QSet<int> counts;
+    for (const Item& item : model.items()) {
+        if (!isSoundItem(item.kind)) {
+            continue;
+        }
+        int expected = 0;
+        const QVector<LayerCell> cells = model.occupiedLayerCells(item);
+        for (const Item* laser : model.laserSensors()) {
+            const QVector<LayerCell> targets = laserSoundTargetCells(*laser);
+            if (std::any_of(cells.cbegin(), cells.cend(), [&](const LayerCell& cell) { return targets.contains(cell); })) {
+                ++expected;
+            }
+        }
+        QCOMPARE(model.laserCountFor(item), expected);
+        counts.insert(expected);
+    }
+    QVERIFY(counts.size() > 3); // the map covers different counts
+}
+
+void TestPktracks::triggerCountsDrawTheSameWhenClipped()
+{
+    GridModel model;
+    QVERIFY(model.addItem(ItemKind::Laser, QPoint(2, 2), 0, 0));
+    QVERIFY(model.addItem(ItemKind::MusicMi, QPoint(2, 3), 0, 0));
+    QVERIFY(model.addItem(ItemKind::BigDrum, QPoint(3, 2), 0, 0));
+    QVERIFY(model.addItem(ItemKind::MusicRe, QPoint(9, 9), 0, 0));
+
+    const MapRenderer renderer(&model);
+    MapRenderState state;
+    state.showTriggerCountOverlay = true;
+    const MapRenderOptions options;
+    const QImage whole = renderer.renderLayerToImage(0, state, options);
+
+    // Repaint the map in tiles that cut through the items and their badges.
+    QImage tiled(whole.size(), whole.format());
+    tiled.fill(options.colors.background);
+    const QSize tile(50, 50);
+    for (int y = 0; y < whole.height(); y += tile.height()) {
+        for (int x = 0; x < whole.width(); x += tile.width()) {
+            const QRect clip(QPoint(x, y), tile);
+            QPainter painter(&tiled);
+            painter.setRenderHint(QPainter::Antialiasing);
+            painter.setClipRect(clip);
+            renderer.paintMap(painter, 0, state, options, &clip);
+        }
+    }
+    QCOMPARE(tiled, whole);
+}
+
+void TestPktracks::triggerCountsStayFastOnLargeMaps()
+{
+    GridModel model;
+    for (int i = 0; i < 2000; ++i) {
+        const QPoint cell((i % 100) * 2, (i / 100) * 4);
+        QVERIFY(model.addItem(ItemKind::Laser, cell, 0, 2));
+        QVERIFY(model.addItem(ItemKind::MusicMi, cell - QPoint(0, 1), 0, 0));
+        QVERIFY(model.addItem(ItemKind::MusicMi, cell + QPoint(1, 0), 0, 0));
+    }
+
+    const MapRenderer renderer(&model);
+    MapRenderState state;
+    state.showTriggerCountOverlay = true;
+    const QRect clip(400, 300, 44, 44); // what one step of the cart repaints
+    QImage image(500, 400, QImage::Format_ARGB32_Premultiplied);
+    QPainter painter(&image);
+    QElapsedTimer timer;
+    timer.start();
+    renderer.paintMap(painter, 0, state, MapRenderOptions(), &clip);
+    // Takes a few milliseconds. Comparing every item with every laser took seconds.
+    QVERIFY2(timer.elapsed() < 1000, qPrintable(QString("%1 ms").arg(timer.elapsed())));
 }
 
 QTEST_MAIN(TestPktracks)

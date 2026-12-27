@@ -65,6 +65,9 @@ public:
     bool hasTJunction() const;
     std::optional<LayerCell> firstHandcarCell() const;
     QVector<const Item*> laserSensors() const;
+    // How many lasers play this item when they fire. Only looks around the item,
+    // so the cost does not grow with the map.
+    int laserCountFor(const Item& item) const;
 
     QString playValidationMessage(Direction initialDirection) const;
     QVector<int> headOnLaserIds(Direction initialDirection) const;

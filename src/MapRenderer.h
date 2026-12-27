@@ -100,9 +100,8 @@ private:
     void drawSelection(QPainter& painter, const QRect& bounds, int layer, const MapRenderState& state, const QColor& color) const;
     void drawSelectionRectangle(QPainter& painter, const QRect& bounds, const MapRenderState& state, const QColor& color) const;
     void drawMapNorthIndicator(QPainter& painter, const QSize& canvasSize, Direction mapNorth) const;
-    void drawTriggerCountOverlay(QPainter& painter, const QRect& bounds, int layer) const;
+    void drawTriggerCountOverlay(QPainter& painter, const QRect& bounds, int layer, const QRect* clipPixels) const;
     void drawLaserHighlights(QPainter& painter, const QRect& bounds, int layer, const MapRenderState& state) const;
-    int triggerCountForItem(const Item& item) const;
 
     const GridModel* m_model = nullptr;
 };
