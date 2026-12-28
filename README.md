@@ -33,6 +33,7 @@ percussion around them. Railtune lets you design that machine on a grid and hear
 - [Your first track](#your-first-track)
 - [How a track works](#how-a-track-works)
 - [Importing MIDI](#importing-midi)
+- [Building the track in the game](#building-the-track-in-the-game)
 - [Controls](#controls)
 - [Layout files](#layout-files)
 - [Building from source](#building-from-source)
@@ -49,6 +50,8 @@ percussion around them. Railtune lets you design that machine on a grid and hear
   in a different order in the game.
 - **Item counts** in the palette, so you know what to gather, and an overlay that shows how many lasers
   play each sound item.
+- **Build mode** to follow while you place the items in the game: it marks what is done, shows the progress
+  and numbers the rows and columns.
 - **Undo and redo**, copy and paste, and multiple selection.
 - **PNG export** of the map, one image per layer (desktop interface).
 - **Two interfaces**, one for desktop and one for touch screens, which share the same layout files.
@@ -164,6 +167,24 @@ result replaces the current map, but only when you apply it. The steps are:
 
 If too many notes are dropped, try fewer tracks, **Melody and bass only**, or more pinwheel nesting.
 
+## Building the track in the game
+
+With the map ready, choose **Edit → Build Mode** on desktop, or **Build mode** in the menu of the mobile
+interface. The map cannot be edited while it is on, so nothing moves by accident.
+
+- Click or tap an item after placing it in the game, or drag over several at once. Do it again to take the
+  marks away.
+- The rulers count columns and rows from the first item of the map, the same way on every layer. A thicker
+  line follows every fifth one. A green bar on a number shows how much of that column or row is in place,
+  and the whole number turns green when it is complete.
+- The progress of the layer and of the whole map is always in sight.
+- **Next missing item** shows what to place next, near the last items you marked, and moves on to the next
+  layer when one is complete.
+
+The marks are saved in the layout file: **save it before you close Railtune**, and open it again to go on
+where you stopped. Moving or rotating an item in the editor takes its mark away, as it has to be placed
+again.
+
 ## Controls
 
 ### Desktop interface
@@ -184,6 +205,10 @@ Choose **Select / Preview** in the palette to select and move items instead of p
 | Undo, redo | <kbd>Ctrl</kbd> + <kbd>Z</kbd>, and the system's redo shortcut |
 | Open, save | <kbd>Ctrl</kbd> + <kbd>O</kbd>, <kbd>S</kbd> |
 | Import MIDI | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>I</kbd> |
+| Turn build mode on or off | <kbd>Ctrl</kbd> + <kbd>B</kbd> |
+| Mark items in build mode | Click, or drag over an area |
+| Mark up to a cell in build mode | <kbd>Shift</kbd> + click |
+| Go to the next missing item in build mode | <kbd>N</kbd> |
 | Export the map as PNG | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>E</kbd> |
 
 On macOS, use <kbd>⌘</kbd> instead of <kbd>Ctrl</kbd>. To paste in a specific place, click an empty cell
@@ -200,6 +225,7 @@ with **Select / Preview** first.
 | Move the map | Drag an empty part of it |
 | Zoom | Pinch |
 | Select an area | Touch and hold, then drag; or use **Area** |
+| Mark items in build mode | Tap, or select an area |
 
 Speed, initial direction, map north and trigger counts are in **Settings**.
 
@@ -235,6 +261,7 @@ app also opens the file given as its first argument. This complete example plays
 | `rotationQuarters` | Clockwise quarter turns on the screen: 0 is up, 1 right, 2 down, 3 left. |
 | `anchor` | Column and row. Rows grow downwards, and negative values are valid. |
 | `layer` | Optional; 0, the bottom layer, when omitted. |
+| `built` | Optional; `true` for an item marked as placed in build mode. |
 
 A layout can have one handcar, and it must be on a rail.
 

@@ -19,6 +19,7 @@ QtObject {
     readonly property color primaryContainer: dark ? "#323d7a" : "#dfe3ff"
     readonly property color primaryContainerText: dark ? "#dfe3ff" : "#1a2569"
     readonly property color danger: dark ? "#ffb4ab" : "#b3261e"
+    readonly property color success: dark ? "#81c784" : "#2e7d32"
     readonly property color warningContainer: dark ? "#4d3a08" : "#ffefc9"
     readonly property color warningText: dark ? "#ffdf9b" : "#533d00"
     readonly property color scrim: "#99000000"

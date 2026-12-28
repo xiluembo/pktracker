@@ -6,6 +6,7 @@
 #include "AboutDialogs.h"
 #include "AppConstants.h"
 #include "BusyProgress.h"
+#include "MapRuler.h"
 #include "wizard/MidiImportWizard.h"
 #ifdef Q_OS_WASM
 #  include "web/WebFiles.h"
@@ -22,18 +23,22 @@
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QDockWidget>
 #include <QtWidgets/QFileDialog>
+#include <QtWidgets/QGridLayout>
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QListWidget>
 #include <QtWidgets/QListWidgetItem>
 #include <QtWidgets/QMenu>
 #include <QtWidgets/QMenuBar>
 #include <QtWidgets/QMessageBox>
+#include <QtWidgets/QProgressBar>
 #include <QtWidgets/QProgressDialog>
 #include <QtWidgets/QScrollArea>
 #include <QtWidgets/QScrollBar>
 #include <QtWidgets/QSpinBox>
 #include <QtWidgets/QStatusBar>
 #include <QtWidgets/QToolBar>
+
+#include <algorithm>
 
 MainWindow::MainWindow()
     : m_session(this)
@@ -45,11 +50,25 @@ MainWindow::MainWindow()
     m_scrollArea = new QScrollArea(this);
     m_scrollArea->setWidget(m_canvas);
     m_scrollArea->setWidgetResizable(false);
-    setCentralWidget(m_scrollArea);
+
+    // Beside the scroll area, so that the numbers stay in sight.
+    auto* central = new QWidget(this);
+    m_columnRuler = new MapRuler(Qt::Horizontal, m_canvas, central);
+    m_rowRuler = new MapRuler(Qt::Vertical, m_canvas, central);
+    auto* layout = new QGridLayout(central);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(0);
+    layout->addWidget(m_columnRuler, 0, 1);
+    layout->addWidget(m_rowRuler, 1, 0);
+    layout->addWidget(m_scrollArea, 1, 1);
+    layout->setColumnStretch(1, 1);
+    layout->setRowStretch(1, 1);
+    setCentralWidget(central);
 
     createPalette();
     createMenus();
     createTransportBar();
+    createBuildBar();
     createShortcuts();
     wireSession();
 
@@ -128,6 +147,9 @@ void MainWindow::updatePaletteCounts()
                 .arg(entry.value(QStringLiteral("name")).toString())
                 .arg(entry.value(QStringLiteral("count")).toInt()));
     }
+    if (m_buildModeAction) {
+        m_buildModeAction->setEnabled(m_session.isBuildMode() || !m_session.isEmpty());
+    }
 }
 
 void MainWindow::createMenus()
@@ -197,6 +219,16 @@ void MainWindow::createMenus()
     m_pasteAction->setShortcut(QKeySequence::Paste);
     connect(m_pasteAction, &QAction::triggered, this, [this]() {
         m_session.pasteClipboard();
+    });
+
+    editMenu->addSeparator();
+    m_buildModeAction = editMenu->addAction(tr("Build Mode"));
+    m_buildModeAction->setObjectName(QStringLiteral("buildModeAction"));
+    m_buildModeAction->setCheckable(true);
+    m_buildModeAction->setShortcut(QKeySequence("Ctrl+B"));
+    connect(m_buildModeAction, &QAction::toggled, this, [this](bool checked) {
+        m_canvas->endDrag();
+        m_session.setBuildMode(checked);
     });
 
     QMenu* viewMenu = menuBar()->addMenu(tr("View"));
@@ -304,6 +336,42 @@ void MainWindow::createTransportBar()
     m_stopAction->setEnabled(false);
 }
 
+void MainWindow::createBuildBar()
+{
+    addToolBarBreak();
+    m_buildBar = addToolBar(tr("Build Mode"));
+    m_buildBar->setObjectName(QStringLiteral("buildBar"));
+    m_buildBar->setMovable(false);
+    // Comes and goes with the mode, not from the menu that hides toolbars.
+    m_buildBar->toggleViewAction()->setVisible(false);
+    m_buildBar->hide();
+
+    m_layerProgressLabel = new QLabel(m_buildBar);
+    m_layerProgressLabel->setObjectName(QStringLiteral("layerProgressLabel"));
+    m_layerProgressLabel->setContentsMargins(4, 0, 8, 0);
+    m_buildBar->addWidget(m_layerProgressLabel);
+    m_layerProgressBar = new QProgressBar(m_buildBar);
+    m_layerProgressBar->setMaximumWidth(200);
+    m_layerProgressBar->setTextVisible(false);
+    m_buildBar->addWidget(m_layerProgressBar);
+    m_mapProgressLabel = new QLabel(m_buildBar);
+    m_mapProgressLabel->setContentsMargins(8, 0, 4, 0);
+    m_buildBar->addWidget(m_mapProgressLabel);
+
+    m_buildBar->addSeparator();
+    QAction* nextAction = m_buildBar->addAction(tr("Next Missing Item"));
+    nextAction->setObjectName(QStringLiteral("nextMissingAction"));
+    nextAction->setShortcut(QKeySequence("N"));
+    nextAction->setToolTip(tr("Next Missing Item (%1)").arg(nextAction->shortcut().toString(QKeySequence::NativeText)));
+    connect(nextAction, &QAction::triggered, this, [this]() {
+        m_session.showNextMissingItem();
+    });
+    QAction* leaveAction = m_buildBar->addAction(tr("Leave Build Mode"));
+    connect(leaveAction, &QAction::triggered, this, [this]() {
+        m_session.setBuildMode(false);
+    });
+}
+
 void MainWindow::createShortcuts()
 {
     auto* deleteShortcut = new QShortcut(QKeySequence::Delete, this);
@@ -348,6 +416,23 @@ void MainWindow::wireSession()
         m_session.handleRectSelectionFinished(rect);
     };
 
+    connect(&m_session, &PlannerSession::buildModeChanged, this, [this]() {
+        updateBuildMode();
+    });
+    connect(&m_session, &PlannerSession::buildProgressChanged, this, [this]() {
+        updateBuildProgress();
+    });
+    connect(&m_session, &PlannerSession::cellRevealed, this, [this](const QPoint& cell) {
+        scrollToCell(cell);
+    });
+    connect(&m_session, &PlannerSession::toolChanged, this, [this]() {
+        syncPaletteSelection();
+    });
+    for (QScrollBar* bar : {m_scrollArea->horizontalScrollBar(), m_scrollArea->verticalScrollBar()}) {
+        connect(bar, &QScrollBar::valueChanged, this, [this]() {
+            updateRulers();
+        });
+    }
     connect(&m_session, &PlannerSession::statusMessageChanged, this, [this]() {
         statusBar()->showMessage(m_session.statusMessage());
     });
@@ -362,9 +447,11 @@ void MainWindow::wireSession()
     });
     connect(&m_session, &PlannerSession::geometryChanged, this, [this]() {
         m_canvas->refreshGeometry();
+        updateRulers();
     });
     connect(&m_session, &PlannerSession::layerChanged, this, [this]() {
         m_canvas->setCurrentLayer(m_session.currentLayer());
+        updateRulers();
         syncLayerControls();
     });
     connect(&m_session, &PlannerSession::msPerTileChanged, this, [this]() {
@@ -415,6 +502,7 @@ void MainWindow::wireSession()
     syncLayerControls();
     syncDirectionControls();
     updateHistoryActions();
+    updateBuildMode();
 }
 
 void MainWindow::syncLayerControls()
@@ -457,6 +545,49 @@ void MainWindow::updateHistoryActions()
 {
     m_undoAction->setEnabled(m_session.canUndo() && !m_session.isPlaying());
     m_redoAction->setEnabled(m_session.canRedo() && !m_session.isPlaying());
+}
+
+void MainWindow::updateBuildMode()
+{
+    const bool building = m_session.isBuildMode();
+    {
+        const QSignalBlocker blocker(m_buildModeAction);
+        m_buildModeAction->setChecked(building);
+    }
+    m_buildModeAction->setEnabled(building || !m_session.isEmpty());
+    m_buildBar->setVisible(building);
+    m_columnRuler->setVisible(building);
+    m_rowRuler->setVisible(building);
+    m_palette->setEnabled(!building);
+    m_mapNorthCombo->setEnabled(!building);
+    for (QAction* action : {m_deleteAction, m_rotateAction, m_cutAction, m_copyAction, m_pasteAction,
+                            m_addTopLayerAction, m_addBottomLayerAction}) {
+        action->setEnabled(!building);
+    }
+}
+
+void MainWindow::updateBuildProgress()
+{
+    m_canvas->setBuildProgress(m_session.renderState().build);
+    updateRulers();
+    m_layerProgressLabel->setText(tr("Layer %1: %2 of %3")
+        .arg(m_session.currentLayer()).arg(m_session.builtInLayer()).arg(m_session.itemsInLayer()));
+    m_layerProgressBar->setMaximum(std::max(1, m_session.itemsInLayer())); // 0 means "busy"
+    m_layerProgressBar->setValue(m_session.builtInLayer());
+    m_mapProgressLabel->setText(tr("Whole map: %1 of %2")
+        .arg(m_session.builtInMap()).arg(m_session.itemsInMap()));
+}
+
+void MainWindow::updateRulers()
+{
+    m_columnRuler->update();
+    m_rowRuler->update();
+}
+
+void MainWindow::scrollToCell(const QPoint& cell)
+{
+    const QPoint center = m_canvas->cellPosition(cell) + QPoint(kCellSize, kCellSize) / 2;
+    m_scrollArea->ensureVisible(center.x(), center.y(), 3 * kCellSize, 3 * kCellSize);
 }
 
 void MainWindow::scrollToCartIfOffscreen()
@@ -600,6 +731,7 @@ void MainWindow::exportMapAsPng()
     options.showSelection = false;
     options.showSelectionRectangle = false;
     options.showMapNorth = true;
+    options.showBuildProgress = false;
 
     const int layerCount = m_session.maxLayer() + 1;
     if (layerCount == 1) {

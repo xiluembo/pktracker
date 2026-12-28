@@ -38,6 +38,12 @@ class PlannerSession : public QObject {
     Q_PROPERTY(bool hasHeadOnLasers READ hasHeadOnLasers NOTIFY headOnLasersChanged)
     Q_PROPERTY(bool dirty READ isDirty NOTIFY dirtyChanged)
     Q_PROPERTY(bool triggerOverlayVisible READ triggerOverlayVisible WRITE setTriggerOverlayVisible NOTIFY triggerOverlayChanged)
+    // Build mode: a tap marks items as placed in the game instead of editing the map.
+    Q_PROPERTY(bool buildMode READ isBuildMode WRITE setBuildMode NOTIFY buildModeChanged)
+    Q_PROPERTY(int builtInLayer READ builtInLayer NOTIFY buildProgressChanged)
+    Q_PROPERTY(int itemsInLayer READ itemsInLayer NOTIFY buildProgressChanged)
+    Q_PROPERTY(int builtInMap READ builtInMap NOTIFY buildProgressChanged)
+    Q_PROPERTY(int itemsInMap READ itemsInMap NOTIFY buildProgressChanged)
     Q_PROPERTY(QString statusMessage READ statusMessage NOTIFY statusMessageChanged)
     Q_PROPERTY(int selectedTool READ selectedToolAsInt WRITE setSelectedToolFromInt NOTIFY toolChanged)
     Q_PROPERTY(QVariantList paletteEntries READ paletteEntries NOTIFY paletteCountsChanged)
@@ -75,6 +81,15 @@ public:
     bool isDirty() const;
     bool triggerOverlayVisible() const;
     void setTriggerOverlayVisible(bool visible);
+    bool isBuildMode() const;
+    void setBuildMode(bool enabled);
+    // Zero outside build mode.
+    int builtInLayer() const;
+    int itemsInLayer() const;
+    int builtInMap() const;
+    int itemsInMap() const;
+    // Selects the item to place next and asks the views to show it.
+    Q_INVOKABLE void showNextMissingItem();
     QString statusMessage() const;
     int selectedToolAsInt() const;
     void setSelectedToolFromInt(int kindOrMinusOne);
@@ -140,6 +155,9 @@ signals:
     void headOnLasersChanged();
     void dirtyChanged();
     void triggerOverlayChanged();
+    void buildModeChanged();
+    void buildProgressChanged();
+    void cellRevealed(const QPoint& cell); // the views should bring it into sight
     void statusMessageChanged();
     void toolChanged();
     void paletteCountsChanged();
@@ -163,6 +181,13 @@ private:
     // The states kept for undo no longer match the saved file.
     void markHistoryModified();
     void setStatus(const QString& message);
+    // Tells why, when the map cannot be edited now.
+    bool editingBlocked();
+    void toggleBuilt(const QRect& cells);
+    void updateBuildProgress();
+    BuildProgress progressOrEmpty() const;
+    // Column and row as shown on the rulers.
+    QPoint rulerPosition(const QPoint& cell) const;
     void updatePlayAvailability();
     void updateHeadOnLaserWarnings();
     void updatePaletteCounts();
@@ -195,6 +220,7 @@ private:
     int m_selectedItemId = 0;
     QVector<int> m_selectedItemIds;
     std::optional<QPoint> m_selectionAnchorCell;
+    QRect m_lastBuiltCells; // where showNextMissingItem() goes on from
     QVector<Item> m_clipboardItems;
     QPoint m_clipboardOrigin;
     QPoint m_nextPasteOrigin;

@@ -54,6 +54,10 @@ private slots:
     void undoKeepsTheModifiedFlagHonest();
     void loadingALayoutClearsTheHistory();
     void undoIsBlockedWhilePlayingAndStopsAPausedCart();
+    void buildModeMarksItems();
+    void buildModeBlocksEditing();
+    void buildProgressIsResumedFromTheFile();
+    void nextMissingItemIsSelectedAndRevealed();
 };
 
 void TestPlannerSession::playbackSignalsExposeTheNewState()
@@ -287,6 +291,145 @@ void TestPlannerSession::loadingALayoutClearsTheHistory()
     QVERIFY2(session.loadTrackLayout(TrackLayout(), &error), qPrintable(error));
     QVERIFY(!session.canUndo());
     QVERIFY(!session.canRedo());
+}
+
+void TestPlannerSession::buildModeMarksItems()
+{
+    PlannerSession session;
+    buildLine(session, 5);
+    QVERIFY(session.model().addItem(ItemKind::Rail, QPoint(0, 0), 1, 0));
+    session.setSelectedTool(ItemKind::Rail);
+    session.setBuildMode(true);
+    QVERIFY(session.isBuildMode());
+    QCOMPARE(session.selectedToolAsInt(), -1);
+    QCOMPARE(session.itemsInLayer(), 6); // with the handcar
+    QCOMPARE(session.itemsInMap(), 7);
+    session.model().setDirty(false);
+
+    const auto tap = [&](const QPoint& cell, Qt::KeyboardModifiers modifiers = Qt::NoModifier) {
+        // Whatever the tool, nothing is placed.
+        session.handleCellClicked(cell, ItemKind::Pinwheel, modifiers);
+    };
+    tap(QPoint(0, 0)); // the rail and the handcar on it
+    QCOMPARE(session.builtInLayer(), 2);
+    QVERIFY(session.isDirty());
+    tap(QPoint(0, 0));
+    QCOMPARE(session.builtInLayer(), 0);
+    tap(QPoint(0, 4));
+    QCOMPARE(session.builtInLayer(), 0);
+
+    // An area that is partly marked gets marked; a complete one is cleared.
+    tap(QPoint(1, 0));
+    session.handleRectSelection(0, 0, 2, 0);
+    QCOMPARE(session.builtInLayer(), 4);
+    session.handleRectSelection(0, 0, 2, 0);
+    QCOMPARE(session.builtInLayer(), 0);
+    session.undo();
+    QCOMPARE(session.builtInLayer(), 4);
+    session.undo();
+    QCOMPARE(session.builtInLayer(), 1);
+    session.redo();
+    QCOMPARE(session.builtInLayer(), 4);
+
+    // Shift goes on from the last cell.
+    tap(QPoint(3, 0));
+    tap(QPoint(4, 0), Qt::ShiftModifier);
+    QCOMPARE(session.builtInLayer(), 6);
+    QCOMPARE(session.itemsInMap() - session.builtInMap(), 1);
+    QCOMPARE(session.model().items().size(), 7);
+}
+
+void TestPlannerSession::buildModeBlocksEditing()
+{
+    PlannerSession session;
+    buildLine(session, 5);
+    QVERIFY(session.model().addItem(ItemKind::MusicSol, QPoint(3, 3), 1, 0));
+    session.setCurrentLayer(0);
+    session.setSelectedItem(session.model().items().first().id);
+    session.copySelection();
+    session.play();
+    session.setBuildMode(true);
+    QVERIFY(!session.isPlaying());
+    QVERIFY(!session.hasSelection());
+
+    const QString before = snapshot(session);
+    const QVector<std::function<void()>> edits = {
+        [&]() { session.pasteClipboard(); },
+        [&]() { session.cutSelection(); },
+        [&]() { session.deleteSelected(); },
+        [&]() { session.rotateSelected(); },
+        [&]() { session.addTopLayer(); },
+        [&]() { session.addBottomLayer(); },
+        [&]() { session.setMapNorth(Direction::East); },
+        [&]() { QVERIFY(!session.handleItemDragged(session.model().items().last().id, QPoint(8, 8))); },
+    };
+    for (const auto& edit : edits) {
+        session.showNextMissingItem(); // leaves an item selected
+        edit();
+        QCOMPARE(snapshot(session), before);
+        QVERIFY(!session.canUndo());
+    }
+
+    session.setBuildMode(false);
+    QCOMPARE(session.itemsInMap(), 0);
+    session.pasteClipboard();
+    QVERIFY(snapshot(session) != before);
+}
+
+void TestPlannerSession::buildProgressIsResumedFromTheFile()
+{
+    QTemporaryDir dir;
+    const QString path = dir.filePath(QStringLiteral("half.pktrack.json"));
+    {
+        PlannerSession session;
+        buildLine(session, 6);
+        session.setBuildMode(true);
+        session.handleRectSelection(0, 0, 2, 0);
+        QVERIFY(session.saveLayoutToPath(path));
+        QVERIFY(!session.isDirty());
+        QVERIFY(session.isBuildMode());
+    }
+    PlannerSession session;
+    QVERIFY(session.loadLayoutFromPath(path));
+    QVERIFY(!session.isDirty());
+    session.setBuildMode(true);
+    QCOMPARE(session.builtInMap(), 4);
+    session.showNextMissingItem();
+    QCOMPARE(session.model().findItem(session.selectedItemIds().first())->anchor, QPoint(3, 0));
+
+    // Another file starts out of build mode.
+    QVERIFY(session.loadLayoutFromPath(path));
+    QVERIFY(!session.isBuildMode());
+}
+
+void TestPlannerSession::nextMissingItemIsSelectedAndRevealed()
+{
+    PlannerSession session;
+    buildLine(session, 3);
+    session.addTopLayer();
+    QVERIFY(session.model().addItem(ItemKind::Laser, QPoint(7, 7), 1, 0));
+    session.setCurrentLayer(0);
+    QSignalSpy revealed(&session, &PlannerSession::cellRevealed);
+    session.showNextMissingItem();
+    QCOMPARE(revealed.count(), 0); // only in build mode
+
+    session.setBuildMode(true);
+    session.handleRectSelection(0, 0, 1, 0);
+    session.showNextMissingItem();
+    QCOMPARE(revealed.takeLast().first().toPoint(), QPoint(2, 0));
+    session.handleCellClicked(2, 0, 0);
+    QVERIFY(!session.hasSelection());
+
+    // The layer is complete, so it goes on in the one above.
+    session.showNextMissingItem();
+    QCOMPARE(session.currentLayer(), 1);
+    QCOMPARE(session.itemsInLayer(), 1);
+    QCOMPARE(revealed.takeLast().first().toPoint(), QPoint(7, 7));
+    session.handleCellClicked(7, 7, 0);
+    QCOMPARE(session.builtInMap(), session.itemsInMap());
+    revealed.clear();
+    session.showNextMissingItem();
+    QCOMPARE(revealed.count(), 0);
 }
 
 void TestPlannerSession::undoIsBlockedWhilePlayingAndStopsAPausedCart()

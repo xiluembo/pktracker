@@ -8,7 +8,8 @@ import RailtuneUi
 FloatingPanel {
     id: bar
 
-    readonly property bool wanted: !plannerSession.playing && (plannerSession.hasSelection || plannerSession.hasClipboard)
+    readonly property bool wanted: !plannerSession.playing && !plannerSession.buildMode
+                                   && (plannerSession.hasSelection || plannerSession.hasClipboard)
 
     implicitWidth: row.implicitWidth + 8
     implicitHeight: Theme.touch + 4

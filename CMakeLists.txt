@@ -60,6 +60,8 @@ qt_add_library(pktracks_core STATIC
     src/AboutInfo.cpp
     src/AboutInfo.h
     src/AppConstants.h
+    src/BuildProgress.cpp
+    src/BuildProgress.h
     src/GridModel.cpp
     src/GridModel.h
     src/ItemTypes.cpp
@@ -142,6 +144,8 @@ qt_add_library(pktracks_ui STATIC
     src/AboutDialogs.h
     src/GridCanvas.cpp
     src/GridCanvas.h
+    src/MapRuler.cpp
+    src/MapRuler.h
 )
 target_link_libraries(pktracks_ui PUBLIC pktracks_session Qt6::Widgets)
 
@@ -213,6 +217,7 @@ if(PKTRACKS_MOBILE_UI)
             src/mobile/qml/AboutPage.qml
             src/mobile/qml/AppIcon.qml
             src/mobile/qml/AppMenuItem.qml
+            src/mobile/qml/BuildBar.qml
             src/mobile/qml/EditorPage.qml
             src/mobile/qml/EmptyState.qml
             src/mobile/qml/FloatingPanel.qml

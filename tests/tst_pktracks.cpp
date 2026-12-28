@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "AboutInfo.h"
+#include "BuildProgress.h"
 #include "GridModel.h"
 #include "LayoutSerializer.h"
 #include "LaserUtils.h"
@@ -81,6 +82,11 @@ private slots:
     void assignSuggestedRolesPrefersHighTessitura();
     void serializerRoundTrip();
     void serializerRejectsOutOfRangeValues();
+    void serializerKeepsWhatIsBuilt();
+    void editsTakeTheBuiltMarkAway();
+    void buildProgressCountsLayersRowsAndColumns();
+    void nextMissingItemGoesOnFromTheLastArea();
+    void buildProgressStaysFastOnLargeMaps();
     void quantizeMergesAndDedupes();
     void quantizePreservesMelodyContour();
     void quantizeUsesGlobalTranspose();
@@ -308,6 +314,150 @@ void TestPktracks::serializerRejectsOutOfRangeValues()
     QVERIFY(!parse(",\"anchor\":{\"col\":0.5,\"row\":0}", 100, &layout));
     QVERIFY(!parse(origin + ",\"layer\":-1", 100, &layout));
     QVERIFY(!parse(origin + ",\"layer\":1e12", 100, &layout));
+}
+
+void TestPktracks::serializerKeepsWhatIsBuilt()
+{
+    TrackLayout layout;
+    layout.items = {
+        Item{0, ItemKind::Handcar, QPoint(0, 0), 0, 0, true}, // added after the rails
+        Item{0, ItemKind::Rail, QPoint(0, 0), 0, 0, true},
+        Item{0, ItemKind::Rail, QPoint(1, 0), 0, 0},
+    };
+    const QJsonObject json = layoutToJson(layout);
+    const QJsonArray items = json.value("items").toArray();
+    QCOMPARE(items.at(0).toObject().value("built").toBool(), true);
+    // Files without marks stay as they were before build mode.
+    QVERIFY(!items.at(2).toObject().contains("built"));
+
+    TrackLayout parsed;
+    GridModel model;
+    QString error;
+    QVERIFY2(layoutFromJson(json, &parsed, &error), qPrintable(error));
+    QVERIFY2(buildGridModelFromLayout(parsed, &model, &error), qPrintable(error));
+    QVERIFY(!model.isDirty());
+    QCOMPARE(model.items().size(), 3);
+    for (const Item& item : model.items()) {
+        QCOMPARE(item.built, item.anchor == QPoint(0, 0));
+    }
+}
+
+void TestPktracks::editsTakeTheBuiltMarkAway()
+{
+    GridModel model;
+    int mat = 0;
+    int laser = 0;
+    int drum = 0;
+    QVERIFY(model.addItem(ItemKind::MusicSol, QPoint(0, 0), 0, 0, &mat));
+    QVERIFY(model.addItem(ItemKind::Laser, QPoint(2, 0), 0, 0, &laser));
+    QVERIFY(model.addItem(ItemKind::BigDrum, QPoint(4, 0), 0, 0, &drum));
+    const GridModel before = model;
+    model.setDirty(false);
+    const QVector<int> all{mat, laser, drum};
+    QCOMPARE(model.setBuilt(all, false), 0);
+    QVERIFY(!model.isDirty());
+    QCOMPARE(model.setBuilt(all, true), 3);
+    QVERIFY(model.isDirty());
+    QCOMPARE(model.setBuilt(all, true), 0);
+    QVERIFY(!before.findItem(mat)->built); // copies are kept for undo
+
+    QVERIFY(model.rotateItem(mat));
+    QVERIFY(!model.findItem(mat)->built);
+    QVERIFY(model.moveItem(laser, QPoint(2, 3)));
+    QVERIFY(!model.findItem(laser)->built);
+    QVERIFY(model.moveItems({laser}, QPoint(1, 0)));
+    QVERIFY(model.findItem(drum)->built);
+    // Neither changes where the items go in relation to each other.
+    model.shiftLayersUp(0);
+    model.setBuilt({mat}, true);
+    model.remapMusicMatRotationsForMapNorth(Direction::North, Direction::East);
+    QVERIFY(model.findItem(mat)->built);
+    QVERIFY(model.findItem(drum)->built);
+}
+
+void TestPktracks::buildProgressCountsLayersRowsAndColumns()
+{
+    QCOMPARE(buildProgress(GridModel(), 0).map.total, 0);
+    QVERIFY(!buildProgress(GridModel(), 0).map.isComplete());
+
+    GridModel model;
+    int rail = 0;
+    int drum = 0;
+    QVERIFY(model.addItem(ItemKind::Rail, QPoint(-2, 5), 0, 0, &rail));
+    QVERIFY(model.addItem(ItemKind::Rail, QPoint(-1, 5), 0, 0));
+    QVERIFY(model.addItem(ItemKind::BigDrum, QPoint(-2, 6), 0, 0, &drum)); // down to row 7
+    QVERIFY(model.addItem(ItemKind::Rail, QPoint(1, 3), 2, 0));
+    model.setBuilt({rail, drum}, true);
+
+    const BuildProgress ground = buildProgress(model, 0);
+    // The rulers count from the same cell on every layer.
+    QCOMPARE(ground.bounds, QRect(QPoint(-2, 3), QPoint(1, 7)));
+    QCOMPARE(buildProgress(model, 2).bounds, ground.bounds);
+    QCOMPARE(ground.map.built, 2);
+    QCOMPARE(ground.map.total, 4);
+    QCOMPARE(ground.layer.built, 2);
+    QCOMPARE(ground.layer.total, 3);
+    QVERIFY(ground.columns.at(0).isComplete());
+    QCOMPARE(ground.columns.at(0).total, 2);
+    QCOMPARE(ground.columns.at(1).built, 0);
+    QCOMPARE(ground.columns.at(1).total, 1);
+    QCOMPARE(ground.columns.at(3).total, 0); // only on the other layer
+    QCOMPARE(ground.rows.at(2).built, 1);
+    QCOMPARE(ground.rows.at(2).total, 2);
+    QVERIFY(ground.rows.at(3).isComplete());
+    QVERIFY(ground.rows.at(4).isComplete());
+}
+
+void TestPktracks::nextMissingItemGoesOnFromTheLastArea()
+{
+    GridModel model;
+    for (int x = 0; x < 10; ++x) {
+        QVERIFY(model.addItem(ItemKind::Rail, QPoint(x, 0), 0, 0));
+    }
+    QVERIFY(model.addItem(ItemKind::Handcar, QPoint(0, 0), 0, 0));
+    QVERIFY(model.addItem(ItemKind::Rail, QPoint(0, 9), 1, 0));
+    const auto next = [&](int layer, const QRect& from = {}) {
+        const Item* item = nextMissingItem(model, layer, from);
+        return item ? LayerCell{item->anchor, item->layer} : LayerCell{QPoint(-99, -99), -1};
+    };
+    const auto mark = [&](const QRect& cells, int layer) {
+        model.setBuilt(model.itemIdsInRect(cells, layer), true);
+    };
+
+    QCOMPARE(nextMissingItem(model, 0)->kind, ItemKind::Rail); // the handcar needs it
+    QCOMPARE(next(0).cell, QPoint(0, 0));
+    QCOMPARE(next(1).layer, 1);
+
+    // After reopening the file: beside what is built, not at the start of the map.
+    mark(QRect(4, 0, 2, 1), 0);
+    QCOMPARE(next(0).cell, QPoint(3, 0));
+    // After marking an area: the closest to it.
+    mark(QRect(6, 0, 2, 1), 0);
+    QCOMPARE(next(0, QRect(6, 0, 2, 1)).cell, QPoint(8, 0));
+
+    mark(QRect(0, 0, 10, 1), 0);
+    QCOMPARE(next(0).layer, 1);
+    mark(QRect(0, 9, 1, 1), 1);
+    QVERIFY(!nextMissingItem(model, 0));
+}
+
+void TestPktracks::buildProgressStaysFastOnLargeMaps()
+{
+    TrackLayout layout;
+    for (int i = 0; i < 20000; ++i) {
+        layout.items.push_back(Item{0, ItemKind::Rail, QPoint(i % 200, i / 200), 0, 0, i % 2 == 0});
+    }
+    GridModel model;
+    QString error;
+    QVERIFY2(buildGridModelFromLayout(layout, &model, &error), qPrintable(error));
+    QElapsedTimer timer;
+    timer.start();
+    for (int i = 0; i < 10; ++i) {
+        QCOMPARE(buildProgress(model, 0).map.built, 10000);
+        QVERIFY(nextMissingItem(model, 0));
+    }
+    // One mark on this map must not be felt. Generous, for slow CI machines.
+    QVERIFY2(timer.elapsed() < 2000, qPrintable(QString::number(timer.elapsed())));
 }
 
 void TestPktracks::suggestGridDivisorPrefersCoarseWhenAligned()

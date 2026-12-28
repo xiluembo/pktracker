@@ -33,6 +33,11 @@ public:
     void setTriggerCountOverlayVisible(bool visible);
     void setHeadOnLaserIds(const QVector<int>& ids);
     void setMapNorth(Direction mapNorth);
+    // Build mode, when set: a click or an area marks items instead of editing.
+    void setBuildProgress(const std::optional<BuildProgress>& progress);
+    const std::optional<BuildProgress>& buildProgress() const;
+    // Top left corner of a cell, in pixels of the canvas.
+    QPoint cellPosition(const QPoint& cell) const;
     void refreshGeometry();
     // Drops the item being dragged, if any, where it is now.
     void endDrag();

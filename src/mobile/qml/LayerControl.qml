@@ -60,13 +60,13 @@ FloatingPanel {
                 AppMenuItem {
                     text: qsTr("Add layer above")
                     glyph: "up"
-                    enabled: !plannerSession.playing
+                    enabled: !plannerSession.playing && !plannerSession.buildMode
                     onTriggered: plannerSession.addTopLayer()
                 }
                 AppMenuItem {
                     text: qsTr("Add layer below")
                     glyph: "down"
-                    enabled: !plannerSession.playing
+                    enabled: !plannerSession.playing && !plannerSession.buildMode
                     onTriggered: plannerSession.addBottomLayer()
                 }
             }

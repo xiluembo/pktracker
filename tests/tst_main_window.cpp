@@ -10,10 +10,13 @@
 #include <QtWidgets/QAbstractButton>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QDialog>
+#include <QtWidgets/QLabel>
 #include <QtWidgets/QListWidget>
 #include <QtWidgets/QMessageBox>
 #include <QtWidgets/QPlainTextEdit>
 #include <QtWidgets/QScrollArea>
+#include <QtWidgets/QScrollBar>
+#include <QtWidgets/QToolBar>
 
 class TestMainWindow : public QObject {
     Q_OBJECT
@@ -24,6 +27,7 @@ private slots:
     void undoAndRedoFromTheEditMenu();
     void draggingUndoesAsOneStep();
     void helpMenuOpensTheAboutDialogs();
+    void buildModeMarksWithClicksAndAreas();
 };
 
 void TestMainWindow::closingAsksAboutUnsavedChanges()
@@ -253,6 +257,76 @@ void TestMainWindow::helpMenuOpensTheAboutDialogs()
         list->setCurrentRow(row);
         QVERIFY2(!license->toPlainText().isEmpty(), qPrintable(list->item(row)->text()));
     }
+}
+
+void TestMainWindow::buildModeMarksWithClicksAndAreas()
+{
+    MainWindow window;
+    window.resize(900, 700);
+    window.show();
+    QVERIFY(QTest::qWaitForWindowActive(&window));
+    auto* mode = window.findChild<QAction*>(QStringLiteral("buildModeAction"));
+    auto* next = window.findChild<QAction*>(QStringLiteral("nextMissingAction"));
+    auto* bar = window.findChild<QToolBar*>(QStringLiteral("buildBar"));
+    auto* progress = window.findChild<QLabel*>(QStringLiteral("layerProgressLabel"));
+    auto* undo = window.findChild<QAction*>(QStringLiteral("undoAction"));
+    auto* palette = window.findChild<QListWidget*>();
+    auto* scrollArea = window.findChild<QScrollArea*>();
+    QWidget* canvas = scrollArea->widget();
+    QVERIFY(mode && next && bar && progress && undo);
+    QVERIFY(!mode->isEnabled()); // nothing to build yet
+
+    TrackLayout layout;
+    for (int x = 0; x < 60; ++x) {
+        layout.items.push_back(Item{0, ItemKind::Rail, QPoint(x, 0), 0, 0});
+    }
+    QString error;
+    QVERIFY2(window.loadTrackLayout(layout, &error), qPrintable(error));
+    GridModel model;
+    QVERIFY(buildGridModelFromLayout(layout, &model, &error));
+    const QRect bounds = model.visibleBounds(0);
+    const auto at = [&](int x) {
+        return QPoint((x - bounds.left()) * kCellSize + kCellSize / 2, (0 - bounds.top()) * kCellSize + kCellSize / 2);
+    };
+    const auto drag = [&](int from, int to) {
+        QTest::mousePress(canvas, Qt::LeftButton, Qt::NoModifier, at(from));
+        QMouseEvent move(QEvent::MouseMove, at(to), canvas->mapToGlobal(at(to)), Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+        QCoreApplication::sendEvent(canvas, &move);
+        QTest::mouseRelease(canvas, Qt::LeftButton, Qt::NoModifier, at(to));
+    };
+
+    palette->setCurrentRow(palette->count() - 1);
+    QVERIFY(mode->isEnabled());
+    QVERIFY(!bar->isVisible());
+    const QSize mapSize = canvas->size();
+    mode->trigger();
+    QVERIFY(bar->isVisible());
+    QVERIFY(!palette->isEnabled());
+    QCOMPARE(palette->currentRow(), 0);
+
+    QTest::mouseClick(canvas, Qt::LeftButton, Qt::NoModifier, at(1));
+    QVERIFY2(progress->text().contains(QStringLiteral("1 of 60")), qPrintable(progress->text()));
+    drag(2, 5); // from an item, which does not move
+    QVERIFY2(progress->text().contains(QStringLiteral("5 of 60")), qPrintable(progress->text()));
+    QTest::mouseClick(canvas, Qt::LeftButton, Qt::ShiftModifier, at(9));
+    QVERIFY2(progress->text().contains(QStringLiteral("9 of 60")), qPrintable(progress->text()));
+    QCOMPARE(canvas->size(), mapSize);
+    undo->trigger();
+    QVERIFY2(progress->text().contains(QStringLiteral("5 of 60")), qPrintable(progress->text()));
+
+    // The next missing item is scrolled into sight.
+    drag(0, 50);
+    scrollArea->horizontalScrollBar()->setValue(0);
+    next->trigger();
+    QVERIFY(scrollArea->viewport()->rect().contains(canvas->mapTo(scrollArea->viewport(), at(51))));
+
+    mode->trigger();
+    QVERIFY(!bar->isVisible());
+    QVERIFY(palette->isEnabled());
+    while (undo->isEnabled()) {
+        undo->trigger();
+    }
+    QVERIFY(window.close());
 }
 
 QTEST_MAIN(TestMainWindow)

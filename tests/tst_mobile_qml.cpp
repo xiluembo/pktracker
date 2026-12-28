@@ -4,6 +4,7 @@
 #include "AboutInfo.h"
 #include "ItemIcon.h"
 #include "MidiImportController.h"
+#include "PlannerSession.h"
 
 #include <MidiFile.h>
 
@@ -18,6 +19,7 @@ class TestMobileQml : public QObject {
 private slots:
     void gridDivisorControlFollowsTheController();
     void aboutPagesLoad();
+    void buildBarShowsTheProgress();
 };
 
 namespace {
@@ -123,6 +125,42 @@ void TestMobileQml::aboutPagesLoad()
     QVERIFY(text);
     QVERIFY(text->property("count").toInt() > 0);
 
+    QCOMPARE(warnings.count(), 0);
+}
+
+void TestMobileQml::buildBarShowsTheProgress()
+{
+    QTemporaryDir dir;
+    QVERIFY(makeModule(dir.path()));
+
+    PlannerSession session;
+    for (int x = 0; x < 4; ++x) {
+        QVERIFY(session.model().addItem(ItemKind::Rail, QPoint(x, 0), 0, 0));
+    }
+    session.setBuildMode(true);
+
+    QQmlEngine engine;
+    engine.addImportPath(dir.path());
+    engine.rootContext()->setContextProperty(QStringLiteral("plannerSession"), &session);
+    QSignalSpy warnings(&engine, &QQmlEngine::warnings);
+    QQmlComponent component(&engine, QUrl::fromLocalFile(
+        dir.filePath(QStringLiteral("RailtuneUi/BuildBar.qml"))));
+    const QScopedPointer<QObject> bar(component.create());
+    QVERIFY2(bar, qPrintable(component.errorString()));
+    const auto child = [&](const char* name) { return bar->findChild<QObject*>(QLatin1String(name)); };
+    QObject* label = child("layerProgressLabel");
+    QObject* next = child("nextMissingButton");
+    QVERIFY(label && next && child("areaButton") && child("leaveBuildButton"));
+
+    session.handleRectSelection(0, 0, 2, 0);
+    QCOMPARE(label->property("text").toString(), QStringLiteral("Layer 0: 3 of 4"));
+    QVERIFY(QMetaObject::invokeMethod(next, "click"));
+    QCOMPARE(session.selectedItemIds(), QVector<int>{session.model().items().last().id});
+    session.handleCellClicked(3, 0, 0);
+    QVERIFY(!next->property("enabled").toBool());
+
+    QVERIFY(QMetaObject::invokeMethod(child("leaveBuildButton"), "click"));
+    QVERIFY(!session.isBuildMode());
     QCOMPARE(warnings.count(), 0);
 }
 

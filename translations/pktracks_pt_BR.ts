@@ -111,6 +111,29 @@
     </message>
 </context>
 <context>
+    <name>BuildBar</name>
+    <message>
+        <source>Layer %1: %2 of %3</source>
+        <translation>Camada %1: %2 de %3</translation>
+    </message>
+    <message>
+        <source>Whole map: %1 of %2</source>
+        <translation>Mapa inteiro: %1 de %2</translation>
+    </message>
+    <message>
+        <source>Mark an area</source>
+        <translation>Marcar uma área</translation>
+    </message>
+    <message>
+        <source>Next missing item</source>
+        <translation>Próximo item que falta</translation>
+    </message>
+    <message>
+        <source>Leave build mode</source>
+        <translation>Sair do modo construção</translation>
+    </message>
+</context>
+<context>
     <name>DropReason</name>
     <message>
         <source>unmapped percussion</source>
@@ -172,6 +195,10 @@
         <translation>Railtune</translation>
     </message>
     <message>
+        <source>Build mode</source>
+        <translation>Modo construção</translation>
+    </message>
+    <message>
         <source>Unsaved changes</source>
         <translation>Alterações não salvas</translation>
     </message>
@@ -200,6 +227,10 @@
         <translation>Importar MIDI…</translation>
     </message>
     <message>
+        <source>Leave build mode</source>
+        <translation>Sair do modo construção</translation>
+    </message>
+    <message>
         <source>Settings</source>
         <translation>Ajustes</translation>
     </message>
@@ -210,6 +241,10 @@
     <message>
         <source>Third-party software</source>
         <translation>Software de terceiros</translation>
+    </message>
+    <message>
+        <source>Drag over the items you have placed, or tap them one by one.</source>
+        <translation>Arraste sobre os itens que você já colocou ou toque em um por um.</translation>
     </message>
     <message>
         <source>Drag to select an area, or tap items one by one.</source>
@@ -649,6 +684,10 @@ Marcadores: %10</translation>
         <translation>Colar</translation>
     </message>
     <message>
+        <source>Build Mode</source>
+        <translation>Modo construção</translation>
+    </message>
+    <message>
         <source>View</source>
         <translation>Exibir</translation>
     </message>
@@ -717,8 +756,28 @@ Marcadores: %10</translation>
         <translation>Parar</translation>
     </message>
     <message>
+        <source>Next Missing Item</source>
+        <translation>Próximo item que falta</translation>
+    </message>
+    <message>
+        <source>Next Missing Item (%1)</source>
+        <translation>Próximo item que falta (%1)</translation>
+    </message>
+    <message>
+        <source>Leave Build Mode</source>
+        <translation>Sair do modo construção</translation>
+    </message>
+    <message>
         <source>Cannot Play</source>
         <translation>Não é possível reproduzir</translation>
+    </message>
+    <message>
+        <source>Layer %1: %2 of %3</source>
+        <translation>Camada %1: %2 de %3</translation>
+    </message>
+    <message>
+        <source>Whole map: %1 of %2</source>
+        <translation>Mapa inteiro: %1 de %2</translation>
     </message>
     <message>
         <source>Stop playback before importing MIDI.</source>
@@ -1309,6 +1368,60 @@ Notas colocadas: %6/%7 · Eventos: %8 · %9 s</translation>
     <message>
         <source>Stop playback before editing.</source>
         <translation>Pare a reprodução antes de editar.</translation>
+    </message>
+    <message>
+        <source>Mark the items as you place them in the game.</source>
+        <translation>Marque os itens conforme os coloca no jogo.</translation>
+    </message>
+    <message>
+        <source>Build mode closed. The map can be edited again.</source>
+        <translation>Modo construção encerrado. O mapa pode ser editado de novo.</translation>
+    </message>
+    <message>
+        <source>Leave build mode to edit the map.</source>
+        <translation>Saia do modo construção para editar o mapa.</translation>
+    </message>
+    <message>
+        <source>There is nothing to mark here.</source>
+        <translation>Não há nada para marcar aqui.</translation>
+    </message>
+    <message>
+        <source>Everything is in place!</source>
+        <translation>Está tudo no lugar!</translation>
+    </message>
+    <message>
+        <source>Layer %1 is complete.</source>
+        <translation>Camada %1 completa.</translation>
+    </message>
+    <message>
+        <source>%1 placed at column %2, row %3.</source>
+        <translation>Colocado: %1, coluna %2, linha %3.</translation>
+    </message>
+    <message>
+        <source>%1 at column %2, row %3 is no longer marked.</source>
+        <translation>Desmarcado: %1, coluna %2, linha %3.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n item(s) marked as placed.</source>
+        <translation>
+            <numerusform>%n item marcado como colocado.</numerusform>
+            <numerusform>%n itens marcados como colocados.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n item(s) no longer marked.</source>
+        <translation>
+            <numerusform>%n item desmarcado.</numerusform>
+            <numerusform>%n itens desmarcados.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Next: %1 facing %2, at column %3, row %4.</source>
+        <translation>Próximo: %1 virado para o %2, coluna %3, linha %4.</translation>
+    </message>
+    <message>
+        <source>Next: %1 at column %2, row %3.</source>
+        <translation>Próximo: %1, coluna %2, linha %3.</translation>
     </message>
     <message>
         <source>%1 placed.</source>
