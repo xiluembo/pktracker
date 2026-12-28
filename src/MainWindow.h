@@ -13,6 +13,7 @@ class QAction;
 class QCloseEvent;
 class QComboBox;
 class MapRuler;
+class QDockWidget;
 class QLabel;
 class QListWidget;
 class QProgressBar;
@@ -37,6 +38,7 @@ private:
     void createMenus();
     void createTransportBar();
     void createBuildBar();
+    void createMaterialsDock();
     void createShortcuts();
     void wireSession();
     void syncLayerControls();
@@ -58,9 +60,12 @@ private:
     GridCanvas* m_canvas = nullptr;
     QScrollArea* m_scrollArea = nullptr;
     QListWidget* m_palette = nullptr;
+    QDockWidget* m_paletteDock = nullptr;
+    bool m_paletteWasShown = false; // before build mode
     MapRuler* m_columnRuler = nullptr;
     MapRuler* m_rowRuler = nullptr;
     QToolBar* m_buildBar = nullptr;
+    QDockWidget* m_materialsDock = nullptr;
     QLabel* m_layerProgressLabel = nullptr;
     QLabel* m_mapProgressLabel = nullptr;
     QProgressBar* m_layerProgressBar = nullptr;
@@ -73,6 +78,7 @@ private:
     QAction* m_copyAction = nullptr;
     QAction* m_pasteAction = nullptr;
     QAction* m_buildModeAction = nullptr;
+    QAction* m_materialsAction = nullptr;
     QAction* m_triggerCountOverlayAction = nullptr;
     QAction* m_addTopLayerAction = nullptr;
     QAction* m_addBottomLayerAction = nullptr;

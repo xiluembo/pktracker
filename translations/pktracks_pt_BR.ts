@@ -129,6 +129,10 @@
         <translation>Próximo item que falta</translation>
     </message>
     <message>
+        <source>Inventory and materials</source>
+        <translation>Inventário e materiais</translation>
+    </message>
+    <message>
         <source>Leave build mode</source>
         <translation>Sair do modo construção</translation>
     </message>
@@ -551,6 +555,10 @@ Marcadores: %10</translation>
         <translation>O layout contém um tipo de item desconhecido.</translation>
     </message>
     <message>
+        <source>The inventory has an unknown item or an invalid quantity.</source>
+        <translation>O inventário tem um item desconhecido ou uma quantidade inválida.</translation>
+    </message>
+    <message>
         <source>Invalid item placement for %1: %2</source>
         <translation>Posicionamento inválido do item %1: %2</translation>
     </message>
@@ -764,6 +772,10 @@ Marcadores: %10</translation>
         <translation>Próximo item que falta (%1)</translation>
     </message>
     <message>
+        <source>Inventory and Materials</source>
+        <translation>Inventário e materiais</translation>
+    </message>
+    <message>
         <source>Leave Build Mode</source>
         <translation>Sair do modo construção</translation>
     </message>
@@ -893,6 +905,155 @@ Marcadores: %10</translation>
         <source>N</source>
         <comment>Compass: north</comment>
         <translation>N</translation>
+    </message>
+</context>
+<context>
+    <name>Materials</name>
+    <message>
+        <source>Iron ingot</source>
+        <translation>Lingote de ferro</translation>
+    </message>
+    <message>
+        <source>Copper ingot</source>
+        <translation>Lingote de cobre</translation>
+    </message>
+    <message>
+        <source>Stone</source>
+        <translation>Pedra</translation>
+    </message>
+    <message>
+        <source>Pokémetal</source>
+        <translation>Pokémetal</translation>
+    </message>
+    <message>
+        <source>Rare Pokémetal</source>
+        <translation>Pokémetal raro</translation>
+    </message>
+    <message>
+        <source>Glowing stone</source>
+        <translation>Pedra brilhante</translation>
+    </message>
+    <message>
+        <source>Sturdy stick</source>
+        <translation>Graveto resistente</translation>
+    </message>
+    <message>
+        <source>Vine rope</source>
+        <translation>Corda de cipó</translation>
+    </message>
+    <message>
+        <source>Wastepaper</source>
+        <translation>Papel usado</translation>
+    </message>
+</context>
+<context>
+    <name>MaterialsPage</name>
+    <message>
+        <source>Inventory and materials</source>
+        <translation>Inventário e materiais</translation>
+    </message>
+    <message>
+        <source>What I have</source>
+        <translation>O que eu tenho</translation>
+    </message>
+    <message>
+        <source>Not counting what is already placed. Goes down as you mark items as placed.</source>
+        <translation>Sem contar o que já está colocado. Diminui conforme você marca itens como colocados.</translation>
+    </message>
+    <message>
+        <source>All placed</source>
+        <translation>Tudo colocado</translation>
+    </message>
+    <message>
+        <source>%1 to place</source>
+        <translation>%1 a colocar</translation>
+    </message>
+    <message>
+        <source>%1 of %2 missing</source>
+        <translation>Faltam %1 de %2</translation>
+    </message>
+    <message>
+        <source>%1: how many I have</source>
+        <translation>%1: quantos eu tenho</translation>
+    </message>
+    <message>
+        <source>Materials for what is missing</source>
+        <translation>Materiais para o que falta</translation>
+    </message>
+    <message>
+        <source>Craft</source>
+        <translation>Fabricar</translation>
+    </message>
+    <message>
+        <source>3D print</source>
+        <translation>Imprimir em 3D</translation>
+    </message>
+    <message>
+        <source>Nothing is missing.</source>
+        <translation>Não falta nada.</translation>
+    </message>
+    <message>
+        <source>%1 cannot be crafted. Find or print %2.</source>
+        <translation>%1 não pode ser fabricado. Encontre ou imprima %2.</translation>
+    </message>
+    <message>
+        <source>%1: each crafting makes %2.</source>
+        <translation>%1: cada fabricação rende %2.</translation>
+    </message>
+</context>
+<context>
+    <name>MaterialsPanel</name>
+    <message>
+        <source>Item</source>
+        <translation>Item</translation>
+    </message>
+    <message>
+        <source>To place</source>
+        <translation>A colocar</translation>
+    </message>
+    <message>
+        <source>I have</source>
+        <translation>Eu tenho</translation>
+    </message>
+    <message>
+        <source>Missing</source>
+        <translation>Faltam</translation>
+    </message>
+    <message>
+        <source>Not counting what is already placed. Goes down as you mark items as placed.</source>
+        <translation>Sem contar o que já está colocado. Diminui conforme você marca itens como colocados.</translation>
+    </message>
+    <message>
+        <source>Craft</source>
+        <translation>Fabricar</translation>
+    </message>
+    <message>
+        <source>3D print</source>
+        <translation>Imprimir em 3D</translation>
+    </message>
+    <message>
+        <source>Materials for what is missing:</source>
+        <translation>Materiais para o que falta:</translation>
+    </message>
+    <message>
+        <source>%1: how many I have</source>
+        <translation>%1: quantos eu tenho</translation>
+    </message>
+    <message>
+        <source>%1 × %2</source>
+        <translation>%1 × %2</translation>
+    </message>
+    <message>
+        <source>%1 cannot be crafted. Find or print %2.</source>
+        <translation>%1 não pode ser fabricado. Encontre ou imprima %2.</translation>
+    </message>
+    <message>
+        <source>%1: each crafting makes %2.</source>
+        <translation>%1: cada fabricação rende %2.</translation>
+    </message>
+    <message>
+        <source>Nothing is missing.</source>
+        <translation>Não falta nada.</translation>
     </message>
 </context>
 <context>

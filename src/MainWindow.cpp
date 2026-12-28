@@ -7,6 +7,7 @@
 #include "AppConstants.h"
 #include "BusyProgress.h"
 #include "MapRuler.h"
+#include "MaterialsPanel.h"
 #include "wizard/MidiImportWizard.h"
 #ifdef Q_OS_WASM
 #  include "web/WebFiles.h"
@@ -69,6 +70,7 @@ MainWindow::MainWindow()
     createMenus();
     createTransportBar();
     createBuildBar();
+    createMaterialsDock();
     createShortcuts();
     wireSession();
 
@@ -96,11 +98,11 @@ bool MainWindow::loadTrackLayout(const TrackLayout& layout, QString* error)
 
 void MainWindow::createPalette()
 {
-    auto* dock = new QDockWidget(tr("Palette"), this);
-    dock->setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);
-    m_palette = new QListWidget(dock);
-    dock->setWidget(m_palette);
-    addDockWidget(Qt::LeftDockWidgetArea, dock);
+    m_paletteDock = new QDockWidget(tr("Palette"), this);
+    m_paletteDock->setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);
+    m_palette = new QListWidget(m_paletteDock);
+    m_paletteDock->setWidget(m_palette);
+    addDockWidget(Qt::LeftDockWidgetArea, m_paletteDock);
 
     const QVariantList entries = m_session.paletteEntries();
     for (const QVariant& entryVariant : entries) {
@@ -366,10 +368,30 @@ void MainWindow::createBuildBar()
     connect(nextAction, &QAction::triggered, this, [this]() {
         m_session.showNextMissingItem();
     });
+    m_materialsAction = m_buildBar->addAction(tr("Inventory and Materials"));
+    m_materialsAction->setObjectName(QStringLiteral("materialsAction"));
+    m_materialsAction->setCheckable(true);
+    m_materialsAction->setChecked(true);
+    connect(m_materialsAction, &QAction::toggled, this, [this](bool shown) {
+        m_materialsDock->setVisible(shown);
+    });
     QAction* leaveAction = m_buildBar->addAction(tr("Leave Build Mode"));
     connect(leaveAction, &QAction::triggered, this, [this]() {
         m_session.setBuildMode(false);
     });
+}
+
+void MainWindow::createMaterialsDock()
+{
+    m_materialsDock = new QDockWidget(tr("Inventory and Materials"), this);
+    m_materialsDock->setObjectName(QStringLiteral("materialsDock"));
+    m_materialsDock->setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);
+    // Shown and hidden from the build bar.
+    m_materialsDock->setFeatures(QDockWidget::DockWidgetMovable | QDockWidget::DockWidgetFloatable);
+    m_materialsDock->toggleViewAction()->setVisible(false);
+    m_materialsDock->setWidget(new MaterialsPanel(&m_session, m_materialsDock));
+    addDockWidget(Qt::RightDockWidgetArea, m_materialsDock);
+    m_materialsDock->hide();
 }
 
 void MainWindow::createShortcuts()
@@ -555,10 +577,19 @@ void MainWindow::updateBuildMode()
         m_buildModeAction->setChecked(building);
     }
     m_buildModeAction->setEnabled(building || !m_session.isEmpty());
+    if (building && m_buildBar->isHidden()) {
+        // Of no use now, and the map needs the room.
+        m_paletteWasShown = !m_paletteDock->isHidden();
+        m_paletteDock->hide();
+    } else if (!building && m_paletteWasShown) {
+        m_paletteWasShown = false;
+        m_paletteDock->show();
+    }
+    m_paletteDock->toggleViewAction()->setEnabled(!building);
     m_buildBar->setVisible(building);
+    m_materialsDock->setVisible(building && m_materialsAction->isChecked());
     m_columnRuler->setVisible(building);
     m_rowRuler->setVisible(building);
-    m_palette->setEnabled(!building);
     m_mapNorthCombo->setEnabled(!building);
     for (QAction* action : {m_deleteAction, m_rotateAction, m_cutAction, m_copyAction, m_pasteAction,
                             m_addTopLayerAction, m_addBottomLayerAction}) {

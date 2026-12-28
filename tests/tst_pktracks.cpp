@@ -8,6 +8,7 @@
 #include "LaserUtils.h"
 #include "LayoutSimulator.h"
 #include "MapRenderer.h"
+#include "Materials.h"
 #include "generator/NoteMapping.h"
 #include "generator/TrackGenerator.h"
 #include "midi/MidiSong.h"
@@ -85,6 +86,9 @@ private slots:
     void serializerKeepsWhatIsBuilt();
     void editsTakeTheBuiltMarkAway();
     void buildProgressCountsLayersRowsAndColumns();
+    void materialsCoverWhatIsMissing();
+    void everyItemHasAWayToGetIt();
+    void ownedItemsAreKeptInTheFile();
     void nextMissingItemGoesOnFromTheLastArea();
     void buildProgressStaysFastOnLargeMaps();
     void quantizeMergesAndDedupes();
@@ -373,6 +377,98 @@ void TestPktracks::editsTakeTheBuiltMarkAway()
     model.remapMusicMatRotationsForMapNorth(Direction::North, Direction::East);
     QVERIFY(model.findItem(mat)->built);
     QVERIFY(model.findItem(drum)->built);
+}
+
+void TestPktracks::materialsCoverWhatIsMissing()
+{
+    GridModel model;
+    QVector<int> rails;
+    for (int x = 0; x < 25; ++x) {
+        int id = 0;
+        QVERIFY(model.addItem(ItemKind::Rail, QPoint(x, 0), 0, 0, &id));
+        rails.push_back(id);
+    }
+    for (int x = 0; x < 3; ++x) {
+        QVERIFY(model.addItem(ItemKind::Laser, QPoint(x, 3), 0, 0));
+        QVERIFY(model.addItem(ItemKind::MusicMi, QPoint(x, 6), 1, 0)); // every layer counts
+    }
+    QVERIFY(model.addItem(ItemKind::BooBox, QPoint(0, 10), 0, 0));
+
+    const auto need = [&](const ItemCounts& owned, ItemKind kind) {
+        for (const ItemNeed& entry : itemNeeds(model, owned)) {
+            if (entry.kind == kind) {
+                return entry;
+            }
+        }
+        return ItemNeed{kind, -1, -1};
+    };
+    const auto text = [](const QVector<MaterialAmount>& amounts) {
+        QStringList parts;
+        for (const MaterialAmount& amount : amounts) {
+            parts.push_back(QStringLiteral("%1 %2").arg(amount.quantity).arg(materialDisplayName(amount.material)));
+        }
+        return parts.join(QStringLiteral(", "));
+    };
+
+    // 25 rails take three craftings; the Boo-in-the-box has no recipe.
+    QCOMPARE(text(craftingMaterials(itemNeeds(model, {}))),
+             QStringLiteral("6 Iron ingot, 3 Stone, 6 Pokémetal, 3 Glowing stone"));
+    QCOMPARE(text(printingMaterials(itemNeeds(model, {}))),
+             QStringLiteral("55 Pokémetal, 11 Rare Pokémetal"));
+
+    const ItemCounts owned{{ItemKind::Rail, 15}, {ItemKind::Laser, 9}, {ItemKind::Pinwheel, 4}};
+    QCOMPARE(need(owned, ItemKind::Rail).missing(), 10);
+    QCOMPARE(need(owned, ItemKind::Laser).missing(), 0);
+    QCOMPARE(need(owned, ItemKind::Pinwheel).toPlace, -1); // not on the map
+    QCOMPARE(text(craftingMaterials(itemNeeds(model, owned))),
+             QStringLiteral("1 Iron ingot, 1 Stone, 3 Pokémetal, 3 Glowing stone"));
+
+    // Placing items uses up the inventory and never changes what is missing...
+    model.setBuilt(rails.first(12), true);
+    QCOMPARE(need(owned, ItemKind::Rail).toPlace, 13);
+    QCOMPARE(need(owned, ItemKind::Rail).inInventory, 3);
+    QCOMPARE(need(owned, ItemKind::Rail).missing(), 10);
+    // ... until there is nothing left in it.
+    model.setBuilt(rails.first(20), true);
+    QCOMPARE(need(owned, ItemKind::Rail).inInventory, 0);
+    QCOMPARE(need(owned, ItemKind::Rail).missing(), 5);
+    model.setBuilt(rails, true);
+    QCOMPARE(need(owned, ItemKind::Rail).toPlace, 0); // complete, still listed
+}
+
+void TestPktracks::everyItemHasAWayToGetIt()
+{
+    for (int kind = 0; kind <= static_cast<int>(ItemKind::Pinwheel); ++kind) {
+        const auto itemKind = static_cast<ItemKind>(kind);
+        QVERIFY(printingCost(itemKind).quantity > 0);
+        const auto recipe = craftingRecipe(itemKind);
+        QCOMPARE(recipe.has_value(), itemKind != ItemKind::BooBox);
+        if (recipe.has_value()) {
+            QVERIFY(recipe->makes > 0 && !recipe->materials.isEmpty());
+        }
+    }
+}
+
+void TestPktracks::ownedItemsAreKeptInTheFile()
+{
+    TrackLayout layout;
+    // Files without an inventory stay as they were.
+    QVERIFY(!layoutToJson(layout).contains("ownedItems"));
+    layout.ownedItems = {{ItemKind::Rail, 40}, {ItemKind::Laser, 0}};
+    QJsonObject json = layoutToJson(layout);
+    QCOMPARE(json.value("ownedItems").toObject(), (QJsonObject{{"railway_track", 40}}));
+
+    TrackLayout parsed;
+    QString error;
+    QVERIFY2(layoutFromJson(json, &parsed, &error), qPrintable(error));
+    QCOMPARE(parsed.ownedItems, (ItemCounts{{ItemKind::Rail, 40}}));
+
+    for (const QJsonObject& invalid : {QJsonObject{{"railway_track", -1}}, QJsonObject{{"railway_track", 1.5}},
+                                       QJsonObject{{"railway_track", "4"}}, QJsonObject{{"rope", 1}}}) {
+        json["ownedItems"] = invalid;
+        QVERIFY(!layoutFromJson(json, &parsed, &error));
+        QVERIFY(!error.isEmpty());
+    }
 }
 
 void TestPktracks::buildProgressCountsLayersRowsAndColumns()

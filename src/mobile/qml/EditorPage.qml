@@ -13,6 +13,7 @@ Page {
     signal openRequested()
     signal saveRequested()
     signal midiRequested()
+    signal materialsRequested()
     signal aboutRequested()
     signal thirdPartyRequested()
 
@@ -185,6 +186,7 @@ Page {
                     page.areaMode = !page.areaMode
                     page.showAreaHint = page.areaMode
                 }
+                onMaterialsRequested: page.materialsRequested()
             }
             PaletteBar {
                 visible: !plannerSession.buildMode

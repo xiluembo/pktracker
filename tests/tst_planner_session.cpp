@@ -57,6 +57,8 @@ private slots:
     void buildModeMarksItems();
     void buildModeBlocksEditing();
     void buildProgressIsResumedFromTheFile();
+    void placingItemsTakesThemFromTheInventory();
+    void inventoryIsPartOfTheLayout();
     void nextMissingItemIsSelectedAndRevealed();
 };
 
@@ -374,6 +376,90 @@ void TestPlannerSession::buildModeBlocksEditing()
     QCOMPARE(session.itemsInMap(), 0);
     session.pasteClipboard();
     QVERIFY(snapshot(session) != before);
+}
+
+void TestPlannerSession::placingItemsTakesThemFromTheInventory()
+{
+    PlannerSession session;
+    buildLine(session, 10);
+    session.setBuildMode(true);
+    const auto stock = [&](ItemKind kind) {
+        for (const ItemNeed& need : session.itemNeeds()) {
+            if (need.kind == kind) {
+                return need.inInventory;
+            }
+        }
+        return -1;
+    };
+    const int rail = static_cast<int>(ItemKind::Rail);
+    session.model().setDirty(false);
+    QSignalSpy changed(&session, &PlannerSession::inventoryChanged);
+    session.setInventoryCount(rail, 4);
+    QCOMPARE(changed.count(), 1);
+    QVERIFY(session.isDirty());
+    QVERIFY(!session.canUndo()); // not an edit of the map
+    session.setInventoryCount(rail, 4);
+    session.setInventoryCount(-1, 4);
+    session.setInventoryCount(99, 4);
+    QCOMPARE(changed.count(), 1);
+
+    session.handleRectSelection(1, 0, 3, 0);
+    QCOMPARE(changed.count(), 2);
+    QCOMPARE(stock(ItemKind::Rail), 1);
+    session.handleCellClicked(2, 0, 0); // takes the mark away
+    QCOMPARE(stock(ItemKind::Rail), 2);
+    session.undo();
+    QCOMPARE(stock(ItemKind::Rail), 1);
+
+    // Beyond the inventory: undoing gives back no more than there was.
+    session.handleRectSelection(4, 0, 8, 0);
+    QCOMPARE(stock(ItemKind::Rail), 0);
+    session.undo();
+    QCOMPARE(stock(ItemKind::Rail), 1);
+
+    // An undo after counting again agrees with the new count.
+    session.setInventoryCount(rail, 7);
+    session.undo();
+    QCOMPARE(stock(ItemKind::Rail), 10);
+    session.redo();
+    QCOMPARE(stock(ItemKind::Rail), 7);
+
+    session.setInventoryCount(rail, -5);
+    QCOMPARE(stock(ItemKind::Rail), 0);
+    QCOMPARE(stock(ItemKind::Handcar), 0);
+}
+
+void TestPlannerSession::inventoryIsPartOfTheLayout()
+{
+    QTemporaryDir dir;
+    const QString path = dir.filePath(QStringLiteral("inventory.pktrack.json"));
+    PlannerSession session;
+    buildLine(session, 10);
+    session.setBuildMode(true);
+    session.setInventoryCount(static_cast<int>(ItemKind::Rail), 6);
+    session.handleRectSelection(1, 0, 4, 0);
+    QVERIFY(session.saveLayoutToPath(path));
+
+    const auto rails = [](const PlannerSession& from) {
+        return from.itemNeeds().first();
+    };
+    PlannerSession other;
+    QSignalSpy changed(&other, &PlannerSession::inventoryChanged);
+    QVERIFY(other.loadLayoutFromPath(path));
+    QVERIFY(changed.count() > 0);
+    QCOMPARE(rails(other).kind, ItemKind::Rail);
+    QCOMPARE(rails(other).inInventory, 2);
+    QCOMPARE(rails(other).missing(), 4);
+    QVERIFY(!other.isDirty());
+
+    // A map generated in its place starts from what was still in the inventory.
+    GridModel model;
+    QVERIFY(model.addItem(ItemKind::Rail, QPoint(0, 0), 0, 0));
+    QVERIFY(other.installGridModel(model, TrackLayout{}, true));
+    QCOMPARE(rails(other).inInventory, 2);
+    // Another file brings its own.
+    QVERIFY(other.loadTrackLayout(TrackLayout{kDefaultMsPerTile, Direction::North, Direction::North, model.items(), {}}));
+    QCOMPARE(rails(other).inInventory, 0);
 }
 
 void TestPlannerSession::buildProgressIsResumedFromTheFile()

@@ -74,6 +74,8 @@ qt_add_library(pktracks_core STATIC
     src/LayoutSimulator.h
     src/MapRenderer.cpp
     src/MapRenderer.h
+    src/Materials.cpp
+    src/Materials.h
     src/Translations.cpp
     src/Translations.h
 )
@@ -146,6 +148,8 @@ qt_add_library(pktracks_ui STATIC
     src/GridCanvas.h
     src/MapRuler.cpp
     src/MapRuler.h
+    src/MaterialsPanel.cpp
+    src/MaterialsPanel.h
 )
 target_link_libraries(pktracks_ui PUBLIC pktracks_session Qt6::Widgets)
 
@@ -228,6 +232,7 @@ if(PKTRACKS_MOBILE_UI)
             src/mobile/qml/LicensePage.qml
             src/mobile/qml/LinkButton.qml
             src/mobile/qml/Main.qml
+            src/mobile/qml/MaterialsPage.qml
             src/mobile/qml/MidiImportPage.qml
             src/mobile/qml/NoticeDialog.qml
             src/mobile/qml/PageHeader.qml

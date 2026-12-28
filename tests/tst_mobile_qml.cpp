@@ -11,7 +11,28 @@
 #include <QtQml/QQmlComponent>
 #include <QtQml/QQmlContext>
 #include <QtQml/QQmlEngine>
+#include <QtQuick/QQuickItem>
+#include <QtQuick/QQuickWindow>
 #include <QtTest/QtTest>
+
+namespace {
+
+// Also finds what a Repeater creates, which findChildren() does not.
+QVector<QQuickItem*> visualChildren(QObject* root, const QString& name)
+{
+    QVector<QQuickItem*> found;
+    if (auto* item = qobject_cast<QQuickItem*>(root)) {
+        for (QQuickItem* child : item->childItems()) {
+            if (child->objectName() == name) {
+                found.push_back(child);
+            }
+            found += visualChildren(child, name);
+        }
+    }
+    return found;
+}
+
+} // namespace
 
 class TestMobileQml : public QObject {
     Q_OBJECT
@@ -20,6 +41,7 @@ private slots:
     void gridDivisorControlFollowsTheController();
     void aboutPagesLoad();
     void buildBarShowsTheProgress();
+    void materialsPageFollowsTheInventory();
 };
 
 namespace {
@@ -150,7 +172,7 @@ void TestMobileQml::buildBarShowsTheProgress()
     const auto child = [&](const char* name) { return bar->findChild<QObject*>(QLatin1String(name)); };
     QObject* label = child("layerProgressLabel");
     QObject* next = child("nextMissingButton");
-    QVERIFY(label && next && child("areaButton") && child("leaveBuildButton"));
+    QVERIFY(label && next && child("areaButton") && child("materialsButton") && child("leaveBuildButton"));
 
     session.handleRectSelection(0, 0, 2, 0);
     QCOMPARE(label->property("text").toString(), QStringLiteral("Layer 0: 3 of 4"));
@@ -161,6 +183,74 @@ void TestMobileQml::buildBarShowsTheProgress()
 
     QVERIFY(QMetaObject::invokeMethod(child("leaveBuildButton"), "click"));
     QVERIFY(!session.isBuildMode());
+    QCOMPARE(warnings.count(), 0);
+}
+
+void TestMobileQml::materialsPageFollowsTheInventory()
+{
+    QTemporaryDir dir;
+    QVERIFY(makeModule(dir.path()));
+
+    PlannerSession session;
+    for (int x = 0; x < 12; ++x) {
+        QVERIFY(session.model().addItem(ItemKind::Rail, QPoint(x, 0), 0, 0));
+    }
+    QVERIFY(session.model().addItem(ItemKind::BooBox, QPoint(0, 3), 0, 0));
+    session.setBuildMode(true);
+
+    QQmlEngine engine;
+    engine.addImportPath(dir.path());
+    engine.rootContext()->setContextProperty(QStringLiteral("plannerSession"), &session);
+    QSignalSpy warnings(&engine, &QQmlEngine::warnings);
+    QQmlComponent component(&engine, QUrl::fromLocalFile(
+        dir.filePath(QStringLiteral("RailtuneUi/MaterialsPage.qml"))));
+    const QScopedPointer<QObject> page(component.create());
+    QVERIFY2(page, qPrintable(component.errorString()));
+
+    // In the order of ItemKind: the box, then the rails.
+    const auto spins = visualChildren(page.data(), QStringLiteral("inventorySpinBox"));
+    const auto labels = visualChildren(page.data(), QStringLiteral("itemNeedLabel"));
+    QCOMPARE(spins.size(), 2);
+    const auto materials = [&]() {
+        QStringList parts;
+        for (const QVariant& entry : page->property("materials").toList()) {
+            parts.push_back(entry.toMap().value(QStringLiteral("quantity")).toString() + QLatin1Char(' ')
+                            + entry.toMap().value(QStringLiteral("name")).toString());
+        }
+        return parts;
+    };
+    QCOMPARE(materials(), (QStringList{QStringLiteral("2 Iron ingot"), QStringLiteral("2 Stone")}));
+    QCOMPARE(visualChildren(page.data(), QStringLiteral("craftingNote")).size(), 2);
+
+    QQuickWindow window;
+    window.resize(400, 800);
+    qobject_cast<QQuickItem*>(page.data())->setParentItem(window.contentItem());
+    qobject_cast<QQuickItem*>(page.data())->setSize(window.size());
+    window.show();
+    window.requestActivate();
+    QVERIFY(QTest::qWaitForWindowActive(&window));
+    auto* field = spins[1]->property("contentItem").value<QQuickItem*>();
+    QVERIFY(field);
+    field->forceActiveFocus();
+    QVERIFY(QMetaObject::invokeMethod(field, "selectAll"));
+    QTest::keyClick(&window, Qt::Key_1);
+    QTest::keyClick(&window, Qt::Key_1); // counts at once, without leaving the field
+    QCOMPARE(labels[1]->property("text").toString(), QStringLiteral("1 of 12 missing"));
+    // It still follows the inventory after being typed into.
+    session.handleRectSelection(0, 0, 1, 0);
+    QCOMPARE(spins[1]->property("value").toInt(), 9);
+    session.undo();
+    session.setInventoryCount(static_cast<int>(ItemKind::Rail), 3);
+    QCOMPARE(spins[1]->property("value").toInt(), 3);
+    QCOMPARE(labels[1]->property("text").toString(), QStringLiteral("9 of 12 missing"));
+    QCOMPARE(materials(), (QStringList{QStringLiteral("1 Iron ingot"), QStringLiteral("1 Stone")}));
+
+    QObject* method = page->findChild<QObject*>(QStringLiteral("methodControl"));
+    QVERIFY(method);
+    QVERIFY(QMetaObject::invokeMethod(method, "activated", Q_ARG(int, 1)));
+    QCOMPARE(materials(), (QStringList{QStringLiteral("9 Pokémetal"), QStringLiteral("5 Rare Pokémetal")}));
+    QCOMPARE(page->property("printing").toBool(), true);
+
     QCOMPARE(warnings.count(), 0);
 }
 

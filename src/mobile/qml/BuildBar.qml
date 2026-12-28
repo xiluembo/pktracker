@@ -13,6 +13,7 @@ RowLayout {
 
     property bool areaMode: false
     signal areaToggled()
+    signal materialsRequested()
 
     readonly property int built: plannerSession.builtInLayer
     readonly property int total: plannerSession.itemsInLayer
@@ -70,6 +71,12 @@ RowLayout {
         glyph: "locate"
         enabled: plannerSession.builtInMap < plannerSession.itemsInMap
         onClicked: plannerSession.showNextMissingItem()
+    }
+    IconButton {
+        objectName: "materialsButton"
+        text: qsTr("Inventory and materials")
+        glyph: "inventory"
+        onClicked: bar.materialsRequested()
     }
     IconButton {
         objectName: "leaveBuildButton"

@@ -27,6 +27,9 @@ constexpr int kMaxCoordinate = 32767;
 // Layers have no practical limit; this only leaves room for "layer + 1" in int.
 constexpr int kMaxLayer = std::numeric_limits<int>::max() / 2;
 
+// Leaves room for adding to it.
+constexpr int kMaxOwnedCount = std::numeric_limits<int>::max() / 2;
+
 // Reads a whole number within [minimum, maximum].
 bool readBoundedInt(const QJsonValue& value, int minimum, int maximum, int* out)
 {
@@ -82,6 +85,16 @@ QJsonObject layoutToJson(const TrackLayout& layout)
         items.push_back(object);
     }
     root["items"] = items;
+
+    QJsonObject ownedItems;
+    for (auto it = layout.ownedItems.cbegin(); it != layout.ownedItems.cend(); ++it) {
+        if (it.value() > 0) {
+            ownedItems[itemKindKey(it.key())] = it.value();
+        }
+    }
+    if (!ownedItems.isEmpty()) {
+        root["ownedItems"] = ownedItems;
+    }
     return root;
 }
 
@@ -148,6 +161,19 @@ bool layoutFromJson(const QJsonObject& root, TrackLayout* layout, QString* error
             layer,
             object.value("built").toBool(),
         });
+    }
+
+    const QJsonObject ownedItems = root.value("ownedItems").toObject();
+    for (auto it = ownedItems.constBegin(); it != ownedItems.constEnd(); ++it) {
+        const auto kind = itemKindFromKey(it.key());
+        int count = 0;
+        if (!kind.has_value() || !readBoundedInt(it.value(), 0, kMaxOwnedCount, &count)) {
+            if (error) {
+                *error = QCoreApplication::translate("LayoutSerializer", "The inventory has an unknown item or an invalid quantity.");
+            }
+            return false;
+        }
+        parsed.ownedItems.insert(*kind, count);
     }
 
     parsed.msPerTile = std::clamp(root.value("msPerTile").toInt(kDefaultMsPerTile), kMinMsPerTile, kMaxMsPerTile);

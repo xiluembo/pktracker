@@ -52,6 +52,7 @@ percussion around them. Railtune lets you design that machine on a grid and hear
   play each sound item.
 - **Build mode** to follow while you place the items in the game: it marks what is done, shows the progress
   and numbers the rows and columns.
+- **Inventory and materials**: record what you have, and see what it takes to craft or 3D print the rest.
 - **Undo and redo**, copy and paste, and multiple selection.
 - **PNG export** of the map, one image per layer (desktop interface).
 - **Two interfaces**, one for desktop and one for touch screens, which share the same layout files.
@@ -181,7 +182,31 @@ interface. The map cannot be edited while it is on, so nothing moves by accident
 - **Next missing item** shows what to place next, near the last items you marked, and moves on to the next
   layer when one is complete.
 
-The marks are saved in the layout file: **save it before you close Railtune**, and open it again to go on
+### Inventory and materials
+
+**Inventory and Materials**, in the build bar, lists every kind of item on the map. Fill in how many of each
+you have in the game, not counting the ones already placed. Marking an item as placed takes it from there, and
+taking the mark away, or undoing it, returns it.
+
+For what is still missing, the list below adds up the materials for the whole map, on every layer. Choose
+**Craft** or **3D print**:
+
+| Item | Crafting, at a workbench | 3D printing, for each one |
+|---|---|---|
+| Railway track | 1 Iron ingot, 1 Stone (makes 10) | 1 Pokémetal |
+| Handcar | 2 Copper ingots | 2 Pokémetal |
+| Laser sensor | 1 Pokémetal, 1 Iron ingot | 2 Rare Pokémetal |
+| Pinwheel | 1 Sturdy stick, 1 Vine rope, 1 Wastepaper | 4 Pokémetal |
+| Music mat, any note | 1 Pokémetal, 1 Glowing stone | 10 Pokémetal |
+| Big drum | 1 Pokémetal, 1 Iron ingot | 10 Pokémetal |
+| Boo-in-the-box | No recipe: found in the game | 5 Rare Pokémetal |
+
+These come from guides made by players, such as [Serebii](https://www.serebii.net/pokemonpokopia/crafting.shtml)
+and [Game8](https://game8.co/games/Pokemon-Pokopia/archives/582475), so check in the game before gathering a lot.
+
+### Saving your progress
+
+The marks and the inventory are saved in the layout file: **save it before you close Railtune**, and open it again to go on
 where you stopped. Moving or rotating an item in the editor takes its mark away, as it has to be placed
 again.
 
@@ -262,6 +287,7 @@ app also opens the file given as its first argument. This complete example plays
 | `anchor` | Column and row. Rows grow downwards, and negative values are valid. |
 | `layer` | Optional; 0, the bottom layer, when omitted. |
 | `built` | Optional; `true` for an item marked as placed in build mode. |
+| `ownedItems` | Optional; how many of each `kind` the player has, **including** the ones already placed: `{ "railway_track": 40 }`. |
 
 A layout can have one handcar, and it must be on a rail.
 

@@ -31,6 +31,18 @@ QRect inclusiveCellRect(const QPoint& a, const QPoint& b)
         QPoint(std::max(a.x(), b.x()), std::max(a.y(), b.y())));
 }
 
+QVariantList materialEntries(const QVector<MaterialAmount>& amounts)
+{
+    QVariantList entries;
+    for (const MaterialAmount& amount : amounts) {
+        entries.push_back(QVariantMap{
+            {QStringLiteral("name"), materialDisplayName(amount.material)},
+            {QStringLiteral("quantity"), amount.quantity},
+        });
+    }
+    return entries;
+}
+
 } // namespace
 
 PlannerSession::PlannerSession(QObject* parent)
@@ -261,6 +273,7 @@ void PlannerSession::setBuildMode(bool enabled)
     setSelectedItems({});
     emit buildModeChanged();
     emit buildProgressChanged();
+    emit inventoryChanged();
     setStatus(enabled ? tr("Mark the items as you place them in the game.")
                       : tr("Build mode closed. The map can be edited again."));
 }
@@ -297,6 +310,56 @@ void PlannerSession::updateBuildProgress()
     }
     m_renderState.build = buildProgress(m_model, m_currentLayer);
     emit buildProgressChanged();
+    emit inventoryChanged();
+}
+
+QVector<ItemNeed> PlannerSession::itemNeeds() const
+{
+    return ::itemNeeds(m_model, m_ownedItems);
+}
+
+QVariantList PlannerSession::inventoryEntries() const
+{
+    QVariantList entries;
+    for (const ItemNeed& need : itemNeeds()) {
+        const auto recipe = craftingRecipe(need.kind);
+        entries.push_back(QVariantMap{
+            {QStringLiteral("kind"), static_cast<int>(need.kind)},
+            {QStringLiteral("name"), itemDisplayName(need.kind)},
+            {QStringLiteral("toPlace"), need.toPlace},
+            {QStringLiteral("inInventory"), need.inInventory},
+            {QStringLiteral("missing"), need.missing()},
+            {QStringLiteral("madePerCrafting"), recipe.has_value() ? recipe->makes : 0}, // 0: cannot be crafted
+        });
+    }
+    return entries;
+}
+
+QVariantList PlannerSession::craftingMaterialEntries() const
+{
+    return materialEntries(craftingMaterials(itemNeeds()));
+}
+
+QVariantList PlannerSession::printingMaterialEntries() const
+{
+    return materialEntries(printingMaterials(itemNeeds()));
+}
+
+void PlannerSession::setInventoryCount(int kind, int count)
+{
+    if (kind < 0 || kind > static_cast<int>(ItemKind::Pinwheel)) {
+        return;
+    }
+    const auto itemKind = static_cast<ItemKind>(kind);
+    const int owned = builtCounts(m_model).value(itemKind) + std::clamp(count, 0, kMaxInventoryCount);
+    if (m_ownedItems.value(itemKind) == owned) {
+        return;
+    }
+    m_ownedItems.insert(itemKind, owned);
+    m_model.setDirty(true);
+    markHistoryModified();
+    emit inventoryChanged();
+    emit dirtyChanged();
 }
 
 QPoint PlannerSession::rulerPosition(const QPoint& cell) const
@@ -1214,14 +1277,20 @@ void PlannerSession::triggerLasersForCart(const LayerCell& cartCell)
     });
 }
 
-QJsonObject PlannerSession::layoutJson() const
+TrackLayout PlannerSession::currentLayout() const
 {
     TrackLayout layout;
     layout.msPerTile = m_msPerTile;
     layout.initialDirection = m_initialDirection;
     layout.mapNorth = m_mapNorth;
     layout.items = m_model.items();
-    return layoutToJson(layout);
+    layout.ownedItems = m_ownedItems;
+    return layout;
+}
+
+QJsonObject PlannerSession::layoutJson() const
+{
+    return layoutToJson(currentLayout());
 }
 
 QString PlannerSession::layoutJsonText() const
@@ -1270,6 +1339,15 @@ bool PlannerSession::installGridModel(GridModel model, const TrackLayout& layout
     m_lastBuiltCells = {};
     stop();
     clearHistory();
+    if (markDirty) {
+        // A new map made here: the player still has what was not placed.
+        const ItemCounts built = builtCounts(m_model);
+        for (auto it = m_ownedItems.begin(); it != m_ownedItems.end(); ++it) {
+            it.value() = std::max(0, it.value() - built.value(it.key()));
+        }
+    } else {
+        m_ownedItems = layout.ownedItems;
+    }
     m_model = std::move(model);
     m_renderer.setModel(&m_model);
     m_model.setDirty(markDirty);
@@ -1287,6 +1365,7 @@ bool PlannerSession::installGridModel(GridModel model, const TrackLayout& layout
     emit geometryChanged();
     emit modelChanged();
     emit dirtyChanged();
+    emit inventoryChanged();
     updatePlayAvailability();
     emit layoutReplaced();
     return true;
@@ -1321,13 +1400,8 @@ bool PlannerSession::loadLayoutFromUrl(const QUrl& url)
 
 bool PlannerSession::saveLayoutToPath(const QString& path)
 {
-    TrackLayout layout;
-    layout.msPerTile = m_msPerTile;
-    layout.initialDirection = m_initialDirection;
-    layout.mapNorth = m_mapNorth;
-    layout.items = m_model.items();
     QString error;
-    if (!saveLayoutFile(layout, path, &error)) {
+    if (!saveLayoutFile(currentLayout(), path, &error)) {
         emit errorOccurred(tr("Save Failed"), error.isEmpty() ? tr("Could not save the file.") : error);
         return false;
     }
