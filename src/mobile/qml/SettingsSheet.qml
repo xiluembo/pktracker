@@ -88,7 +88,7 @@ Drawer {
                 SegmentedControl {
                     model: sheet.directions
                     currentIndex: plannerSession.mapNorth
-                    enabled: !plannerSession.playing
+                    enabled: !plannerSession.playing && !plannerSession.buildMode
                     onActivated: (index) => plannerSession.mapNorth = index
                     Layout.fillWidth: true
                 }

@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "BuildProgress.h"
 #include "GridModel.h"
 
 #include <QtCore/QPoint>
@@ -27,6 +28,10 @@ struct MapColors {
     QColor cartOutline{"#333333"};
     QColor cartWheels{"#222222"};
     QColor selection{"#246bfe"};
+    QColor guide{"#a3a7b3"}; // every fifth grid line in build mode
+    QColor built{"#2e7d32"};
+    QColor ruler{"#ebecf2"};
+    QColor rulerText{"#3f414d"};
 
     static MapColors dark();
 };
@@ -44,6 +49,7 @@ struct MapRenderOptions {
     bool showSelection = true;
     bool showSelectionRectangle = true;
     bool showMapNorth = true;
+    bool showBuildProgress = true;
 };
 
 struct MapRenderState {
@@ -55,10 +61,15 @@ struct MapRenderState {
     bool rectSelectionActive = false;
     QPoint rectSelectionStart;
     QPoint rectSelectionEnd;
+    std::optional<BuildProgress> build; // set in build mode
 };
 
 class MapRenderer {
 public:
+    // Size of the rulers of build mode, in pixels of the screen.
+    static constexpr int kRulerWidth = 34;
+    static constexpr int kRulerHeight = 24;
+
     explicit MapRenderer(const GridModel* model);
 
     void setModel(const GridModel* model);
@@ -82,12 +93,21 @@ public:
     // The item as drawn on the map, fitted to a square, e.g. for a palette.
     static void paintItemIcon(QPainter& painter, ItemKind kind, const QRectF& square, const MapColors& colors = {});
 
+    // The numbers of the columns (horizontal) or of the rows (vertical), and how much
+    // of each one is built. The first of them starts at `firstCell` and each one is
+    // `cellSize` long, in the coordinates of the strip.
+    static void paintRuler(QPainter& painter, Qt::Orientation orientation, const QRectF& strip,
+                           qreal firstCell, qreal cellSize, const BuildProgress& progress,
+                           const MapColors& colors = {});
+
 private:
     QRect cellsCoveredByPixels(const QRect& bounds, const QRect& clipPixels) const;
     bool itemIntersectsClip(const Item& item, const QRect& bounds, const QRect* clipPixels) const;
 
-    void drawGrid(QPainter& painter, const QRect& bounds, const MapRenderOptions& options, const QRect* clipPixels) const;
-    void drawLayer(QPainter& painter, const QRect& bounds, int layer, bool hidePlacedHandcar, const MapColors& colors, const QRect* clipPixels) const;
+    // With `guidesFrom`, every fifth line counted from that cell stands out.
+    void drawGrid(QPainter& painter, const QRect& bounds, const MapRenderOptions& options, const QRect* clipPixels, std::optional<QPoint> guidesFrom) const;
+    void drawLayer(QPainter& painter, const QRect& bounds, int layer, bool hidePlacedHandcar, bool markBuilt, const MapColors& colors, const QRect* clipPixels) const;
+    void drawBuiltMark(QPainter& painter, const Item& item, const QRect& bounds, const MapColors& colors) const;
     void drawRail(QPainter& painter, const Item& item, const QRect& bounds, const MapColors& colors) const;
     void drawItem(QPainter& painter, const Item& item, const QRect& bounds) const;
     void drawMusicMat(QPainter& painter, const Item& item, QRect rect) const;
@@ -100,9 +120,8 @@ private:
     void drawSelection(QPainter& painter, const QRect& bounds, int layer, const MapRenderState& state, const QColor& color) const;
     void drawSelectionRectangle(QPainter& painter, const QRect& bounds, const MapRenderState& state, const QColor& color) const;
     void drawMapNorthIndicator(QPainter& painter, const QSize& canvasSize, Direction mapNorth) const;
-    void drawTriggerCountOverlay(QPainter& painter, const QRect& bounds, int layer) const;
+    void drawTriggerCountOverlay(QPainter& painter, const QRect& bounds, int layer, const QRect* clipPixels) const;
     void drawLaserHighlights(QPainter& painter, const QRect& bounds, int layer, const MapRenderState& state) const;
-    int triggerCountForItem(const Item& item) const;
 
     const GridModel* m_model = nullptr;
 };

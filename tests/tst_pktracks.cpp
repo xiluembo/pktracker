@@ -2,9 +2,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "AboutInfo.h"
+#include "BuildProgress.h"
 #include "GridModel.h"
 #include "LayoutSerializer.h"
+#include "LaserUtils.h"
 #include "LayoutSimulator.h"
+#include "MapRenderer.h"
+#include "Materials.h"
 #include "generator/NoteMapping.h"
 #include "generator/TrackGenerator.h"
 #include "midi/MidiSong.h"
@@ -14,6 +18,8 @@
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QHash>
 #include <QtCore/QSet>
+#include <QtGui/QImage>
+#include <QtGui/QPainter>
 #include <QtTest/QtTest>
 
 #include <algorithm>
@@ -65,6 +71,9 @@ class TestPktracks : public QObject {
 private slots:
     void aboutInfoHasEveryLicenseText();
     void licenseParagraphsJoinWrappedLines();
+    void laserCountMatchesTheLaserTargets();
+    void triggerCountsDrawTheSameWhenClipped();
+    void triggerCountsStayFastOnLargeMaps();
     void midiMapCoversPlayableRange();
     void foldKeepsRange();
     void foldPreservesPhraseContour();
@@ -74,6 +83,14 @@ private slots:
     void assignSuggestedRolesPrefersHighTessitura();
     void serializerRoundTrip();
     void serializerRejectsOutOfRangeValues();
+    void serializerKeepsWhatIsBuilt();
+    void editsTakeTheBuiltMarkAway();
+    void buildProgressCountsLayersRowsAndColumns();
+    void materialsCoverWhatIsMissing();
+    void everyItemHasAWayToGetIt();
+    void ownedItemsAreKeptInTheFile();
+    void nextMissingItemGoesOnFromTheLastArea();
+    void buildProgressStaysFastOnLargeMaps();
     void quantizeMergesAndDedupes();
     void quantizePreservesMelodyContour();
     void quantizeUsesGlobalTranspose();
@@ -301,6 +318,242 @@ void TestPktracks::serializerRejectsOutOfRangeValues()
     QVERIFY(!parse(",\"anchor\":{\"col\":0.5,\"row\":0}", 100, &layout));
     QVERIFY(!parse(origin + ",\"layer\":-1", 100, &layout));
     QVERIFY(!parse(origin + ",\"layer\":1e12", 100, &layout));
+}
+
+void TestPktracks::serializerKeepsWhatIsBuilt()
+{
+    TrackLayout layout;
+    layout.items = {
+        Item{0, ItemKind::Handcar, QPoint(0, 0), 0, 0, true}, // added after the rails
+        Item{0, ItemKind::Rail, QPoint(0, 0), 0, 0, true},
+        Item{0, ItemKind::Rail, QPoint(1, 0), 0, 0},
+    };
+    const QJsonObject json = layoutToJson(layout);
+    const QJsonArray items = json.value("items").toArray();
+    QCOMPARE(items.at(0).toObject().value("built").toBool(), true);
+    // Files without marks stay as they were before build mode.
+    QVERIFY(!items.at(2).toObject().contains("built"));
+
+    TrackLayout parsed;
+    GridModel model;
+    QString error;
+    QVERIFY2(layoutFromJson(json, &parsed, &error), qPrintable(error));
+    QVERIFY2(buildGridModelFromLayout(parsed, &model, &error), qPrintable(error));
+    QVERIFY(!model.isDirty());
+    QCOMPARE(model.items().size(), 3);
+    for (const Item& item : model.items()) {
+        QCOMPARE(item.built, item.anchor == QPoint(0, 0));
+    }
+}
+
+void TestPktracks::editsTakeTheBuiltMarkAway()
+{
+    GridModel model;
+    int mat = 0;
+    int laser = 0;
+    int drum = 0;
+    QVERIFY(model.addItem(ItemKind::MusicSol, QPoint(0, 0), 0, 0, &mat));
+    QVERIFY(model.addItem(ItemKind::Laser, QPoint(2, 0), 0, 0, &laser));
+    QVERIFY(model.addItem(ItemKind::BigDrum, QPoint(4, 0), 0, 0, &drum));
+    const GridModel before = model;
+    model.setDirty(false);
+    const QVector<int> all{mat, laser, drum};
+    QCOMPARE(model.setBuilt(all, false), 0);
+    QVERIFY(!model.isDirty());
+    QCOMPARE(model.setBuilt(all, true), 3);
+    QVERIFY(model.isDirty());
+    QCOMPARE(model.setBuilt(all, true), 0);
+    QVERIFY(!before.findItem(mat)->built); // copies are kept for undo
+
+    QVERIFY(model.rotateItem(mat));
+    QVERIFY(!model.findItem(mat)->built);
+    QVERIFY(model.moveItem(laser, QPoint(2, 3)));
+    QVERIFY(!model.findItem(laser)->built);
+    QVERIFY(model.moveItems({laser}, QPoint(1, 0)));
+    QVERIFY(model.findItem(drum)->built);
+    // Neither changes where the items go in relation to each other.
+    model.shiftLayersUp(0);
+    model.setBuilt({mat}, true);
+    model.remapMusicMatRotationsForMapNorth(Direction::North, Direction::East);
+    QVERIFY(model.findItem(mat)->built);
+    QVERIFY(model.findItem(drum)->built);
+}
+
+void TestPktracks::materialsCoverWhatIsMissing()
+{
+    GridModel model;
+    QVector<int> rails;
+    for (int x = 0; x < 25; ++x) {
+        int id = 0;
+        QVERIFY(model.addItem(ItemKind::Rail, QPoint(x, 0), 0, 0, &id));
+        rails.push_back(id);
+    }
+    for (int x = 0; x < 3; ++x) {
+        QVERIFY(model.addItem(ItemKind::Laser, QPoint(x, 3), 0, 0));
+        QVERIFY(model.addItem(ItemKind::MusicMi, QPoint(x, 6), 1, 0)); // every layer counts
+    }
+    QVERIFY(model.addItem(ItemKind::BooBox, QPoint(0, 10), 0, 0));
+
+    const auto need = [&](const ItemCounts& owned, ItemKind kind) {
+        for (const ItemNeed& entry : itemNeeds(model, owned)) {
+            if (entry.kind == kind) {
+                return entry;
+            }
+        }
+        return ItemNeed{kind, -1, -1};
+    };
+    const auto text = [](const QVector<MaterialAmount>& amounts) {
+        QStringList parts;
+        for (const MaterialAmount& amount : amounts) {
+            parts.push_back(QStringLiteral("%1 %2").arg(amount.quantity).arg(materialDisplayName(amount.material)));
+        }
+        return parts.join(QStringLiteral(", "));
+    };
+
+    // 25 rails take three craftings; the Boo-in-the-box has no recipe.
+    QCOMPARE(text(craftingMaterials(itemNeeds(model, {}))),
+             QStringLiteral("6 Iron ingot, 3 Stone, 6 Pokémetal, 3 Glowing stone"));
+    QCOMPARE(text(printingMaterials(itemNeeds(model, {}))),
+             QStringLiteral("55 Pokémetal, 11 Rare Pokémetal"));
+
+    const ItemCounts owned{{ItemKind::Rail, 15}, {ItemKind::Laser, 9}, {ItemKind::Pinwheel, 4}};
+    QCOMPARE(need(owned, ItemKind::Rail).missing(), 10);
+    QCOMPARE(need(owned, ItemKind::Laser).missing(), 0);
+    QCOMPARE(need(owned, ItemKind::Pinwheel).toPlace, -1); // not on the map
+    QCOMPARE(text(craftingMaterials(itemNeeds(model, owned))),
+             QStringLiteral("1 Iron ingot, 1 Stone, 3 Pokémetal, 3 Glowing stone"));
+
+    // Placing items uses up the inventory and never changes what is missing...
+    model.setBuilt(rails.first(12), true);
+    QCOMPARE(need(owned, ItemKind::Rail).toPlace, 13);
+    QCOMPARE(need(owned, ItemKind::Rail).inInventory, 3);
+    QCOMPARE(need(owned, ItemKind::Rail).missing(), 10);
+    // ... until there is nothing left in it.
+    model.setBuilt(rails.first(20), true);
+    QCOMPARE(need(owned, ItemKind::Rail).inInventory, 0);
+    QCOMPARE(need(owned, ItemKind::Rail).missing(), 5);
+    model.setBuilt(rails, true);
+    QCOMPARE(need(owned, ItemKind::Rail).toPlace, 0); // complete, still listed
+}
+
+void TestPktracks::everyItemHasAWayToGetIt()
+{
+    for (int kind = 0; kind <= static_cast<int>(ItemKind::Pinwheel); ++kind) {
+        const auto itemKind = static_cast<ItemKind>(kind);
+        QVERIFY(printingCost(itemKind).quantity > 0);
+        const auto recipe = craftingRecipe(itemKind);
+        QCOMPARE(recipe.has_value(), itemKind != ItemKind::BooBox);
+        if (recipe.has_value()) {
+            QVERIFY(recipe->makes > 0 && !recipe->materials.isEmpty());
+        }
+    }
+}
+
+void TestPktracks::ownedItemsAreKeptInTheFile()
+{
+    TrackLayout layout;
+    // Files without an inventory stay as they were.
+    QVERIFY(!layoutToJson(layout).contains("ownedItems"));
+    layout.ownedItems = {{ItemKind::Rail, 40}, {ItemKind::Laser, 0}};
+    QJsonObject json = layoutToJson(layout);
+    QCOMPARE(json.value("ownedItems").toObject(), (QJsonObject{{"railway_track", 40}}));
+
+    TrackLayout parsed;
+    QString error;
+    QVERIFY2(layoutFromJson(json, &parsed, &error), qPrintable(error));
+    QCOMPARE(parsed.ownedItems, (ItemCounts{{ItemKind::Rail, 40}}));
+
+    for (const QJsonObject& invalid : {QJsonObject{{"railway_track", -1}}, QJsonObject{{"railway_track", 1.5}},
+                                       QJsonObject{{"railway_track", "4"}}, QJsonObject{{"rope", 1}}}) {
+        json["ownedItems"] = invalid;
+        QVERIFY(!layoutFromJson(json, &parsed, &error));
+        QVERIFY(!error.isEmpty());
+    }
+}
+
+void TestPktracks::buildProgressCountsLayersRowsAndColumns()
+{
+    QCOMPARE(buildProgress(GridModel(), 0).map.total, 0);
+    QVERIFY(!buildProgress(GridModel(), 0).map.isComplete());
+
+    GridModel model;
+    int rail = 0;
+    int drum = 0;
+    QVERIFY(model.addItem(ItemKind::Rail, QPoint(-2, 5), 0, 0, &rail));
+    QVERIFY(model.addItem(ItemKind::Rail, QPoint(-1, 5), 0, 0));
+    QVERIFY(model.addItem(ItemKind::BigDrum, QPoint(-2, 6), 0, 0, &drum)); // down to row 7
+    QVERIFY(model.addItem(ItemKind::Rail, QPoint(1, 3), 2, 0));
+    model.setBuilt({rail, drum}, true);
+
+    const BuildProgress ground = buildProgress(model, 0);
+    // The rulers count from the same cell on every layer.
+    QCOMPARE(ground.bounds, QRect(QPoint(-2, 3), QPoint(1, 7)));
+    QCOMPARE(buildProgress(model, 2).bounds, ground.bounds);
+    QCOMPARE(ground.map.built, 2);
+    QCOMPARE(ground.map.total, 4);
+    QCOMPARE(ground.layer.built, 2);
+    QCOMPARE(ground.layer.total, 3);
+    QVERIFY(ground.columns.at(0).isComplete());
+    QCOMPARE(ground.columns.at(0).total, 2);
+    QCOMPARE(ground.columns.at(1).built, 0);
+    QCOMPARE(ground.columns.at(1).total, 1);
+    QCOMPARE(ground.columns.at(3).total, 0); // only on the other layer
+    QCOMPARE(ground.rows.at(2).built, 1);
+    QCOMPARE(ground.rows.at(2).total, 2);
+    QVERIFY(ground.rows.at(3).isComplete());
+    QVERIFY(ground.rows.at(4).isComplete());
+}
+
+void TestPktracks::nextMissingItemGoesOnFromTheLastArea()
+{
+    GridModel model;
+    for (int x = 0; x < 10; ++x) {
+        QVERIFY(model.addItem(ItemKind::Rail, QPoint(x, 0), 0, 0));
+    }
+    QVERIFY(model.addItem(ItemKind::Handcar, QPoint(0, 0), 0, 0));
+    QVERIFY(model.addItem(ItemKind::Rail, QPoint(0, 9), 1, 0));
+    const auto next = [&](int layer, const QRect& from = {}) {
+        const Item* item = nextMissingItem(model, layer, from);
+        return item ? LayerCell{item->anchor, item->layer} : LayerCell{QPoint(-99, -99), -1};
+    };
+    const auto mark = [&](const QRect& cells, int layer) {
+        model.setBuilt(model.itemIdsInRect(cells, layer), true);
+    };
+
+    QCOMPARE(nextMissingItem(model, 0)->kind, ItemKind::Rail); // the handcar needs it
+    QCOMPARE(next(0).cell, QPoint(0, 0));
+    QCOMPARE(next(1).layer, 1);
+
+    // After reopening the file: beside what is built, not at the start of the map.
+    mark(QRect(4, 0, 2, 1), 0);
+    QCOMPARE(next(0).cell, QPoint(3, 0));
+    // After marking an area: the closest to it.
+    mark(QRect(6, 0, 2, 1), 0);
+    QCOMPARE(next(0, QRect(6, 0, 2, 1)).cell, QPoint(8, 0));
+
+    mark(QRect(0, 0, 10, 1), 0);
+    QCOMPARE(next(0).layer, 1);
+    mark(QRect(0, 9, 1, 1), 1);
+    QVERIFY(!nextMissingItem(model, 0));
+}
+
+void TestPktracks::buildProgressStaysFastOnLargeMaps()
+{
+    TrackLayout layout;
+    for (int i = 0; i < 20000; ++i) {
+        layout.items.push_back(Item{0, ItemKind::Rail, QPoint(i % 200, i / 200), 0, 0, i % 2 == 0});
+    }
+    GridModel model;
+    QString error;
+    QVERIFY2(buildGridModelFromLayout(layout, &model, &error), qPrintable(error));
+    QElapsedTimer timer;
+    timer.start();
+    for (int i = 0; i < 10; ++i) {
+        QCOMPARE(buildProgress(model, 0).map.built, 10000);
+        QVERIFY(nextMissingItem(model, 0));
+    }
+    // One mark on this map must not be felt. Generous, for slow CI machines.
+    QVERIFY2(timer.elapsed() < 2000, qPrintable(QString::number(timer.elapsed())));
 }
 
 void TestPktracks::suggestGridDivisorPrefersCoarseWhenAligned()
@@ -1711,6 +1964,93 @@ void TestPktracks::licenseParagraphsJoinWrappedLines()
     QCOMPARE(paragraphs.value(1),
              QStringLiteral("Redistribution and use in source and binary forms, with or without modification, "
                             "are permitted provided that the following conditions are met:"));
+}
+
+void TestPktracks::laserCountMatchesTheLaserTargets()
+{
+    // Sound items of every shape among lasers facing every way, on four layers.
+    GridModel model;
+    const QVector<ItemKind> kinds = {ItemKind::Laser, ItemKind::MusicMi, ItemKind::Laser, ItemKind::BigDrum,
+                                     ItemKind::Laser, ItemKind::BooBox, ItemKind::Rail};
+    int next = 0;
+    for (int layer = 0; layer < 4; ++layer) {
+        for (int y = 0; y < 9; ++y) {
+            for (int x = 0; x < 9; ++x, ++next) {
+                model.addItem(kinds[next % kinds.size()], QPoint(x, y), layer, (next / 3) % 4);
+            }
+        }
+    }
+
+    QSet<int> counts;
+    for (const Item& item : model.items()) {
+        if (!isSoundItem(item.kind)) {
+            continue;
+        }
+        int expected = 0;
+        const QVector<LayerCell> cells = model.occupiedLayerCells(item);
+        for (const Item* laser : model.laserSensors()) {
+            const QVector<LayerCell> targets = laserSoundTargetCells(*laser);
+            if (std::any_of(cells.cbegin(), cells.cend(), [&](const LayerCell& cell) { return targets.contains(cell); })) {
+                ++expected;
+            }
+        }
+        QCOMPARE(model.laserCountFor(item), expected);
+        counts.insert(expected);
+    }
+    QVERIFY(counts.size() > 3); // the map covers different counts
+}
+
+void TestPktracks::triggerCountsDrawTheSameWhenClipped()
+{
+    GridModel model;
+    QVERIFY(model.addItem(ItemKind::Laser, QPoint(2, 2), 0, 0));
+    QVERIFY(model.addItem(ItemKind::MusicMi, QPoint(2, 3), 0, 0));
+    QVERIFY(model.addItem(ItemKind::BigDrum, QPoint(3, 2), 0, 0));
+    QVERIFY(model.addItem(ItemKind::MusicRe, QPoint(9, 9), 0, 0));
+
+    const MapRenderer renderer(&model);
+    MapRenderState state;
+    state.showTriggerCountOverlay = true;
+    const MapRenderOptions options;
+    const QImage whole = renderer.renderLayerToImage(0, state, options);
+
+    // Repaint the map in tiles that cut through the items and their badges.
+    QImage tiled(whole.size(), whole.format());
+    tiled.fill(options.colors.background);
+    const QSize tile(50, 50);
+    for (int y = 0; y < whole.height(); y += tile.height()) {
+        for (int x = 0; x < whole.width(); x += tile.width()) {
+            const QRect clip(QPoint(x, y), tile);
+            QPainter painter(&tiled);
+            painter.setRenderHint(QPainter::Antialiasing);
+            painter.setClipRect(clip);
+            renderer.paintMap(painter, 0, state, options, &clip);
+        }
+    }
+    QCOMPARE(tiled, whole);
+}
+
+void TestPktracks::triggerCountsStayFastOnLargeMaps()
+{
+    GridModel model;
+    for (int i = 0; i < 2000; ++i) {
+        const QPoint cell((i % 100) * 2, (i / 100) * 4);
+        QVERIFY(model.addItem(ItemKind::Laser, cell, 0, 2));
+        QVERIFY(model.addItem(ItemKind::MusicMi, cell - QPoint(0, 1), 0, 0));
+        QVERIFY(model.addItem(ItemKind::MusicMi, cell + QPoint(1, 0), 0, 0));
+    }
+
+    const MapRenderer renderer(&model);
+    MapRenderState state;
+    state.showTriggerCountOverlay = true;
+    const QRect clip(400, 300, 44, 44); // what one step of the cart repaints
+    QImage image(500, 400, QImage::Format_ARGB32_Premultiplied);
+    QPainter painter(&image);
+    QElapsedTimer timer;
+    timer.start();
+    renderer.paintMap(painter, 0, state, MapRenderOptions(), &clip);
+    // Takes a few milliseconds. Comparing every item with every laser took seconds.
+    QVERIFY2(timer.elapsed() < 1000, qPrintable(QString("%1 ms").arg(timer.elapsed())));
 }
 
 QTEST_MAIN(TestPktracks)

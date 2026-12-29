@@ -13,6 +13,7 @@ Page {
     signal openRequested()
     signal saveRequested()
     signal midiRequested()
+    signal materialsRequested()
     signal aboutRequested()
     signal thirdPartyRequested()
 
@@ -31,6 +32,10 @@ Page {
             areaMode = false
             return true
         }
+        if (plannerSession.buildMode) {
+            plannerSession.buildMode = false
+            return true
+        }
         return false
     }
 
@@ -47,7 +52,7 @@ Page {
             spacing: 0
 
             Label {
-                text: qsTr("Railtune")
+                text: plannerSession.buildMode ? qsTr("Build mode") : qsTr("Railtune")
                 font.pixelSize: Theme.titleSize
                 font.weight: Font.DemiBold
                 color: Theme.text
@@ -107,6 +112,13 @@ Page {
                     }
                     MenuSeparator {}
                     AppMenuItem {
+                        objectName: "buildModeItem"
+                        text: plannerSession.buildMode ? qsTr("Leave build mode") : qsTr("Build mode")
+                        glyph: "build"
+                        enabled: plannerSession.buildMode || !plannerSession.empty
+                        onTriggered: plannerSession.buildMode = !plannerSession.buildMode
+                    }
+                    AppMenuItem {
                         text: qsTr("Settings")
                         glyph: "settings"
                         onTriggered: settings.open()
@@ -149,7 +161,8 @@ Page {
             // Fixed height, so that messages do not resize the map.
             Label {
                 text: page.areaMode && page.showAreaHint
-                      ? qsTr("Drag to select an area, or tap items one by one.")
+                      ? (plannerSession.buildMode ? qsTr("Drag over the items you have placed, or tap them one by one.")
+                                                  : qsTr("Drag to select an area, or tap items one by one."))
                       : plannerSession.statusMessage
                 font.pixelSize: Theme.smallSize
                 color: Theme.textMuted
@@ -162,7 +175,21 @@ Page {
                 Layout.leftMargin: Theme.margin
                 Layout.rightMargin: Theme.margin
             }
+            BuildBar {
+                visible: plannerSession.buildMode
+                areaMode: page.areaMode
+                Layout.fillWidth: true
+                Layout.preferredHeight: 72 // as the palette, so that the map stays still
+                Layout.leftMargin: 4
+                Layout.bottomMargin: 4
+                onAreaToggled: {
+                    page.areaMode = !page.areaMode
+                    page.showAreaHint = page.areaMode
+                }
+                onMaterialsRequested: page.materialsRequested()
+            }
             PaletteBar {
+                visible: !plannerSession.buildMode
                 enabled: !plannerSession.playing
                 areaMode: page.areaMode
                 Layout.fillWidth: true
@@ -299,6 +326,7 @@ Page {
         anchors.top: parent.top
         anchors.right: parent.right
         anchors.margins: Theme.gap
+        anchors.topMargin: Theme.gap + canvas.topInset
         spacing: Theme.gap
 
         FloatingPanel {
@@ -363,7 +391,7 @@ Page {
     // Beams hit head-on: a short label that explains itself on tap.
     FloatingPanel {
         id: laserWarning
-        readonly property bool wanted: plannerSession.hasHeadOnLasers && !plannerSession.playing
+        readonly property bool wanted: plannerSession.hasHeadOnLasers && !plannerSession.playing && !plannerSession.buildMode
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.margins: Theme.gap
@@ -411,6 +439,7 @@ Page {
 
     PlaybackControls {
         id: playback
+        visible: !plannerSession.buildMode
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.margins: Theme.gap
@@ -439,6 +468,9 @@ Page {
         target: plannerSession
         function onPlayBlocked(message) {
             snackbar.show(message)
+        }
+        function onBuildModeChanged() {
+            page.areaMode = false
         }
         function onStatusMessageChanged() {
             page.showAreaHint = false

@@ -415,9 +415,24 @@ bool GridModel::rotateItem(int id, QString* reason)
         return false;
     }
     item->rotationQuarters = nextRotation;
+    item->built = false;
     m_dirty = true;
     invalidateIndexes();
     return true;
+}
+
+int GridModel::setBuilt(const QVector<int>& ids, bool built)
+{
+    const QSet<int> wanted(ids.begin(), ids.end());
+    int changed = 0;
+    for (Item& item : m_items) {
+        if (item.built != built && wanted.contains(item.id)) {
+            item.built = built;
+            ++changed;
+        }
+    }
+    m_dirty = m_dirty || changed > 0;
+    return changed;
 }
 
 void GridModel::remapMusicMatRotationsForMapNorth(Direction oldMapNorth, Direction newMapNorth)
@@ -452,6 +467,7 @@ bool GridModel::moveItem(int id, const QPoint& newAnchor, QString* reason)
         return false;
     }
     item->anchor = newAnchor;
+    item->built = false;
     m_dirty = true;
     invalidateIndexes();
     return true;
@@ -468,6 +484,7 @@ bool GridModel::moveItems(const QVector<int>& ids, const QPoint& delta, QString*
     for (Item& item : movedItems) {
         if (ids.contains(item.id)) {
             item.anchor += delta;
+            item.built = false;
             changed = true;
         }
     }
@@ -630,6 +647,32 @@ QVector<const Item*> GridModel::laserSensors() const
 {
     ensureIndexes();
     return itemsFromIds(m_laserIds);
+}
+
+int GridModel::laserCountFor(const Item& item) const
+{
+    ensureIndexes();
+    // A laser only reaches the cells beside it, on its own layer and on the
+    // adjacent ones, so any laser playing this item is just as close to it.
+    QVector<int> laserIds;
+    for (const LayerCell& cell : occupiedLayerCells(item)) {
+        for (const QPoint& offset : {QPoint(0, 0), QPoint(0, -1), QPoint(1, 0), QPoint(0, 1), QPoint(-1, 0)}) {
+            for (int layerDelta : {-1, 0, 1}) {
+                const auto occupants = m_occupancyByCell.constFind({cell.cell + offset, cell.layer + layerDelta});
+                if (occupants == m_occupancyByCell.cend()) {
+                    continue;
+                }
+                for (int id : *occupants) {
+                    const Item* laser = itemById(id);
+                    if (laser && laser->kind == ItemKind::Laser && !laserIds.contains(id)
+                        && laserSoundTargetCells(*laser).contains(cell)) {
+                        laserIds.push_back(id);
+                    }
+                }
+            }
+        }
+    }
+    return laserIds.size();
 }
 
 QString GridModel::playValidationMessage(Direction initialDirection) const

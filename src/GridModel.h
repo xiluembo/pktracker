@@ -47,6 +47,9 @@ public:
     bool rotateItem(int id, QString* reason = nullptr);
     bool moveItem(int id, const QPoint& newAnchor, QString* reason = nullptr);
     bool moveItems(const QVector<int>& ids, const QPoint& delta, QString* reason = nullptr);
+    // Marks items as placed in the game, or not. Returns how many changed. An item
+    // that is moved or rotated afterwards has to be placed again.
+    int setBuilt(const QVector<int>& ids, bool built);
     void remapMusicMatRotationsForMapNorth(Direction oldMapNorth, Direction newMapNorth);
     QVector<int> itemIdsInRect(const QRect& rect, int layer) const;
 
@@ -65,6 +68,9 @@ public:
     bool hasTJunction() const;
     std::optional<LayerCell> firstHandcarCell() const;
     QVector<const Item*> laserSensors() const;
+    // How many lasers play this item when they fire. Only looks around the item,
+    // so the cost does not grow with the map.
+    int laserCountFor(const Item& item) const;
 
     QString playValidationMessage(Direction initialDirection) const;
     QVector<int> headOnLaserIds(Direction initialDirection) const;

@@ -8,11 +8,13 @@
 
 #include <QtCore/QCoreApplication>
 #include <QtGui/QFont>
+#include <QtGui/QFontMetricsF>
 #include <QtGui/QPainter>
 #include <QtGui/QPainterPath>
 #include <QtGui/QPolygonF>
 
 #include <algorithm>
+#include <cmath>
 
 namespace {
 
@@ -42,6 +44,10 @@ MapColors MapColors::dark()
     colors.cartOutline = QColor("#c9cbd6");
     colors.cartWheels = QColor("#c9cbd6");
     colors.selection = QColor("#8fb0ff");
+    colors.guide = QColor("#50535f");
+    colors.built = QColor("#81c784");
+    colors.ruler = QColor("#2c2e38");
+    colors.rulerText = QColor("#c5c7d2");
     return colors;
 }
 
@@ -137,12 +143,14 @@ void MapRenderer::paintMap(QPainter& painter,
         painter.fillRect(QRect(QPoint(0, 0), size), options.colors.background);
     }
 
-    drawGrid(painter, bounds, options, clipPixels);
+    const bool showBuild = options.showBuildProgress && state.build.has_value();
+    drawGrid(painter, bounds, options, clipPixels,
+             showBuild ? std::optional<QPoint>(state.build->bounds.topLeft()) : std::nullopt);
 
     if (options.showGhostLayer && layer > 0) {
         painter.save();
         painter.setOpacity(0.25);
-        drawLayer(painter, bounds, layer - 1, false, options.colors, clipPixels);
+        drawLayer(painter, bounds, layer - 1, false, false, options.colors, clipPixels);
         painter.restore();
     }
 
@@ -153,7 +161,7 @@ void MapRenderer::paintMap(QPainter& painter,
     const bool hidePlacedHandcar = options.showSimulationCart
         && state.simulationCart.has_value()
         && state.simulationCart->layer == layer;
-    drawLayer(painter, bounds, layer, hidePlacedHandcar, options.colors, clipPixels);
+    drawLayer(painter, bounds, layer, hidePlacedHandcar, showBuild, options.colors, clipPixels);
 
     if (options.showSimulationCart && state.simulationCart.has_value() && state.simulationCart->layer == layer) {
         if (!clipPixels || cartDirtyRect(state.simulationCart->cell, bounds).intersects(*clipPixels)) {
@@ -165,7 +173,7 @@ void MapRenderer::paintMap(QPainter& painter,
         drawWarnings(painter, bounds, layer, size, state, options.showWarningPanel);
     }
     if (options.showTriggerCounts && state.showTriggerCountOverlay) {
-        drawTriggerCountOverlay(painter, bounds, layer);
+        drawTriggerCountOverlay(painter, bounds, layer, clipPixels);
     }
     if (options.showSelection) {
         drawSelection(painter, bounds, layer, state, options.colors.selection);
@@ -195,7 +203,7 @@ bool MapRenderer::itemIntersectsClip(const Item& item, const QRect& bounds, cons
     return footprintRect(item, bounds).intersects(*clipPixels);
 }
 
-void MapRenderer::drawGrid(QPainter& painter, const QRect& bounds, const MapRenderOptions& options, const QRect* clipPixels) const
+void MapRenderer::drawGrid(QPainter& painter, const QRect& bounds, const MapRenderOptions& options, const QRect* clipPixels, std::optional<QPoint> guidesFrom) const
 {
     painter.setPen(QPen(options.colors.grid, 1));
     int yStart = 0;
@@ -214,19 +222,39 @@ void MapRenderer::drawGrid(QPainter& painter, const QRect& bounds, const MapRend
         yStart = std::max(0, cells.top() - bounds.top());
         yEnd = std::min(bounds.height(), cells.bottom() - bounds.top() + 1);
     }
-    for (int y = yStart; y <= yEnd; ++y) {
-        painter.drawLine(xStart * kCellSize, y * kCellSize, xEnd * kCellSize, y * kCellSize);
-    }
-    for (int x = xStart; x <= xEnd; ++x) {
-        painter.drawLine(x * kCellSize, yStart * kCellSize, x * kCellSize, yEnd * kCellSize);
+    const auto drawLines = [&](const auto& wanted) {
+        for (int y = yStart; y <= yEnd; ++y) {
+            if (wanted(y + bounds.top(), Qt::Vertical)) {
+                painter.drawLine(xStart * kCellSize, y * kCellSize, xEnd * kCellSize, y * kCellSize);
+            }
+        }
+        for (int x = xStart; x <= xEnd; ++x) {
+            if (wanted(x + bounds.left(), Qt::Horizontal)) {
+                painter.drawLine(x * kCellSize, yStart * kCellSize, x * kCellSize, yEnd * kCellSize);
+            }
+        }
+    };
+    drawLines([](int, Qt::Orientation) { return true; });
+    if (guidesFrom.has_value()) {
+        painter.setPen(QPen(options.colors.guide, 2));
+        drawLines([&](int cell, Qt::Orientation axis) {
+            return (cell - (axis == Qt::Horizontal ? guidesFrom->x() : guidesFrom->y())) % 5 == 0;
+        });
     }
 }
 
-void MapRenderer::drawLayer(QPainter& painter, const QRect& bounds, int layer, bool hidePlacedHandcar, const MapColors& colors, const QRect* clipPixels) const
+void MapRenderer::drawLayer(QPainter& painter, const QRect& bounds, int layer, bool hidePlacedHandcar, bool markBuilt, const MapColors& colors, const QRect* clipPixels) const
 {
+    // Marked one by one, so that a missing handcar stands out on a rail in place.
+    const auto markIfBuilt = [&](const Item& item) {
+        if (markBuilt && item.built) {
+            drawBuiltMark(painter, item, bounds, colors);
+        }
+    };
     for (const Item& item : m_model->items()) {
         if (item.layer == layer && item.kind == ItemKind::Rail && itemIntersectsClip(item, bounds, clipPixels)) {
             drawRail(painter, item, bounds, colors);
+            markIfBuilt(item);
         }
     }
 
@@ -234,6 +262,7 @@ void MapRenderer::drawLayer(QPainter& painter, const QRect& bounds, int layer, b
         if (item.layer == layer && item.kind != ItemKind::Rail && item.kind != ItemKind::Handcar
             && itemIntersectsClip(item, bounds, clipPixels)) {
             drawItem(painter, item, bounds);
+            markIfBuilt(item);
         }
     }
 
@@ -241,8 +270,106 @@ void MapRenderer::drawLayer(QPainter& painter, const QRect& bounds, int layer, b
         if (item.layer == layer && item.kind == ItemKind::Handcar && !hidePlacedHandcar
             && itemIntersectsClip(item, bounds, clipPixels)) {
             drawHandcar(painter, cellRect(item.anchor, bounds), colors);
+            markIfBuilt(item);
         }
     }
+}
+
+void MapRenderer::drawBuiltMark(QPainter& painter, const Item& item, const QRect& bounds, const MapColors& colors) const
+{
+    const QRectF rect = QRectF(footprintRect(item, bounds)).adjusted(1, 1, 0, 0);
+    painter.save();
+    // Fades the item, and still tells it from an empty cell when zoomed out.
+    QColor fade = colors.background;
+    fade.setAlpha(150);
+    painter.fillRect(rect, fade);
+    QColor tint = colors.built;
+    tint.setAlpha(60);
+    painter.fillRect(rect, tint);
+
+    const QPointF center = rect.bottomRight() - QPointF(10, 10);
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(colors.built);
+    painter.drawEllipse(center, 8, 8);
+    painter.setPen(QPen(colors.background, 2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    painter.setBrush(Qt::NoBrush);
+    painter.drawPolyline(QPolygonF({center + QPointF(-3.8, 0.2), center + QPointF(-1.1, 3), center + QPointF(3.8, -2.8)}));
+    painter.restore();
+}
+
+void MapRenderer::paintRuler(QPainter& painter, Qt::Orientation orientation, const QRectF& strip,
+                             qreal firstCell, qreal cellSize, const BuildProgress& progress, const MapColors& colors)
+{
+    const bool horizontal = orientation == Qt::Horizontal;
+    const QVector<BuildCount>& counts = horizontal ? progress.columns : progress.rows;
+    const qreal start = horizontal ? strip.left() : strip.top();
+    const qreal end = horizontal ? strip.right() : strip.bottom();
+
+    painter.save();
+    painter.setClipRect(strip, Qt::IntersectClip);
+    painter.fillRect(strip, colors.ruler);
+    if (cellSize <= 0.0) {
+        painter.restore();
+        return;
+    }
+
+    QFont font = painter.font();
+    font.setPixelSize(12);
+    font.setBold(true);
+    painter.setFont(font);
+    const QFontMetricsF metrics(font);
+
+    // Numbers every 1, 2, 5, 10… cells, so that they never touch.
+    const qreal needed = horizontal ? metrics.horizontalAdvance(QString::number(counts.size())) + 6 : metrics.height();
+    int step = 1;
+    for (int base = 1; step * cellSize < needed; base *= 10) {
+        for (int factor : {1, 2, 5}) {
+            step = base * factor;
+            if (step * cellSize >= needed) {
+                break;
+            }
+        }
+    }
+
+    // The label of a cell can be wider than the cell.
+    const int first = std::max(0, static_cast<int>(std::floor((start - firstCell - needed) / cellSize)));
+    const int last = std::min(static_cast<int>(counts.size()) - 1, static_cast<int>(std::ceil((end - firstCell + needed) / cellSize)));
+    const auto cellStrip = [&](int index) {
+        const qreal position = firstCell + index * cellSize;
+        return horizontal ? QRectF(position, strip.top(), cellSize, strip.height())
+                          : QRectF(strip.left(), position, strip.width(), cellSize);
+    };
+    for (int i = first; i <= last; ++i) {
+        const BuildCount& count = counts.at(i);
+        QRectF cell = cellStrip(i);
+        if (count.isComplete()) {
+            painter.fillRect(cell, colors.built);
+        } else if (count.built > 0) {
+            // A bar beside the map, as long as the share that is built.
+            const qreal share = cellSize * count.built / count.total;
+            cell = horizontal ? QRectF(cell.left(), strip.bottom() - 4, share, 4)
+                              : QRectF(strip.right() - 4, cell.top(), 4, share);
+            painter.fillRect(cell, colors.built);
+        }
+    }
+    for (int i = first; i <= last; ++i) {
+        const int number = i + 1;
+        if (number % step != 0) {
+            continue;
+        }
+        QRectF label = cellStrip(i);
+        const qreal missing = std::max(0.0, needed - cellSize) / 2;
+        label.adjust(horizontal ? -missing : 0, horizontal ? 0 : -missing, horizontal ? missing : 0, horizontal ? 0 : missing);
+        painter.setPen(counts.at(i).isComplete() ? colors.background : colors.rulerText);
+        painter.drawText(label, Qt::AlignCenter, QString::number(number));
+    }
+    painter.setPen(QPen(colors.guide, 1));
+    if (horizontal) {
+        painter.drawLine(QPointF(strip.left(), strip.bottom() - 0.5), QPointF(strip.right(), strip.bottom() - 0.5));
+    } else {
+        painter.drawLine(QPointF(strip.right() - 0.5, strip.top()), QPointF(strip.right() - 0.5, strip.bottom()));
+    }
+    painter.restore();
 }
 
 void MapRenderer::drawRail(QPainter& painter, const Item& item, const QRect& bounds, const MapColors& colors) const
@@ -596,16 +723,17 @@ void MapRenderer::drawSelectionRectangle(QPainter& painter, const QRect& bounds,
     painter.restore();
 }
 
-void MapRenderer::drawTriggerCountOverlay(QPainter& painter, const QRect& bounds, int layer) const
+void MapRenderer::drawTriggerCountOverlay(QPainter& painter, const QRect& bounds, int layer, const QRect* clipPixels) const
 {
     painter.save();
+    painter.setFont(QFont("Arial", 8, QFont::Bold));
     for (const Item& item : m_model->items()) {
-        if (item.layer != layer || !isSoundItem(item.kind)) {
+        if (item.layer != layer || !isSoundItem(item.kind) || !itemIntersectsClip(item, bounds, clipPixels)) {
             continue;
         }
 
         const QRect itemRect = footprintRect(item, bounds).adjusted(3, 3, -3, -3);
-        const int count = triggerCountForItem(item);
+        const int count = m_model->laserCountFor(item);
         const int badgeSize = 18;
         QRect badge(
             itemRect.right() - badgeSize + 1,
@@ -617,7 +745,6 @@ void MapRenderer::drawTriggerCountOverlay(QPainter& painter, const QRect& bounds
         painter.setBrush(count > 0 ? QColor("#ffffff") : QColor("#e6e6e6"));
         painter.drawEllipse(badge);
         painter.setPen(count > 0 ? QColor("#111111") : QColor("#777777"));
-        painter.setFont(QFont("Arial", 8, QFont::Bold));
         painter.drawText(badge, Qt::AlignCenter, QString::number(count));
     }
     painter.restore();
@@ -655,22 +782,6 @@ void MapRenderer::drawLaserHighlights(QPainter& painter, const QRect& bounds, in
         }
     }
     painter.restore();
-}
-
-int MapRenderer::triggerCountForItem(const Item& item) const
-{
-    int count = 0;
-    const QVector<LayerCell> occupiedCells = m_model->occupiedLayerCells(item);
-    for (const Item* laser : m_model->laserSensors()) {
-        const QVector<LayerCell> targets = laserSoundTargetCells(*laser);
-        for (const LayerCell& cell : occupiedCells) {
-            if (targets.contains(cell)) {
-                ++count;
-                break;
-            }
-        }
-    }
-    return count;
 }
 
 void MapRenderer::drawMapNorthIndicator(QPainter& painter, const QSize& canvasSize, Direction mapNorth) const

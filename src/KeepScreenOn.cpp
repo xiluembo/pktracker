@@ -17,6 +17,43 @@
 #  include <windows.h>
 #endif
 
+#ifdef Q_OS_WASM
+#  include <emscripten.h>
+
+// The browser gives the lock back by itself when the tab is hidden, so it has to
+// be asked for again when the tab returns.
+EM_JS(void, pktracks_keep_screen_on, (int enabled), {
+    if (!globalThis.pktracksScreenLock) {
+        const state = { wanted: false, busy: false, lock: null };
+        state.update = async () => {
+            if (state.busy) {
+                return;
+            }
+            state.busy = true;
+            const wanted = state.wanted;
+            try {
+                if (wanted && !state.lock && document.visibilityState === "visible") {
+                    state.lock = await navigator.wakeLock.request("screen");
+                    state.lock.addEventListener("release", () => { state.lock = null; });
+                } else if (!wanted && state.lock) {
+                    await state.lock.release();
+                }
+            } catch (error) {
+                // Not supported, or refused (e.g. low battery): the screen may turn off.
+            }
+            state.busy = false;
+            if (state.wanted !== wanted) {
+                state.update();
+            }
+        };
+        document.addEventListener("visibilitychange", state.update);
+        globalThis.pktracksScreenLock = state;
+    }
+    globalThis.pktracksScreenLock.wanted = !!enabled;
+    globalThis.pktracksScreenLock.update();
+});
+#endif
+
 namespace KeepScreenOn {
 namespace {
 
@@ -81,6 +118,8 @@ void setEnabled(bool enabled)
     });
 #elif defined(Q_OS_WIN)
     applyWindows(enabled);
+#elif defined(Q_OS_WASM)
+    pktracks_keep_screen_on(enabled);
 #else
     Q_UNUSED(enabled);
 #endif

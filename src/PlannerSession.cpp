@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <limits>
+#include <utility>
 
 namespace {
 
@@ -28,6 +29,18 @@ QRect inclusiveCellRect(const QPoint& a, const QPoint& b)
     return QRect(
         QPoint(std::min(a.x(), b.x()), std::min(a.y(), b.y())),
         QPoint(std::max(a.x(), b.x()), std::max(a.y(), b.y())));
+}
+
+QVariantList materialEntries(const QVector<MaterialAmount>& amounts)
+{
+    QVariantList entries;
+    for (const MaterialAmount& amount : amounts) {
+        entries.push_back(QVariantMap{
+            {QStringLiteral("name"), materialDisplayName(amount.material)},
+            {QStringLiteral("quantity"), amount.quantity},
+        });
+    }
+    return entries;
 }
 
 } // namespace
@@ -151,6 +164,10 @@ void PlannerSession::setMapNorth(Direction mapNorth, bool remapMusicMats)
         emit mapNorthChanged();
         return;
     }
+    if (editingBlocked()) {
+        emit mapNorthChanged(); // the control goes back to the current value
+        return;
+    }
     const EditState before = captureState();
     if (remapMusicMats) {
         m_model.remapMusicMatRotationsForMapNorth(m_mapNorth, mapNorth);
@@ -231,6 +248,201 @@ void PlannerSession::setTriggerOverlayVisible(bool visible)
     emit modelChanged();
     setStatus(visible ? tr("Trigger count overlay enabled.")
                       : tr("Trigger count overlay disabled."));
+}
+
+bool PlannerSession::isBuildMode() const
+{
+    return m_renderState.build.has_value();
+}
+
+void PlannerSession::setBuildMode(bool enabled)
+{
+    if (isBuildMode() == enabled) {
+        return;
+    }
+    if (enabled) {
+        stop();
+        setSelectedTool(std::nullopt);
+        m_renderState.build = buildProgress(m_model, m_currentLayer);
+    } else {
+        m_renderState.build.reset();
+    }
+    // Whoever is building looks at the screen for long without touching it.
+    KeepScreenOn::setEnabled(enabled || isPlaying() || isPaused());
+    m_selectionAnchorCell.reset();
+    setSelectedItems({});
+    emit buildModeChanged();
+    emit buildProgressChanged();
+    emit inventoryChanged();
+    setStatus(enabled ? tr("Mark the items as you place them in the game.")
+                      : tr("Build mode closed. The map can be edited again."));
+}
+
+BuildProgress PlannerSession::progressOrEmpty() const
+{
+    return m_renderState.build.value_or(BuildProgress{});
+}
+
+int PlannerSession::builtInLayer() const
+{
+    return progressOrEmpty().layer.built;
+}
+
+int PlannerSession::itemsInLayer() const
+{
+    return progressOrEmpty().layer.total;
+}
+
+int PlannerSession::builtInMap() const
+{
+    return progressOrEmpty().map.built;
+}
+
+int PlannerSession::itemsInMap() const
+{
+    return progressOrEmpty().map.total;
+}
+
+void PlannerSession::updateBuildProgress()
+{
+    if (!isBuildMode()) {
+        return;
+    }
+    m_renderState.build = buildProgress(m_model, m_currentLayer);
+    emit buildProgressChanged();
+    emit inventoryChanged();
+}
+
+QVector<ItemNeed> PlannerSession::itemNeeds() const
+{
+    return ::itemNeeds(m_model, m_ownedItems);
+}
+
+QVariantList PlannerSession::inventoryEntries() const
+{
+    QVariantList entries;
+    for (const ItemNeed& need : itemNeeds()) {
+        const auto recipe = craftingRecipe(need.kind);
+        entries.push_back(QVariantMap{
+            {QStringLiteral("kind"), static_cast<int>(need.kind)},
+            {QStringLiteral("name"), itemDisplayName(need.kind)},
+            {QStringLiteral("toPlace"), need.toPlace},
+            {QStringLiteral("inInventory"), need.inInventory},
+            {QStringLiteral("missing"), need.missing()},
+            {QStringLiteral("madePerCrafting"), recipe.has_value() ? recipe->makes : 0}, // 0: cannot be crafted
+        });
+    }
+    return entries;
+}
+
+QVariantList PlannerSession::craftingMaterialEntries() const
+{
+    return materialEntries(craftingMaterials(itemNeeds()));
+}
+
+QVariantList PlannerSession::printingMaterialEntries() const
+{
+    return materialEntries(printingMaterials(itemNeeds()));
+}
+
+void PlannerSession::setInventoryCount(int kind, int count)
+{
+    if (kind < 0 || kind > static_cast<int>(ItemKind::Pinwheel)) {
+        return;
+    }
+    const auto itemKind = static_cast<ItemKind>(kind);
+    const int owned = builtCounts(m_model).value(itemKind) + std::clamp(count, 0, kMaxInventoryCount);
+    if (m_ownedItems.value(itemKind) == owned) {
+        return;
+    }
+    m_ownedItems.insert(itemKind, owned);
+    m_model.setDirty(true);
+    markHistoryModified();
+    emit inventoryChanged();
+    emit dirtyChanged();
+}
+
+QPoint PlannerSession::rulerPosition(const QPoint& cell) const
+{
+    return cell - progressOrEmpty().bounds.topLeft() + QPoint(1, 1);
+}
+
+bool PlannerSession::editingBlocked()
+{
+    if (m_stepTimer.isActive()) {
+        setStatus(tr("Stop playback before editing."));
+        return true;
+    }
+    if (isBuildMode()) {
+        setStatus(tr("Leave build mode to edit the map."));
+        return true;
+    }
+    return false;
+}
+
+void PlannerSession::toggleBuilt(const QRect& cells)
+{
+    const QVector<int> ids = m_model.itemIdsInRect(cells, m_currentLayer);
+    if (ids.isEmpty()) {
+        setStatus(tr("There is nothing to mark here."));
+        return;
+    }
+    // Only when all of them are marked does this take the marks away.
+    const bool built = std::any_of(ids.begin(), ids.end(), [this](int id) {
+        return !std::as_const(m_model).findItem(id)->built;
+    });
+    const EditState before = captureState();
+    const int changed = m_model.setBuilt(ids, built);
+    recordEdit(before);
+    m_lastBuiltCells = cells;
+    updateBuildProgress();
+    setSelectedItems({});
+    emit dirtyChanged();
+
+    const BuildProgress& progress = *m_renderState.build;
+    if (progress.map.isComplete()) {
+        setStatus(tr("Everything is in place!"));
+    } else if (built && progress.layer.isComplete()) {
+        setStatus(tr("Layer %1 is complete.").arg(m_currentLayer));
+    } else if (ids.size() == 1) {
+        const Item& item = *std::as_const(m_model).findItem(ids.first());
+        const QPoint position = rulerPosition(item.anchor);
+        setStatus((built ? tr("%1 placed at column %2, row %3.") : tr("%1 at column %2, row %3 is no longer marked."))
+                      .arg(itemDisplayName(item.kind)).arg(position.x()).arg(position.y()));
+    } else {
+        setStatus(built ? tr("%n item(s) marked as placed.", nullptr, changed)
+                        : tr("%n item(s) no longer marked.", nullptr, changed));
+    }
+}
+
+void PlannerSession::showNextMissingItem()
+{
+    if (!isBuildMode()) {
+        return;
+    }
+    if (m_stepTimer.isActive()) {
+        setStatus(tr("Stop playback before editing."));
+        return;
+    }
+    const Item* found = nextMissingItem(m_model, m_currentLayer, m_lastBuiltCells);
+    if (!found) {
+        setStatus(tr("Everything is in place!"));
+        return;
+    }
+    const Item next = *found;
+    setCurrentLayer(next.layer);
+    m_lastBuiltCells = QRect(next.anchor, next.anchor);
+    setSelectedItems({next.id});
+    const QPoint position = rulerPosition(next.anchor);
+    if (isMusicMat(next.kind) || next.kind == ItemKind::Laser) {
+        const Direction facing = musicalDirectionFromScreen(next.rotationQuarters, m_mapNorth);
+        setStatus(tr("Next: %1 facing %2, at column %3, row %4.")
+                      .arg(itemDisplayName(next.kind), directionDisplayName(facing)).arg(position.x()).arg(position.y()));
+    } else {
+        setStatus(tr("Next: %1 at column %2, row %3.")
+                      .arg(itemDisplayName(next.kind)).arg(position.x()).arg(position.y()));
+    }
+    emit cellRevealed(next.anchor);
 }
 
 QString PlannerSession::statusMessage() const
@@ -342,6 +554,7 @@ void PlannerSession::setCurrentLayer(int layer)
         return;
     }
     m_currentLayer = boundedLayer;
+    updateBuildProgress();
     setSelectedItems({});
     m_selectionAnchorCell.reset();
     emit layerChanged();
@@ -356,6 +569,9 @@ void PlannerSession::addTopLayer()
         setStatus(tr("Stop playback before adding a layer."));
         return;
     }
+    if (editingBlocked()) {
+        return;
+    }
     recordEdit(captureState());
     ++m_maxLayer;
     emit layerChanged();
@@ -367,6 +583,9 @@ void PlannerSession::addBottomLayer()
 {
     if (m_stepTimer.isActive()) {
         setStatus(tr("Stop playback before adding a layer."));
+        return;
+    }
+    if (editingBlocked()) {
         return;
     }
     recordEdit(captureState());
@@ -396,6 +615,14 @@ void PlannerSession::handleCellClicked(const QPoint& cell, std::optional<ItemKin
 {
     if (m_stepTimer.isActive()) {
         setStatus(tr("Stop playback before editing."));
+        return;
+    }
+    if (isBuildMode()) {
+        // With Shift, everything from the last cell marked up to this one.
+        if (!(modifiers & Qt::ShiftModifier) || !m_selectionAnchorCell.has_value()) {
+            m_selectionAnchorCell = cell;
+        }
+        toggleBuilt(inclusiveCellRect(*m_selectionAnchorCell, cell));
         return;
     }
 
@@ -465,8 +692,7 @@ bool PlannerSession::handleItemDragged(int itemId, int targetX, int targetY)
 
 bool PlannerSession::handleItemDragged(int itemId, const QPoint& targetAnchor)
 {
-    if (m_stepTimer.isActive()) {
-        setStatus(tr("Stop playback before editing."));
+    if (editingBlocked()) {
         return false;
     }
 
@@ -508,6 +734,11 @@ void PlannerSession::handleRectSelectionFinished(const QRect& rect)
 {
     if (m_stepTimer.isActive()) {
         setStatus(tr("Stop playback before editing."));
+        return;
+    }
+    if (isBuildMode()) {
+        m_selectionAnchorCell = rect.normalized().topLeft();
+        toggleBuilt(rect.normalized());
         return;
     }
 
@@ -586,8 +817,7 @@ void PlannerSession::playSoundForItem(const Item& item)
 
 void PlannerSession::deleteSelected()
 {
-    if (m_stepTimer.isActive()) {
-        setStatus(tr("Stop playback before editing."));
+    if (editingBlocked()) {
         return;
     }
     if (m_selectedItemIds.isEmpty()) {
@@ -611,8 +841,7 @@ void PlannerSession::deleteSelected()
 
 void PlannerSession::rotateSelected()
 {
-    if (m_stepTimer.isActive()) {
-        setStatus(tr("Stop playback before editing."));
+    if (editingBlocked()) {
         return;
     }
     if (m_selectedItemIds.size() > 1) {
@@ -636,8 +865,7 @@ void PlannerSession::rotateSelected()
 
 void PlannerSession::cutSelection()
 {
-    if (m_stepTimer.isActive()) {
-        setStatus(tr("Stop playback before editing."));
+    if (editingBlocked()) {
         return;
     }
     if (m_selectedItemIds.isEmpty()) {
@@ -681,8 +909,7 @@ void PlannerSession::copySelection()
 
 void PlannerSession::pasteClipboard()
 {
-    if (m_stepTimer.isActive()) {
-        setStatus(tr("Stop playback before editing."));
+    if (editingBlocked()) {
         return;
     }
     if (!m_hasClipboard || m_clipboardItems.isEmpty()) {
@@ -798,6 +1025,7 @@ void PlannerSession::restoreState(const EditState& state)
     m_mapNorth = state.mapNorth;
     m_renderState.mapNorth = m_mapNorth;
     m_selectionAnchorCell.reset();
+    updateBuildProgress();
     setSelectedItems({});
     emit mapNorthChanged();
     emit layerChanged();
@@ -960,7 +1188,7 @@ void PlannerSession::stop()
     m_simulationStart.reset();
     m_previousCartCell.reset();
     m_activeLaserIds.clear();
-    KeepScreenOn::setEnabled(false);
+    KeepScreenOn::setEnabled(isBuildMode());
     emit modelChanged();
     emit playbackStateChanged();
     updatePlayAvailability();
@@ -1029,8 +1257,11 @@ void PlannerSession::stepSimulation()
         ++stepsTaken;
     }
 
-    // Only cartMoved: modelChanged on every tile forced a full redraw + follow.
-    emit cartMoved(m_simulationCart->cell.x(), m_simulationCart->cell.y(), m_simulationCart->layer);
+    // The timer can fire slightly early (seen on Windows): then nothing moved yet.
+    if (stepsTaken > 0) {
+        // Only cartMoved: modelChanged on every tile forced a full redraw + follow.
+        emit cartMoved(m_simulationCart->cell.x(), m_simulationCart->cell.y(), m_simulationCart->layer);
+    }
     scheduleNextStep();
 }
 
@@ -1046,14 +1277,20 @@ void PlannerSession::triggerLasersForCart(const LayerCell& cartCell)
     });
 }
 
-QJsonObject PlannerSession::layoutJson() const
+TrackLayout PlannerSession::currentLayout() const
 {
     TrackLayout layout;
     layout.msPerTile = m_msPerTile;
     layout.initialDirection = m_initialDirection;
     layout.mapNorth = m_mapNorth;
     layout.items = m_model.items();
-    return layoutToJson(layout);
+    layout.ownedItems = m_ownedItems;
+    return layout;
+}
+
+QJsonObject PlannerSession::layoutJson() const
+{
+    return layoutToJson(currentLayout());
 }
 
 QString PlannerSession::layoutJsonText() const
@@ -1098,8 +1335,19 @@ bool PlannerSession::loadTrackLayout(const TrackLayout& layout, QString* error)
 
 bool PlannerSession::installGridModel(GridModel model, const TrackLayout& layout, bool markDirty)
 {
+    setBuildMode(false);
+    m_lastBuiltCells = {};
     stop();
     clearHistory();
+    if (markDirty) {
+        // A new map made here: the player still has what was not placed.
+        const ItemCounts built = builtCounts(m_model);
+        for (auto it = m_ownedItems.begin(); it != m_ownedItems.end(); ++it) {
+            it.value() = std::max(0, it.value() - built.value(it.key()));
+        }
+    } else {
+        m_ownedItems = layout.ownedItems;
+    }
     m_model = std::move(model);
     m_renderer.setModel(&m_model);
     m_model.setDirty(markDirty);
@@ -1117,6 +1365,7 @@ bool PlannerSession::installGridModel(GridModel model, const TrackLayout& layout
     emit geometryChanged();
     emit modelChanged();
     emit dirtyChanged();
+    emit inventoryChanged();
     updatePlayAvailability();
     emit layoutReplaced();
     return true;
@@ -1151,13 +1400,8 @@ bool PlannerSession::loadLayoutFromUrl(const QUrl& url)
 
 bool PlannerSession::saveLayoutToPath(const QString& path)
 {
-    TrackLayout layout;
-    layout.msPerTile = m_msPerTile;
-    layout.initialDirection = m_initialDirection;
-    layout.mapNorth = m_mapNorth;
-    layout.items = m_model.items();
     QString error;
-    if (!saveLayoutFile(layout, path, &error)) {
+    if (!saveLayoutFile(currentLayout(), path, &error)) {
         emit errorOccurred(tr("Save Failed"), error.isEmpty() ? tr("Could not save the file.") : error);
         return false;
     }
@@ -1190,6 +1434,7 @@ QImage PlannerSession::renderLayerImage(int layer) const
     options.showSelection = false;
     options.showSelectionRectangle = false;
     options.showMapNorth = true;
+    options.showBuildProgress = false;
     return m_renderer.renderLayerToImage(layer, renderState(), options);
 }
 

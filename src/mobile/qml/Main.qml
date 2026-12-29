@@ -66,6 +66,7 @@ ApplicationWindow {
                 plannerSession.pause() // the import page plays the song
                 stack.push(midiPage)
             }
+            onMaterialsRequested: stack.push(materialsPage)
             onAboutRequested: stack.push(aboutPage)
             onThirdPartyRequested: stack.push(thirdPartyPage)
         }
@@ -91,6 +92,13 @@ ApplicationWindow {
     Component {
         id: licensePage
         LicensePage {
+            onCloseRequested: stack.pop()
+        }
+    }
+
+    Component {
+        id: materialsPage
+        MaterialsPage {
             onCloseRequested: stack.pop()
         }
     }
