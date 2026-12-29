@@ -2097,8 +2097,8 @@ Ornamentos removidos: %9 | Pedal/trêmulo fundido: %10 | Steps acima do teto (%1
         <translation>Espaço entre fileiras do zigue-zague:</translation>
     </message>
     <message>
-        <source>The laser&apos;s 3 levels are used first; pinwheels are only added once they run out. 0 forbids pinwheels.</source>
-        <translation>Os 3 níveis do laser são usados primeiro; pinwheels só entram quando esgotam. 0 proíbe pinwheels.</translation>
+        <source>The free spots around the lasers, on both sides of the track, are used first; pinwheels are only added once they run out. 0 forbids pinwheels.</source>
+        <translation>As vagas ao redor dos lasers, dos dois lados do trilho, são usadas primeiro; pinwheels só entram quando elas esgotam. 0 proíbe pinwheels.</translation>
     </message>
     <message>
         <source>Maximum pinwheel nesting:</source>
