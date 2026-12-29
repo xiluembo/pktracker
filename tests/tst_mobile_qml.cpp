@@ -13,6 +13,7 @@
 #include <QtQml/QQmlEngine>
 #include <QtQuick/QQuickItem>
 #include <QtQuick/QQuickWindow>
+#include <QtQuickControls2/QQuickStyle>
 #include <QtTest/QtTest>
 
 namespace {
@@ -38,6 +39,7 @@ class TestMobileQml : public QObject {
     Q_OBJECT
 
 private slots:
+    void initTestCase();
     void gridDivisorControlFollowsTheController();
     void importPagePlaysThePreview();
     void aboutPagesLoad();
@@ -69,6 +71,13 @@ bool makeModule(const QString& root)
 }
 
 } // namespace
+
+void TestMobileQml::initTestCase()
+{
+    // As in the app. The native styles of Windows and macOS warn about every
+    // customized control.
+    QQuickStyle::setStyle(QStringLiteral("Material"));
+}
 
 void TestMobileQml::gridDivisorControlFollowsTheController()
 {
