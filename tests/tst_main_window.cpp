@@ -4,16 +4,24 @@
 #include "MainWindow.h"
 
 #include "AppConstants.h"
+#include "MaterialsPanel.h"
 
 #include <QtGui/QAction>
 #include <QtTest/QtTest>
 #include <QtWidgets/QAbstractButton>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QDialog>
+#include <QtWidgets/QDockWidget>
+#include <QtWidgets/QLabel>
 #include <QtWidgets/QListWidget>
 #include <QtWidgets/QMessageBox>
 #include <QtWidgets/QPlainTextEdit>
+#include <QtWidgets/QRadioButton>
 #include <QtWidgets/QScrollArea>
+#include <QtWidgets/QScrollBar>
+#include <QtWidgets/QSpinBox>
+#include <QtWidgets/QTableWidget>
+#include <QtWidgets/QToolBar>
 
 class TestMainWindow : public QObject {
     Q_OBJECT
@@ -24,6 +32,8 @@ private slots:
     void undoAndRedoFromTheEditMenu();
     void draggingUndoesAsOneStep();
     void helpMenuOpensTheAboutDialogs();
+    void buildModeMarksWithClicksAndAreas();
+    void materialsPanelFollowsTheInventory();
 };
 
 void TestMainWindow::closingAsksAboutUnsavedChanges()
@@ -253,6 +263,128 @@ void TestMainWindow::helpMenuOpensTheAboutDialogs()
         list->setCurrentRow(row);
         QVERIFY2(!license->toPlainText().isEmpty(), qPrintable(list->item(row)->text()));
     }
+}
+
+void TestMainWindow::buildModeMarksWithClicksAndAreas()
+{
+    MainWindow window;
+    window.resize(900, 700);
+    window.show();
+    QVERIFY(QTest::qWaitForWindowActive(&window));
+    auto* mode = window.findChild<QAction*>(QStringLiteral("buildModeAction"));
+    auto* next = window.findChild<QAction*>(QStringLiteral("nextMissingAction"));
+    auto* bar = window.findChild<QToolBar*>(QStringLiteral("buildBar"));
+    auto* progress = window.findChild<QLabel*>(QStringLiteral("layerProgressLabel"));
+    auto* undo = window.findChild<QAction*>(QStringLiteral("undoAction"));
+    auto* palette = window.findChild<QListWidget*>();
+    auto* scrollArea = window.findChild<QScrollArea*>();
+    QWidget* canvas = scrollArea->widget();
+    auto* materialsDock = window.findChild<QDockWidget*>(QStringLiteral("materialsDock"));
+    auto* materialsAction = window.findChild<QAction*>(QStringLiteral("materialsAction"));
+    QVERIFY(mode && next && bar && progress && undo && materialsDock && materialsAction);
+    QVERIFY(!mode->isEnabled()); // nothing to build yet
+
+    TrackLayout layout;
+    for (int x = 0; x < 60; ++x) {
+        layout.items.push_back(Item{0, ItemKind::Rail, QPoint(x, 0), 0, 0});
+    }
+    QString error;
+    QVERIFY2(window.loadTrackLayout(layout, &error), qPrintable(error));
+    GridModel model;
+    QVERIFY(buildGridModelFromLayout(layout, &model, &error));
+    const QRect bounds = model.visibleBounds(0);
+    const auto at = [&](int x) {
+        return QPoint((x - bounds.left()) * kCellSize + kCellSize / 2, (0 - bounds.top()) * kCellSize + kCellSize / 2);
+    };
+    const auto drag = [&](int from, int to) {
+        QTest::mousePress(canvas, Qt::LeftButton, Qt::NoModifier, at(from));
+        QMouseEvent move(QEvent::MouseMove, at(to), canvas->mapToGlobal(at(to)), Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+        QCoreApplication::sendEvent(canvas, &move);
+        QTest::mouseRelease(canvas, Qt::LeftButton, Qt::NoModifier, at(to));
+    };
+
+    palette->setCurrentRow(palette->count() - 1);
+    QVERIFY(mode->isEnabled());
+    QVERIFY(!bar->isVisible());
+    const QSize mapSize = canvas->size();
+    mode->trigger();
+    QVERIFY(bar->isVisible());
+    QVERIFY(materialsDock->isVisible());
+    materialsAction->trigger();
+    QVERIFY(!materialsDock->isVisible());
+    QVERIFY(!palette->isVisible());
+    QCOMPARE(palette->currentRow(), 0);
+
+    QTest::mouseClick(canvas, Qt::LeftButton, Qt::NoModifier, at(1));
+    QVERIFY2(progress->text().contains(QStringLiteral("1 of 60")), qPrintable(progress->text()));
+    drag(2, 5); // from an item, which does not move
+    QVERIFY2(progress->text().contains(QStringLiteral("5 of 60")), qPrintable(progress->text()));
+    QTest::mouseClick(canvas, Qt::LeftButton, Qt::ShiftModifier, at(9));
+    QVERIFY2(progress->text().contains(QStringLiteral("9 of 60")), qPrintable(progress->text()));
+    QCOMPARE(canvas->size(), mapSize);
+    undo->trigger();
+    QVERIFY2(progress->text().contains(QStringLiteral("5 of 60")), qPrintable(progress->text()));
+
+    // The next missing item is scrolled into sight.
+    drag(0, 50);
+    scrollArea->horizontalScrollBar()->setValue(0);
+    next->trigger();
+    QVERIFY(scrollArea->viewport()->rect().contains(canvas->mapTo(scrollArea->viewport(), at(51))));
+
+    mode->trigger();
+    QVERIFY(!bar->isVisible());
+    QVERIFY(palette->isVisible());
+    while (undo->isEnabled()) {
+        undo->trigger();
+    }
+    QVERIFY(window.close());
+}
+
+void TestMainWindow::materialsPanelFollowsTheInventory()
+{
+    PlannerSession session;
+    MaterialsPanel panel(&session);
+    auto* table = panel.findChild<QTableWidget*>(QStringLiteral("inventoryTable"));
+    auto* materials = panel.findChild<QListWidget*>(QStringLiteral("materialsList"));
+    auto* note = panel.findChild<QLabel*>(QStringLiteral("materialsNote"));
+    auto* print = panel.findChild<QRadioButton*>(QStringLiteral("printButton"));
+    QVERIFY(table && materials && note && print);
+
+    TrackLayout layout;
+    for (int x = 0; x < 12; ++x) {
+        layout.items.push_back(Item{0, ItemKind::Rail, QPoint(x, 0), 0, 0});
+    }
+    layout.items.push_back(Item{0, ItemKind::BooBox, QPoint(0, 3), 0, 0});
+    QVERIFY(session.loadTrackLayout(layout));
+    session.setBuildMode(true);
+    QCOMPARE(table->rowCount(), 2); // the box, then the rails
+    const auto lines = [&]() {
+        QStringList texts;
+        for (int row = 0; row < materials->count(); ++row) {
+            texts.push_back(materials->item(row)->text());
+        }
+        return texts;
+    };
+    QCOMPARE(lines(), (QStringList{QStringLiteral("2 × Iron ingot"), QStringLiteral("2 × Stone")}));
+    QVERIFY2(note->text().contains(QStringLiteral("Find or print 1")), qPrintable(note->text()));
+
+    auto* spin = qobject_cast<QSpinBox*>(table->cellWidget(1, 2));
+    QVERIFY(spin);
+    spin->setValue(5);
+    QCOMPARE(table->item(1, 3)->text(), QStringLiteral("7"));
+    session.handleRectSelection(0, 0, 1, 0);
+    QCOMPARE(table->cellWidget(1, 2), spin); // the field stays while the numbers change
+    QCOMPARE(spin->value(), 3);
+    QCOMPARE(table->item(1, 1)->text(), QStringLiteral("10"));
+    QCOMPARE(table->item(1, 3)->text(), QStringLiteral("7"));
+
+    print->setChecked(true);
+    QCOMPARE(lines(), (QStringList{QStringLiteral("7 × Pokémetal"), QStringLiteral("5 × Rare Pokémetal")}));
+
+    session.setInventoryCount(static_cast<int>(ItemKind::Rail), 10);
+    session.setInventoryCount(static_cast<int>(ItemKind::BooBox), 1);
+    QCOMPARE(materials->count(), 0);
+    QCOMPARE(note->text(), QStringLiteral("Nothing is missing."));
 }
 
 QTEST_MAIN(TestMainWindow)

@@ -20,6 +20,9 @@ class GridCanvasItem : public QQuickPaintedItem {
     // Space covered by controls floating over the map, kept clear by fitToView().
     Q_PROPERTY(qreal rightInset MEMBER m_rightInset NOTIFY insetsChanged)
     Q_PROPERTY(qreal bottomInset MEMBER m_bottomInset NOTIFY insetsChanged)
+    // Space covered by the rulers of build mode, drawn by the map itself.
+    Q_PROPERTY(qreal topInset READ topInset NOTIFY rulersChanged)
+    Q_PROPERTY(qreal leftInset READ leftInset NOTIFY rulersChanged)
     Q_PROPERTY(qreal contentWidth READ contentWidth NOTIFY contentSizeChanged)
     Q_PROPERTY(qreal contentHeight READ contentHeight NOTIFY contentSizeChanged)
 
@@ -34,6 +37,8 @@ public:
     qreal contentY() const;
     bool darkMode() const;
     void setDarkMode(bool dark);
+    qreal topInset() const;
+    qreal leftInset() const;
     qreal contentWidth() const;
     qreal contentHeight() const;
 
@@ -50,6 +55,8 @@ public:
     // Shows the whole track of the current layer, as large as fits.
     Q_INVOKABLE void fitToView();
     Q_INVOKABLE void centerOnCart();
+    // Brings a cell of the current layer into view, large enough to be recognized.
+    void showCell(const QPoint& cell);
     Q_INVOKABLE QPointF mapToContent(qreal x, qreal y) const;
 
     void paint(QPainter* painter) override;
@@ -64,6 +71,7 @@ signals:
     void contentSizeChanged();
     void darkModeChanged();
     void insetsChanged();
+    void rulersChanged();
 
 private:
     QPoint cellAtViewPos(qreal x, qreal y) const;

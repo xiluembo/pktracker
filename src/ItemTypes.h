@@ -46,6 +46,7 @@ struct Item {
     QPoint anchor;
     int rotationQuarters = 0;
     int layer = 0;
+    bool built = false; // already placed in the game
 };
 
 struct LayerCell {

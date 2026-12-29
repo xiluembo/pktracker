@@ -47,6 +47,9 @@ public:
     bool rotateItem(int id, QString* reason = nullptr);
     bool moveItem(int id, const QPoint& newAnchor, QString* reason = nullptr);
     bool moveItems(const QVector<int>& ids, const QPoint& delta, QString* reason = nullptr);
+    // Marks items as placed in the game, or not. Returns how many changed. An item
+    // that is moved or rotated afterwards has to be placed again.
+    int setBuilt(const QVector<int>& ids, bool built);
     void remapMusicMatRotationsForMapNorth(Direction oldMapNorth, Direction newMapNorth);
     QVector<int> itemIdsInRect(const QRect& rect, int layer) const;
 

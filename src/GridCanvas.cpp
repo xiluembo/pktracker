@@ -104,6 +104,26 @@ void GridCanvas::setMapNorth(Direction mapNorth)
     update();
 }
 
+void GridCanvas::setBuildProgress(const std::optional<BuildProgress>& progress)
+{
+    if (m_state.build.has_value() != progress.has_value()) {
+        endDrag();
+        m_state.rectSelectionActive = false;
+    }
+    m_state.build = progress;
+    update();
+}
+
+const std::optional<BuildProgress>& GridCanvas::buildProgress() const
+{
+    return m_state.build;
+}
+
+QPoint GridCanvas::cellPosition(const QPoint& cell) const
+{
+    return m_renderer.cellRect(cell, m_model->visibleBounds(m_currentLayer)).topLeft();
+}
+
 void GridCanvas::refreshGeometry()
 {
     updateGeometry();
@@ -130,6 +150,15 @@ void GridCanvas::mousePressEvent(QMouseEvent* event)
     const QPoint cell = m_renderer.cellAt(event->position().toPoint(), m_currentLayer);
     const Qt::KeyboardModifiers modifiers = event->modifiers();
     m_state.rectSelectionActive = false;
+
+    // The mark waits for the release, when it is known whether this is a click or an area.
+    if (m_state.build.has_value() && !(modifiers & Qt::ShiftModifier)) {
+        m_state.rectSelectionActive = true;
+        m_state.rectSelectionStart = cell;
+        m_state.rectSelectionEnd = cell;
+        update();
+        return;
+    }
 
     if (!m_placementTool.has_value()) {
         if (modifiers & (Qt::ControlModifier | Qt::ShiftModifier)) {
@@ -205,7 +234,10 @@ void GridCanvas::mouseReleaseEvent(QMouseEvent* event)
     if (m_state.rectSelectionActive) {
         const QRect selectionRect = inclusiveCellRect(m_state.rectSelectionStart, m_state.rectSelectionEnd);
         m_state.rectSelectionActive = false;
-        if (onRectSelectionFinished) {
+        const bool single = m_state.rectSelectionStart == m_state.rectSelectionEnd;
+        if (m_state.build.has_value() && single && onCellClicked) {
+            onCellClicked(m_state.rectSelectionStart, std::nullopt, Qt::NoModifier);
+        } else if (onRectSelectionFinished) {
             onRectSelectionFinished(selectionRect);
         }
         update();
@@ -238,6 +270,7 @@ void GridCanvas::paintEvent(QPaintEvent* event)
     painter.setClipRect(event->rect());
     MapRenderOptions options;
     options.showTriggerCounts = m_state.showTriggerCountOverlay;
+    options.showWarnings = !m_state.build.has_value(); // about the design, not the building
     const QRect clip = event->rect();
     m_renderer.paintMap(painter, m_currentLayer, m_state, options, &clip);
 }

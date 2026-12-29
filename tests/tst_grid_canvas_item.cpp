@@ -40,6 +40,9 @@ private slots:
     void loadingALayoutFitsIt();
     void draggingAnItemUndoesAsOneStep();
     void draggingPastTheEdgeDoesNotRunAway();
+    void rulersStayClearOfTheMapInBuildMode();
+    void nextMissingItemComesIntoView();
+    void buildModeDoesNotChangeExportedImages();
 
 private:
     PlannerSession* m_session = nullptr;
@@ -167,6 +170,56 @@ void TestGridCanvasItem::draggingPastTheEdgeDoesNotRunAway()
     }
     m_canvas->endDrag();
     QCOMPARE(m_session->model().items().first().anchor, QPoint(-1, 0));
+}
+
+void TestGridCanvasItem::rulersStayClearOfTheMapInBuildMode()
+{
+    for (int x = 0; x < 30; ++x) {
+        QVERIFY(m_session->model().addItem(ItemKind::Rail, QPoint(x, 0), 0, 0));
+    }
+    QCOMPARE(m_canvas->topInset(), 0.0);
+    QCOMPARE(m_canvas->leftInset(), 0.0);
+    m_session->setBuildMode(true);
+    QVERIFY(m_canvas->topInset() > 0.0);
+    const QPointF first = viewPos(*m_canvas, *m_session, {0, 0});
+    QVERIFY(first.x() > m_canvas->leftInset());
+    QVERIFY(viewPos(*m_canvas, *m_session, {29, 0}).x() < kViewW);
+
+    // Drags move the map, never an item.
+    QVERIFY(!m_canvas->beginDragAt(first.x(), first.y()));
+    m_canvas->tapAt(first.x(), first.y());
+    QCOMPARE(m_session->builtInMap(), 1);
+
+    // A cell under a ruler cannot be seen, so it cannot be marked by accident.
+    m_canvas->panBy(5 - first.x(), 0);
+    m_canvas->tapAt(5, first.y());
+    QCOMPARE(m_session->builtInMap(), 1);
+}
+
+void TestGridCanvasItem::nextMissingItemComesIntoView()
+{
+    for (int x = 0; x < 300; ++x) {
+        QVERIFY(m_session->model().addItem(ItemKind::Rail, QPoint(x, 0), 0, 0));
+    }
+    m_session->setBuildMode(true);
+    m_canvas->fitToView();
+    QVERIFY(m_canvas->contentScale() < 0.6);
+    m_session->handleRectSelection(0, 0, 250, 0);
+    m_session->showNextMissingItem();
+    QCOMPARE(m_canvas->contentScale(), 1.0);
+    const QPointF next = viewPos(*m_canvas, *m_session, {251, 0});
+    QVERIFY(QRectF(m_canvas->leftInset(), m_canvas->topInset(), kViewW - 100, kViewH - 100).contains(next));
+}
+
+void TestGridCanvasItem::buildModeDoesNotChangeExportedImages()
+{
+    for (int x = 0; x < 6; ++x) {
+        QVERIFY(m_session->model().addItem(ItemKind::Rail, QPoint(x, 0), 0, 0));
+    }
+    const QImage before = m_session->renderLayerImage(0);
+    m_session->setBuildMode(true);
+    m_session->handleRectSelection(0, 0, 3, 0);
+    QCOMPARE(m_session->renderLayerImage(0), before);
 }
 
 QTEST_MAIN(TestGridCanvasItem)

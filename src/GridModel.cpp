@@ -415,9 +415,24 @@ bool GridModel::rotateItem(int id, QString* reason)
         return false;
     }
     item->rotationQuarters = nextRotation;
+    item->built = false;
     m_dirty = true;
     invalidateIndexes();
     return true;
+}
+
+int GridModel::setBuilt(const QVector<int>& ids, bool built)
+{
+    const QSet<int> wanted(ids.begin(), ids.end());
+    int changed = 0;
+    for (Item& item : m_items) {
+        if (item.built != built && wanted.contains(item.id)) {
+            item.built = built;
+            ++changed;
+        }
+    }
+    m_dirty = m_dirty || changed > 0;
+    return changed;
 }
 
 void GridModel::remapMusicMatRotationsForMapNorth(Direction oldMapNorth, Direction newMapNorth)
@@ -452,6 +467,7 @@ bool GridModel::moveItem(int id, const QPoint& newAnchor, QString* reason)
         return false;
     }
     item->anchor = newAnchor;
+    item->built = false;
     m_dirty = true;
     invalidateIndexes();
     return true;
@@ -468,6 +484,7 @@ bool GridModel::moveItems(const QVector<int>& ids, const QPoint& delta, QString*
     for (Item& item : movedItems) {
         if (ids.contains(item.id)) {
             item.anchor += delta;
+            item.built = false;
             changed = true;
         }
     }

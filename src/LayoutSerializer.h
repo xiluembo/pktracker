@@ -5,6 +5,7 @@
 
 #include "AppConstants.h"
 #include "ItemTypes.h"
+#include "Materials.h"
 
 #include <QtCore/QJsonObject>
 #include <QtCore/QString>
@@ -17,6 +18,7 @@ struct TrackLayout {
     Direction initialDirection = Direction::North;
     Direction mapNorth = Direction::North;
     QVector<Item> items;
+    ItemCounts ownedItems; // by the player, placed or not
 };
 
 QJsonObject layoutToJson(const TrackLayout& layout);

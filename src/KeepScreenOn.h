@@ -3,7 +3,7 @@
 
 #pragma once
 
-// Keeps the screen/display awake while the track is playing.
+// Keeps the screen/display awake while the track is playing or being built.
 namespace KeepScreenOn {
 
 void setEnabled(bool enabled);
