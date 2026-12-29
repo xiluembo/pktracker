@@ -22,6 +22,7 @@
 #include <QtWidgets/QSpinBox>
 #include <QtWidgets/QTableWidget>
 #include <QtWidgets/QToolBar>
+#include <QtWidgets/QToolButton>
 
 class TestMainWindow : public QObject {
     Q_OBJECT
@@ -34,6 +35,9 @@ private slots:
     void helpMenuOpensTheAboutDialogs();
     void buildModeMarksWithClicksAndAreas();
     void materialsPanelFollowsTheInventory();
+    void zoomKeepsThePointUnderThePointer();
+    void editingFollowsTheZoom();
+    void fittingShowsTheWholeTrack();
 };
 
 void TestMainWindow::closingAsksAboutUnsavedChanges()
@@ -385,6 +389,152 @@ void TestMainWindow::materialsPanelFollowsTheInventory()
     session.setInventoryCount(static_cast<int>(ItemKind::BooBox), 1);
     QCOMPARE(materials->count(), 0);
     QCOMPARE(note->text(), QStringLiteral("Nothing is missing."));
+}
+
+void TestMainWindow::zoomKeepsThePointUnderThePointer()
+{
+    MainWindow window;
+    window.resize(900, 700);
+    window.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+    TrackLayout layout;
+    layout.items = {Item{0, ItemKind::Rail, QPoint(0, 0), 0, 0},
+                    Item{0, ItemKind::Rail, QPoint(60, 40), 0, 0}};
+    QString error;
+    QVERIFY2(window.loadTrackLayout(layout, &error), qPrintable(error));
+
+    auto* scrollArea = window.findChild<QScrollArea*>();
+    QWidget* viewport = scrollArea->viewport();
+    QWidget* canvas = scrollArea->widget();
+    auto* level = window.findChild<QToolButton*>(QStringLiteral("zoomLevelButton"));
+    auto* zoomIn = window.findChild<QAction*>(QStringLiteral("zoomInAction"));
+    auto* zoomOut = window.findChild<QAction*>(QStringLiteral("zoomOutAction"));
+    QVERIFY(level && zoomIn && zoomOut);
+    QCOMPARE(level->text(), QStringLiteral("100%"));
+
+    const QSize fullSize = canvas->size();
+    scrollArea->horizontalScrollBar()->setValue(900);
+    scrollArea->verticalScrollBar()->setValue(700);
+    const QPoint pointer(300, 200);
+    const auto wheel = [&](int delta, Qt::KeyboardModifiers modifiers) {
+        // To the viewport: only events of a real mouse go up from the canvas.
+        QWheelEvent event(pointer, viewport->mapToGlobal(pointer), QPoint(), QPoint(0, delta), Qt::NoButton, modifiers, Qt::NoScrollPhase, false);
+        QCoreApplication::sendEvent(viewport, &event);
+    };
+    // As a share of the map, which does not depend on the zoom.
+    const auto under = [&]() {
+        const QPointF pos = canvas->mapFrom(viewport, QPointF(pointer));
+        return QPointF(pos.x() / canvas->width(), pos.y() / canvas->height()) * 1000;
+    };
+    const QPointF before = under();
+    for (int delta : {120, 120, 240, -120, -600}) {
+        wheel(delta, Qt::ControlModifier);
+        const QPointF moved = under() - before;
+        QVERIFY2(std::abs(moved.x()) < 1.5 && std::abs(moved.y()) < 1.5, qPrintable(QStringLiteral("%1, %2").arg(moved.x()).arg(moved.y())));
+    }
+    QVERIFY(canvas->width() < fullSize.width());
+
+    // Without Ctrl, the wheel still scrolls.
+    const QSize size = canvas->size();
+    const int scrolled = scrollArea->verticalScrollBar()->value();
+    wheel(-120, Qt::NoModifier);
+    QCOMPARE(canvas->size(), size);
+    QVERIFY(scrollArea->verticalScrollBar()->value() > scrolled);
+
+    wheel(100000, Qt::ControlModifier);
+    QCOMPARE(level->text(), QStringLiteral("400%"));
+    QVERIFY(!zoomIn->isEnabled());
+    wheel(-100000, Qt::ControlModifier);
+    QCOMPARE(level->text(), QStringLiteral("20%"));
+    QVERIFY(!zoomOut->isEnabled());
+
+    level->click();
+    QCOMPARE(level->text(), QStringLiteral("100%"));
+    QCOMPARE(canvas->size(), fullSize);
+    zoomIn->trigger();
+    QCOMPARE(level->text(), QStringLiteral("125%"));
+    zoomOut->trigger();
+    zoomOut->trigger();
+    QCOMPARE(level->text(), QStringLiteral("80%"));
+}
+
+void TestMainWindow::editingFollowsTheZoom()
+{
+    TrackLayout layout;
+    layout.items = {Item{0, ItemKind::Rail, QPoint(0, 0), 0, 0},
+                    Item{0, ItemKind::Rail, QPoint(20, 0), 0, 0}};
+    GridModel model;
+    QString error;
+    QVERIFY(buildGridModelFromLayout(layout, &model, &error));
+    const QRect bounds = model.visibleBounds(0);
+
+    for (int steps : {-3, 3}) {
+        MainWindow window;
+        window.resize(900, 700);
+        window.show();
+        QVERIFY2(window.loadTrackLayout(layout, &error), qPrintable(error));
+        auto* undo = window.findChild<QAction*>(QStringLiteral("undoAction"));
+        auto* zoom = window.findChild<QAction*>(steps < 0 ? QStringLiteral("zoomOutAction") : QStringLiteral("zoomInAction"));
+        for (int i = 0; i < std::abs(steps); ++i) {
+            zoom->trigger();
+        }
+        QWidget* canvas = window.findChild<QScrollArea*>()->widget();
+        const qreal cellSize = qreal(canvas->width()) / bounds.width();
+        QVERIFY(steps < 0 ? cellSize < kCellSize : cellSize > kCellSize);
+        const auto at = [&](int x) {
+            return QPointF((x - bounds.left() + 0.5) * cellSize, (0 - bounds.top() + 0.5) * cellSize).toPoint();
+        };
+
+        // The rail moves one column to the left, and the map grows by it.
+        const int width = canvas->width();
+        QTest::mousePress(canvas, Qt::LeftButton, Qt::NoModifier, at(0));
+        QMouseEvent move(QEvent::MouseMove, at(-1), canvas->mapToGlobal(at(-1)), Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+        QCoreApplication::sendEvent(canvas, &move);
+        QTest::mouseRelease(canvas, Qt::LeftButton, Qt::NoModifier, at(-1));
+        QVERIFY(undo->isEnabled());
+        QVERIFY(std::abs(canvas->width() - width - cellSize) <= 1.5);
+        undo->trigger();
+        QCOMPARE(canvas->width(), width);
+        QVERIFY(window.close());
+    }
+}
+
+void TestMainWindow::fittingShowsTheWholeTrack()
+{
+    MainWindow window;
+    window.resize(900, 700);
+    window.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+    auto* fit = window.findChild<QAction*>(QStringLiteral("zoomToFitAction"));
+    auto* level = window.findChild<QToolButton*>(QStringLiteral("zoomLevelButton"));
+    QVERIFY(fit && level);
+    fit->trigger();
+    QCOMPARE(level->text(), QStringLiteral("100%")); // nothing to fit
+
+    TrackLayout layout;
+    layout.items = {Item{0, ItemKind::Rail, QPoint(0, 0), 0, 0},
+                    Item{0, ItemKind::Rail, QPoint(50, 30), 0, 0}};
+    GridModel model;
+    QString error;
+    QVERIFY(buildGridModelFromLayout(layout, &model, &error));
+    QVERIFY2(window.loadTrackLayout(layout, &error), qPrintable(error));
+    fit->trigger();
+
+    auto* scrollArea = window.findChild<QScrollArea*>();
+    QWidget* canvas = scrollArea->widget();
+    const QRect bounds = model.visibleBounds(0);
+    const qreal cellSize = qreal(canvas->width()) / bounds.width();
+    const QRect track(((QPointF(0, 0) - bounds.topLeft()) * cellSize).toPoint(), (QSizeF(51, 31) * cellSize).toSize());
+    QVERIFY(scrollArea->viewport()->rect().contains(track.translated(canvas->pos())));
+
+    // Too long to fit: starts at the handcar.
+    layout.items = {Item{0, ItemKind::Rail, QPoint(0, 0), 0, 0},
+                    Item{0, ItemKind::Rail, QPoint(400, 0), 0, 0},
+                    Item{0, ItemKind::Handcar, QPoint(400, 0), 0, 0}};
+    QVERIFY2(window.loadTrackLayout(layout, &error), qPrintable(error));
+    fit->trigger();
+    QCOMPARE(level->text(), QStringLiteral("20%"));
+    QCOMPARE(scrollArea->horizontalScrollBar()->value(), scrollArea->horizontalScrollBar()->maximum());
 }
 
 QTEST_MAIN(TestMainWindow)

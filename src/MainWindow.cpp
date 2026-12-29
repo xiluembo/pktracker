@@ -20,7 +20,9 @@
 #include <QtGui/QCloseEvent>
 #include <QtGui/QColor>
 #include <QtGui/QKeySequence>
+#include <QtGui/QNativeGestureEvent>
 #include <QtGui/QShortcut>
+#include <QtGui/QWheelEvent>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QDockWidget>
 #include <QtWidgets/QFileDialog>
@@ -38,8 +40,17 @@
 #include <QtWidgets/QSpinBox>
 #include <QtWidgets/QStatusBar>
 #include <QtWidgets/QToolBar>
+#include <QtWidgets/QToolButton>
 
 #include <algorithm>
+#include <cmath>
+#include <iterator>
+
+namespace {
+
+constexpr qreal kZoomLevels[] = {kMinZoom, 0.25, 0.33, 0.5, 0.67, 0.8, 1.0, 1.25, 1.5, 2.0, 3.0, kMaxZoom};
+
+} // namespace
 
 MainWindow::MainWindow()
     : m_session(this)
@@ -51,6 +62,7 @@ MainWindow::MainWindow()
     m_scrollArea = new QScrollArea(this);
     m_scrollArea->setWidget(m_canvas);
     m_scrollArea->setWidgetResizable(false);
+    m_scrollArea->viewport()->installEventFilter(this); // zoom, also beside a small map
 
     // Beside the scroll area, so that the numbers stay in sight.
     auto* central = new QWidget(this);
@@ -72,6 +84,7 @@ MainWindow::MainWindow()
     createBuildBar();
     createMaterialsDock();
     createShortcuts();
+    createZoomControls();
     wireSession();
 
     statusBar()->showMessage(m_session.statusMessage());
@@ -240,6 +253,33 @@ void MainWindow::createMenus()
         m_session.setTriggerOverlayVisible(checked);
     });
 
+    viewMenu->addSeparator();
+    m_zoomInAction = viewMenu->addAction(tr("Zoom In"));
+    m_zoomInAction->setObjectName(QStringLiteral("zoomInAction"));
+    // Also without Shift, on the keyboards where + needs it.
+    m_zoomInAction->setShortcuts({QKeySequence("Ctrl++"), QKeySequence("Ctrl+=")});
+    connect(m_zoomInAction, &QAction::triggered, this, [this]() {
+        stepZoom(1);
+    });
+    m_zoomOutAction = viewMenu->addAction(tr("Zoom Out"));
+    m_zoomOutAction->setObjectName(QStringLiteral("zoomOutAction"));
+    m_zoomOutAction->setShortcut(QKeySequence("Ctrl+-"));
+    connect(m_zoomOutAction, &QAction::triggered, this, [this]() {
+        stepZoom(-1);
+    });
+    m_actualSizeAction = viewMenu->addAction(tr("Actual Size"));
+    m_actualSizeAction->setObjectName(QStringLiteral("actualSizeAction"));
+    m_actualSizeAction->setShortcut(QKeySequence("Ctrl+0"));
+    connect(m_actualSizeAction, &QAction::triggered, this, [this]() {
+        zoomAt(QRectF(m_scrollArea->viewport()->rect()).center(), 1.0);
+    });
+    QAction* fitAction = viewMenu->addAction(tr("Fit Track to Window"));
+    fitAction->setObjectName(QStringLiteral("zoomToFitAction"));
+    fitAction->setShortcut(QKeySequence("Ctrl+9"));
+    connect(fitAction, &QAction::triggered, this, [this]() {
+        zoomToFit();
+    });
+
     QMenu* helpMenu = menuBar()->addMenu(tr("Help"));
     QAction* aboutAction = helpMenu->addAction(tr("About Railtune"));
     aboutAction->setObjectName(QStringLiteral("aboutAction"));
@@ -404,6 +444,27 @@ void MainWindow::createShortcuts()
     connect(rotateShortcut, &QShortcut::activated, this, [this]() {
         m_session.rotateSelected();
     });
+}
+
+void MainWindow::createZoomControls()
+{
+    // The buttons show the icon text, and the menu keeps the full one.
+    m_zoomOutAction->setIconText(QStringLiteral("\u2212"));
+    m_zoomInAction->setIconText(QStringLiteral("+"));
+    for (QAction* action : {m_zoomOutAction, m_actualSizeAction, m_zoomInAction}) {
+        action->setToolTip(QStringLiteral("%1 (%2)").arg(action->text(), action->shortcut().toString(QKeySequence::NativeText)));
+        auto* button = new QToolButton(this);
+        button->setDefaultAction(action);
+        button->setAutoRaise(true);
+        button->setFocusPolicy(Qt::NoFocus);
+        if (action == m_actualSizeAction) {
+            button->setObjectName(QStringLiteral("zoomLevelButton"));
+            // Wide enough for any level, so that the buttons stay in place.
+            button->setMinimumWidth(button->fontMetrics().horizontalAdvance(QStringLiteral("400%")) + 16);
+        }
+        statusBar()->addPermanentWidget(button);
+    }
+    updateZoomControls();
 }
 
 void MainWindow::wireSession()
@@ -617,8 +678,92 @@ void MainWindow::updateRulers()
 
 void MainWindow::scrollToCell(const QPoint& cell)
 {
-    const QPoint center = m_canvas->cellPosition(cell) + QPoint(kCellSize, kCellSize) / 2;
-    m_scrollArea->ensureVisible(center.x(), center.y(), 3 * kCellSize, 3 * kCellSize);
+    const QPoint center = m_canvas->cellRect(cell).center().toPoint();
+    // A margin beyond half of the view would push the cell out of it.
+    const int margin = qRound(3 * m_canvas->cellSize());
+    const QSize view = m_scrollArea->viewport()->size();
+    m_scrollArea->ensureVisible(center.x(), center.y(), std::min(margin, view.width() / 2), std::min(margin, view.height() / 2));
+}
+
+bool MainWindow::eventFilter(QObject* watched, QEvent* event)
+{
+    if (watched == m_scrollArea->viewport()) {
+        if (event->type() == QEvent::Wheel) {
+            auto* wheel = static_cast<QWheelEvent*>(event);
+            if (wheel->modifiers() & Qt::ControlModifier) {
+                zoomAt(wheel->position(), m_canvas->zoom() * std::pow(1.0015, wheel->angleDelta().y()));
+                event->accept();
+                return true;
+            }
+        } else if (event->type() == QEvent::NativeGesture) {
+            // Pinch on a trackpad.
+            auto* gesture = static_cast<QNativeGestureEvent*>(event);
+            if (gesture->gestureType() == Qt::ZoomNativeGesture) {
+                zoomAt(gesture->position(), m_canvas->zoom() * (1.0 + gesture->value()));
+                event->accept();
+                return true;
+            }
+        }
+    }
+    return QMainWindow::eventFilter(watched, event);
+}
+
+void MainWindow::zoomAt(const QPointF& anchor, qreal zoom)
+{
+    const QPointF mapPoint = m_canvas->mapFrom(m_scrollArea->viewport(), anchor) / m_canvas->zoom();
+    m_canvas->setZoom(zoom);
+    const QPointF scroll = mapPoint * m_canvas->zoom() - anchor;
+    m_scrollArea->horizontalScrollBar()->setValue(qRound(scroll.x()));
+    m_scrollArea->verticalScrollBar()->setValue(qRound(scroll.y()));
+    updateRulers();
+    updateZoomControls();
+}
+
+void MainWindow::stepZoom(int direction)
+{
+    const qreal zoom = m_canvas->zoom();
+    // The tolerance skips the level the map is already at.
+    qreal target = zoom;
+    if (direction > 0) {
+        const auto next = std::upper_bound(std::begin(kZoomLevels), std::end(kZoomLevels), zoom * 1.01);
+        target = next == std::end(kZoomLevels) ? kMaxZoom : *next;
+    } else {
+        const auto next = std::lower_bound(std::begin(kZoomLevels), std::end(kZoomLevels), zoom * 0.99);
+        target = next == std::begin(kZoomLevels) ? kMinZoom : *std::prev(next);
+    }
+    zoomAt(QRectF(m_scrollArea->viewport()->rect()).center(), target);
+}
+
+void MainWindow::zoomToFit()
+{
+    const int layer = m_session.currentLayer();
+    // One cell of breathing room on each side.
+    const QRect cells = m_session.model().contentBounds(layer).adjusted(-1, -1, 1, 1);
+    // The map is larger than the track, so the scroll bars may show up.
+    const QSize view = m_scrollArea->maximumViewportSize()
+        - QSize(m_scrollArea->verticalScrollBar()->sizeHint().width(), m_scrollArea->horizontalScrollBar()->sizeHint().height());
+    const qreal wanted = std::min(qreal(view.width()) / (cells.width() * kCellSize), qreal(view.height()) / (cells.height() * kCellSize));
+    m_canvas->setZoom(m_session.isEmpty() ? 1.0 : std::clamp(wanted, kMinZoom, kMaxFitZoom));
+
+    QPointF focus = m_canvas->cellRect(cells.topLeft()).united(m_canvas->cellRect(cells.bottomRight())).center();
+    const auto start = m_session.model().firstHandcarCell();
+    if (wanted < kMinZoom && start.has_value() && start->layer == layer) {
+        // Too long to fit: better the start of the track than its middle.
+        focus = m_canvas->cellRect(start->cell).center();
+    }
+    const QPointF scroll = focus - QRectF(m_scrollArea->viewport()->rect()).center();
+    m_scrollArea->horizontalScrollBar()->setValue(qRound(scroll.x()));
+    m_scrollArea->verticalScrollBar()->setValue(qRound(scroll.y()));
+    updateRulers();
+    updateZoomControls();
+}
+
+void MainWindow::updateZoomControls()
+{
+    const qreal zoom = m_canvas->zoom();
+    m_actualSizeAction->setIconText(QStringLiteral("%1%").arg(qRound(zoom * 100)));
+    m_zoomInAction->setEnabled(zoom < kMaxZoom);
+    m_zoomOutAction->setEnabled(zoom > kMinZoom);
 }
 
 void MainWindow::scrollToCartIfOffscreen()
@@ -628,10 +773,9 @@ void MainWindow::scrollToCartIfOffscreen()
         return;
     }
 
-    const QRect bounds = m_session.model().visibleBounds(m_session.currentLayer());
-    const QPoint cell = cart->cell;
-    const int cartPixelX = (cell.x() - bounds.left()) * kCellSize + kCellSize / 2;
-    const int cartPixelY = (cell.y() - bounds.top()) * kCellSize + kCellSize / 2;
+    const QPoint cartPixel = m_canvas->cellRect(cart->cell).center().toPoint();
+    const int cartPixelX = cartPixel.x();
+    const int cartPixelY = cartPixel.y();
 
     QScrollBar* hBar = m_scrollArea->horizontalScrollBar();
     QScrollBar* vBar = m_scrollArea->verticalScrollBar();

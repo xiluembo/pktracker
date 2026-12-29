@@ -3,7 +3,6 @@
 
 #include "MapRuler.h"
 
-#include "AppConstants.h"
 #include "GridCanvas.h"
 
 #include <QtGui/QPainter>
@@ -32,10 +31,10 @@ void MapRuler::paintEvent(QPaintEvent*)
         return;
     }
     // Through the screen, as the canvas scrolls inside another widget.
-    const QPoint firstCell = mapFromGlobal(m_canvas->mapToGlobal(m_canvas->cellPosition(progress->bounds.topLeft())));
+    const QPointF firstCell = mapFromGlobal(m_canvas->mapToGlobal(m_canvas->cellRect(progress->bounds.topLeft()).topLeft()));
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing);
     MapRenderer::paintRuler(painter, m_orientation, rect(),
                             m_orientation == Qt::Horizontal ? firstCell.x() : firstCell.y(),
-                            kCellSize, *progress);
+                            m_canvas->cellSize(), *progress);
 }

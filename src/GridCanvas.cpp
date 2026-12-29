@@ -10,6 +10,7 @@
 #include <QtGui/QPainter>
 
 #include <algorithm>
+#include <cmath>
 
 namespace {
 
@@ -38,7 +39,18 @@ MapRenderState GridCanvas::renderState() const
 
 QSize GridCanvas::sizeHint() const
 {
-    return m_renderer.canvasSize(m_currentLayer);
+    return scaled(QRect(QPoint(0, 0), m_renderer.canvasSize(m_currentLayer))).size();
+}
+
+QPoint GridCanvas::cellAt(const QPointF& position) const
+{
+    const QPointF map = position / m_zoom;
+    return m_renderer.cellAt(QPoint(static_cast<int>(std::floor(map.x())), static_cast<int>(std::floor(map.y()))), m_currentLayer);
+}
+
+QRect GridCanvas::scaled(const QRect& mapPixels) const
+{
+    return QRectF(QPointF(mapPixels.topLeft()) * m_zoom, QSizeF(mapPixels.size()) * m_zoom).toAlignedRect();
 }
 
 void GridCanvas::setSelectedItem(int id)
@@ -82,8 +94,8 @@ void GridCanvas::setSimulationCart(std::optional<LayerCell> cell)
     }
 
     const QRect bounds = m_model->visibleBounds(m_currentLayer);
-    update(m_renderer.cartDirtyRect(previous->cell, bounds));
-    update(m_renderer.cartDirtyRect(cell->cell, bounds));
+    update(scaled(m_renderer.cartDirtyRect(previous->cell, bounds)));
+    update(scaled(m_renderer.cartDirtyRect(cell->cell, bounds)));
 }
 
 void GridCanvas::setTriggerCountOverlayVisible(bool visible)
@@ -119,9 +131,30 @@ const std::optional<BuildProgress>& GridCanvas::buildProgress() const
     return m_state.build;
 }
 
-QPoint GridCanvas::cellPosition(const QPoint& cell) const
+void GridCanvas::setZoom(qreal zoom)
 {
-    return m_renderer.cellRect(cell, m_model->visibleBounds(m_currentLayer)).topLeft();
+    zoom = std::clamp(zoom, kMinZoom, kMaxZoom);
+    if (qFuzzyCompare(m_zoom, zoom)) {
+        return;
+    }
+    m_zoom = zoom;
+    refreshGeometry();
+}
+
+qreal GridCanvas::zoom() const
+{
+    return m_zoom;
+}
+
+qreal GridCanvas::cellSize() const
+{
+    return kCellSize * m_zoom;
+}
+
+QRectF GridCanvas::cellRect(const QPoint& cell) const
+{
+    const QRectF rect = m_renderer.cellRect(cell, m_model->visibleBounds(m_currentLayer));
+    return {rect.topLeft() * m_zoom, rect.size() * m_zoom};
 }
 
 void GridCanvas::refreshGeometry()
@@ -147,7 +180,7 @@ void GridCanvas::mousePressEvent(QMouseEvent* event)
         return;
     }
     endDrag(); // in case the previous release never arrived
-    const QPoint cell = m_renderer.cellAt(event->position().toPoint(), m_currentLayer);
+    const QPoint cell = cellAt(event->position());
     const Qt::KeyboardModifiers modifiers = event->modifiers();
     m_state.rectSelectionActive = false;
 
@@ -199,7 +232,7 @@ void GridCanvas::mousePressEvent(QMouseEvent* event)
 void GridCanvas::mouseMoveEvent(QMouseEvent* event)
 {
     if (m_state.rectSelectionActive) {
-        const QPoint cell = m_renderer.cellAt(event->position().toPoint(), m_currentLayer);
+        const QPoint cell = cellAt(event->position());
         if (cell != m_state.rectSelectionEnd) {
             m_state.rectSelectionEnd = cell;
             update();
@@ -213,7 +246,7 @@ void GridCanvas::mouseMoveEvent(QMouseEvent* event)
 
     // The map does not grow during a drag, so the item stops at its edge.
     const QRect bounds = m_model->visibleBounds(m_currentLayer);
-    QPoint cell = m_renderer.cellAt(event->position().toPoint(), m_currentLayer);
+    QPoint cell = cellAt(event->position());
     cell.setX(std::clamp(cell.x(), bounds.left(), bounds.right()));
     cell.setY(std::clamp(cell.y(), bounds.top(), bounds.bottom()));
     if (cell == m_dragLastCell) {
@@ -259,7 +292,7 @@ void GridCanvas::endDrag()
     const QPoint shift = pinnedOrigin - m_model->visibleBounds(m_currentLayer).topLeft();
     refreshGeometry();
     if (!shift.isNull() && onContentShifted) {
-        onContentShifted(shift * kCellSize);
+        onContentShifted((QPointF(shift) * cellSize()).toPoint());
     }
 }
 
@@ -271,6 +304,9 @@ void GridCanvas::paintEvent(QPaintEvent* event)
     MapRenderOptions options;
     options.showTriggerCounts = m_state.showTriggerCountOverlay;
     options.showWarnings = !m_state.build.has_value(); // about the design, not the building
-    const QRect clip = event->rect();
+    painter.scale(m_zoom, m_zoom);
+    // One more pixel on each side, for the lines that straddle the edge.
+    const QRect clip = QRectF(QPointF(event->rect().topLeft()) / m_zoom, QSizeF(event->rect().size()) / m_zoom)
+                           .toAlignedRect().adjusted(-1, -1, 1, 1);
     m_renderer.paintMap(painter, m_currentLayer, m_state, options, &clip);
 }

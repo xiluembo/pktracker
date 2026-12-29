@@ -54,6 +54,7 @@ percussion around them. Railtune lets you design that machine on a grid and hear
   and numbers the rows and columns.
 - **Inventory and materials**: record what you have, and see what it takes to craft or 3D print the rest.
 - **Undo and redo**, copy and paste, and multiple selection.
+- **Zoom**, from the whole track down to a single item.
 - **PNG export** of the map, one image per layer (desktop interface).
 - **Two interfaces**, one for desktop and one for touch screens, which share the same layout files.
 - **English and Brazilian Portuguese**, chosen from the language of the system.
@@ -235,6 +236,10 @@ Choose **Select / Preview** in the palette to select and move items instead of p
 | Mark up to a cell in build mode | <kbd>Shift</kbd> + click |
 | Go to the next missing item in build mode | <kbd>N</kbd> |
 | Export the map as PNG | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>E</kbd> |
+| Zoom at the pointer | <kbd>Ctrl</kbd> + mouse wheel, or pinch on a trackpad |
+| Zoom in, zoom out | <kbd>Ctrl</kbd> + <kbd>+</kbd>, <kbd>-</kbd>, or the buttons in the status bar |
+| Back to 100% | <kbd>Ctrl</kbd> + <kbd>0</kbd>, or click the percentage in the status bar |
+| Fit the track to the window | <kbd>Ctrl</kbd> + <kbd>9</kbd> |
 
 On macOS, use <kbd>⌘</kbd> instead of <kbd>Ctrl</kbd>. To paste in a specific place, click an empty cell
 with **Select / Preview** first.

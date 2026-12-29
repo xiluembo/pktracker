@@ -12,9 +12,6 @@
 
 namespace {
 
-constexpr qreal kMinScale = 0.2;
-constexpr qreal kMaxScale = 4.0;
-constexpr qreal kMaxFitScale = 1.6;
 constexpr qreal kMinReadableScale = 0.6;
 
 } // namespace
@@ -143,7 +140,7 @@ void GridCanvasItem::panBy(qreal dx, qreal dy)
 
 void GridCanvasItem::zoomAt(qreal x, qreal y, qreal scale)
 {
-    scale = std::clamp(scale, kMinScale, kMaxScale);
+    scale = std::clamp(scale, kMinZoom, kMaxZoom);
     if (qFuzzyCompare(m_scale, scale)) {
         return;
     }
@@ -173,12 +170,12 @@ void GridCanvasItem::fitToView()
     const qreal viewW = std::max(1.0, width() - leftInset() - m_rightInset);
     const qreal viewH = std::max(1.0, height() - topInset() - m_bottomInset);
     const qreal wanted = std::min(viewW / target.width(), viewH / target.height());
-    m_scale = m_session->isEmpty() ? 1.0 : std::clamp(wanted, kMinScale, kMaxFitScale);
+    m_scale = m_session->isEmpty() ? 1.0 : std::clamp(wanted, kMinZoom, kMaxFitZoom);
     emit contentScaleChanged();
 
     QPointF focus = target.center();
     const auto start = m_session->model().firstHandcarCell();
-    if (wanted < kMinScale && start.has_value() && start->layer == m_session->currentLayer()) {
+    if (wanted < kMinZoom && start.has_value() && start->layer == m_session->currentLayer()) {
         // Too long to fit: better the start of the track than its middle.
         focus = QPointF(start->cell - bounds.topLeft()) * kCellSize + QPointF(kCellSize, kCellSize) / 2.0;
     }

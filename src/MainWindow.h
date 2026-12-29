@@ -32,6 +32,7 @@ public:
 
 protected:
     void closeEvent(QCloseEvent* event) override;
+    bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
     void createPalette();
@@ -40,6 +41,7 @@ private:
     void createBuildBar();
     void createMaterialsDock();
     void createShortcuts();
+    void createZoomControls();
     void wireSession();
     void syncLayerControls();
     void syncDirectionControls();
@@ -49,6 +51,12 @@ private:
     void updateBuildProgress();
     void updateRulers();
     void scrollToCell(const QPoint& cell);
+    // Keeps the map point under `anchor`, in the viewport, in place.
+    void zoomAt(const QPointF& anchor, qreal zoom);
+    // To the next level above (1) or below (-1), around the center of the view.
+    void stepZoom(int direction);
+    void zoomToFit();
+    void updateZoomControls();
     void updatePaletteCounts();
     void scrollToCartIfOffscreen();
     void importMidi();
@@ -80,6 +88,9 @@ private:
     QAction* m_buildModeAction = nullptr;
     QAction* m_materialsAction = nullptr;
     QAction* m_triggerCountOverlayAction = nullptr;
+    QAction* m_zoomInAction = nullptr;
+    QAction* m_zoomOutAction = nullptr;
+    QAction* m_actualSizeAction = nullptr;
     QAction* m_addTopLayerAction = nullptr;
     QAction* m_addBottomLayerAction = nullptr;
     QAction* m_playAction = nullptr;
