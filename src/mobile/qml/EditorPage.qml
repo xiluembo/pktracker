@@ -12,6 +12,7 @@ Page {
 
     signal openRequested()
     signal saveRequested()
+    signal shareRequested()
     signal midiRequested()
     signal materialsRequested()
     signal aboutRequested()
@@ -104,6 +105,14 @@ Page {
                         text: qsTr("Save…")
                         glyph: "save"
                         onTriggered: page.saveRequested()
+                    }
+                    AppMenuItem {
+                        text: qsTr("Share…")
+                        glyph: "share"
+                        visible: pktracksIsWeb
+                        height: visible ? implicitHeight : 0
+                        enabled: !plannerSession.empty
+                        onTriggered: page.shareRequested()
                     }
                     AppMenuItem {
                         text: qsTr("Import MIDI…")

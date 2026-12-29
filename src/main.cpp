@@ -4,6 +4,9 @@
 #include "MainWindow.h"
 #include "Translations.h"
 
+#ifdef Q_OS_WASM
+#  include <QtCore/QTimer>
+#endif
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QMessageBox>
 
@@ -21,6 +24,11 @@ int main(int argc, char* argv[])
             QMessageBox::warning(&window, MainWindow::tr("Open Failed"), error);
         }
     }
+
+#ifdef Q_OS_WASM
+    // From the event loop, as it may open a message.
+    QTimer::singleShot(0, &window, [&window]() { window.openSharedMap(); });
+#endif
 
     return app.exec();
 }

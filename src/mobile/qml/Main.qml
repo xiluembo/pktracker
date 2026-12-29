@@ -62,6 +62,7 @@ ApplicationWindow {
         EditorPage {
             onOpenRequested: root.openLayout()
             onSaveRequested: pktracksIsWeb ? webFiles.saveLayout() : saveLayoutDialog.open()
+            onShareRequested: stack.push(sharePage)
             onMidiRequested: stack.push(midiPage)
             onMaterialsRequested: stack.push(materialsPage)
             onAboutRequested: stack.push(aboutPage)
@@ -89,6 +90,13 @@ ApplicationWindow {
     Component {
         id: licensePage
         LicensePage {
+            onCloseRequested: stack.pop()
+        }
+    }
+
+    Component {
+        id: sharePage
+        SharePage {
             onCloseRequested: stack.pop()
         }
     }

@@ -13,6 +13,7 @@ app, in the menu entry "Third-party software".
 | Qt, including the browser platform plugin | GPL-3.0-only | Web | [GPL-3.0](LICENSE) |
 | Third-party code included in Qt | Several | All | [qt-third-party.txt](licenses/qt-third-party.txt) |
 | [midifile](https://github.com/craigsapp/midifile) | BSD-2-Clause | All | [midifile.txt](licenses/midifile.txt) |
+| [QR Code generator library](https://github.com/nayuki/QR-Code-generator) | MIT | Web | [qr-code-generator.txt](licenses/qr-code-generator.txt) |
 | [FFmpeg](https://ffmpeg.org/) | LGPL-2.1-or-later | Desktop, Android | [LGPL-2.1](licenses/LGPL-2.1.txt) |
 | [AndroidX Core](https://developer.android.com/jetpack/androidx) and its dependencies | Apache-2.0 | Android | [Apache-2.0](licenses/Apache-2.0.txt) |
 | [Emscripten](https://github.com/emscripten-core/emscripten) | MIT OR NCSA | Web | [emscripten.txt](licenses/emscripten.txt) |
@@ -22,7 +23,7 @@ app, in the menu entry "Third-party software".
 The source code of Qt, including its copy of the third-party code, is at
 <https://download.qt.io/official_releases/qt/>. The versions of Qt and
 Emscripten are set in [ci.yml](.github/workflows/ci.yml), and the one of
-midifile in [CMakeLists.txt](CMakeLists.txt).
+midifile and the QR Code generator library in [CMakeLists.txt](CMakeLists.txt).
 
 The Linux packages also carry libraries of the system they were built on. Their
 copyright files are in `usr/share/doc` (AppImage) and `/app/share/doc` (Flatpak).

@@ -18,6 +18,7 @@ enum class Direction {
     West = 3,
 };
 
+// Shared links store these numbers: add new kinds at the end.
 enum class ItemKind {
     MusicLowDo,
     MusicRe,

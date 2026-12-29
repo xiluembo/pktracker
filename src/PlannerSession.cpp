@@ -6,6 +6,7 @@
 #include "AppConstants.h"
 #include "KeepScreenOn.h"
 #include "LayoutSimulator.h"
+#include "ShareLink.h"
 
 #include <QtCore/QFile>
 #include <QtCore/QIODevice>
@@ -1331,6 +1332,21 @@ bool PlannerSession::loadTrackLayout(const TrackLayout& layout, QString* error)
         return false;
     }
     return installGridModel(std::move(nextModel), layout, false);
+}
+
+bool PlannerSession::openSharedLayout(const QString& fragment)
+{
+    if (!hasSharedLayout(fragment)) {
+        return false;
+    }
+    TrackLayout layout;
+    QString error;
+    if (!layoutFromFragment(fragment, &layout, &error) || !loadTrackLayout(layout, &error)) {
+        emit errorOccurred(tr("Could Not Open the Shared Map"), error);
+        return false;
+    }
+    setStatus(tr("Shared map opened."));
+    return true;
 }
 
 bool PlannerSession::installGridModel(GridModel model, const TrackLayout& layout, bool markDirty)

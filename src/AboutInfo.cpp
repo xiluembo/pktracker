@@ -141,6 +141,15 @@ QList<ThirdPartyComponent> AboutInfo::components()
 #endif
 #ifdef Q_OS_WASM
     list.append({
+        QStringLiteral("QR Code generator library"),
+        QString(),
+        tr("Draws the QR code of a shared map."),
+        QStringLiteral("Copyright © Project Nayuki"),
+        QStringLiteral("MIT"),
+        QStringLiteral("https://github.com/nayuki/QR-Code-generator"),
+        QStringLiteral("qr-code-generator.txt"),
+    });
+    list.append({
         QStringLiteral("Emscripten"),
         QStringLiteral("%1.%2.%3")
             .arg(__EMSCRIPTEN_MAJOR__)

@@ -6,12 +6,16 @@
 #include "ItemIcon.h"
 #include "MidiImportController.h"
 #include "PlannerSession.h"
+#include "QrCodeItem.h"
 #include "Translations.h"
 #ifdef Q_OS_WASM
+#  include "ShareController.h"
 #  include "WebFileBridge.h"
 #  include "web/WebFiles.h"
+#  include "web/WebPage.h"
 #endif
 
+#include <QtCore/QTimer>
 #include <QtGui/QGuiApplication>
 #include <QtQml/QQmlApplicationEngine>
 #include <QtQml/QQmlContext>
@@ -28,6 +32,7 @@ int main(int argc, char* argv[])
 
     qmlRegisterType<GridCanvasItem>("RailtuneUi", 1, 0, "GridCanvasItem");
     qmlRegisterType<ItemIcon>("RailtuneUi", 1, 0, "ItemIcon");
+    qmlRegisterType<QrCodeItem>("RailtuneUi", 1, 0, "QrCodeItem");
     qmlRegisterType<PlannerSession>("RailtuneUi", 1, 0, "PlannerSession");
     qmlRegisterType<MidiImportController>("RailtuneUi", 1, 0, "MidiImportController");
 
@@ -59,6 +64,8 @@ int main(int argc, char* argv[])
 #ifdef Q_OS_WASM
     WebFileBridge webFiles(&session, &midiImport);
     engine.rootContext()->setContextProperty(QStringLiteral("webFiles"), &webFiles);
+    ShareController share(&session, WebPage::siteUrl());
+    engine.rootContext()->setContextProperty(QStringLiteral("mapShare"), &share);
     QObject::connect(&session, &PlannerSession::dirtyChanged, &app, [&session]() {
         WebFiles::setUnsavedChanges(session.isDirty());
     });
@@ -76,6 +83,13 @@ int main(int argc, char* argv[])
         },
         Qt::QueuedConnection);
     engine.loadFromModule("RailtuneUi", "Main");
+#ifdef Q_OS_WASM
+    // Once the interface is there to show an error.
+    QTimer::singleShot(0, &session, [&session]() {
+        session.openSharedLayout(WebPage::fragment());
+        WebPage::reloadOnNewFragment();
+    });
+#endif
 
 #if !defined(Q_OS_ANDROID) && !defined(Q_OS_WASM)
     if (!engine.rootObjects().isEmpty()) {

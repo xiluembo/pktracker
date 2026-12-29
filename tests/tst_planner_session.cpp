@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "PlannerSession.h"
+#include "ShareLink.h"
 
 #include <QtCore/QTemporaryDir>
 #include <QtTest/QtTest>
@@ -60,6 +61,7 @@ private slots:
     void placingItemsTakesThemFromTheInventory();
     void inventoryIsPartOfTheLayout();
     void nextMissingItemIsSelectedAndRevealed();
+    void sharedLinksOpenAsASavedMap();
 };
 
 void TestPlannerSession::playbackSignalsExposeTheNewState()
@@ -535,6 +537,37 @@ void TestPlannerSession::undoIsBlockedWhilePlayingAndStopsAPausedCart()
     QVERIFY(snapshot(session) != edited);
     QVERIFY(!session.isPaused());
     QVERIFY(!session.simulationCart().has_value());
+}
+
+void TestPlannerSession::sharedLinksOpenAsASavedMap()
+{
+    PlannerSession sender;
+    buildLine(sender, 10);
+    const QString url = makeShareLink(QStringLiteral("https://example.org/"), sender.currentLayout()).url;
+    const QString fragment = url.mid(url.indexOf(QLatin1Char('#')));
+
+    PlannerSession session;
+    QSignalSpy errors(&session, &PlannerSession::errorOccurred);
+    QVERIFY(!session.openSharedLayout(QString()));
+    QCOMPARE(errors.count(), 0);
+
+    QVERIFY(session.openSharedLayout(fragment));
+    QCOMPARE(session.model().items().size(), 11);
+    QCOMPARE(session.initialDirectionEnum(), Direction::East);
+    QVERIFY(session.canPlay());
+    QVERIFY(!session.isDirty()); // the link still has it
+
+    // A bad link says so and leaves the map alone.
+    QVERIFY(!session.openSharedLayout(fragment.chopped(4)));
+    QCOMPARE(errors.count(), 1);
+    QCOMPARE(session.model().items().size(), 11);
+    // Well formed, but with two items in the same cell.
+    TrackLayout overlapping;
+    overlapping.items = {Item{0, ItemKind::Laser, QPoint(0, 0), 0, 0}, Item{0, ItemKind::MusicRe, QPoint(0, 0), 0, 0}};
+    const QString invalid = makeShareLink(QString(), overlapping).url;
+    QVERIFY(!session.openSharedLayout(invalid));
+    QCOMPARE(errors.count(), 2);
+    QCOMPARE(session.model().items().size(), 11);
 }
 
 QTEST_GUILESS_MAIN(TestPlannerSession)

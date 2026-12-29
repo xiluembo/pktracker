@@ -35,6 +35,7 @@ percussion around them. Railtune lets you design that machine on a grid and hear
 - [Importing MIDI](#importing-midi)
 - [Building the track in the game](#building-the-track-in-the-game)
 - [Controls](#controls)
+- [Sharing a map](#sharing-a-map)
 - [Layout files](#layout-files)
 - [Building from source](#building-from-source)
 - [Development](#development)
@@ -54,6 +55,7 @@ percussion around them. Railtune lets you design that machine on a grid and hear
   and numbers the rows and columns.
 - **Inventory and materials**: record what you have, and see what it takes to craft or 3D print the rest.
 - **Undo and redo**, copy and paste, and multiple selection.
+- **Sharing by link or QR code** in the web version: the link itself carries the map.
 - **PNG export** of the map, one image per layer (desktop interface).
 - **Two interfaces**, one for desktop and one for touch screens, which share the same layout files.
 - **English and Brazilian Portuguese**, chosen from the language of the system.
@@ -254,6 +256,19 @@ with **Select / Preview** first.
 
 Speed, initial direction, map north and trigger counts are in **Settings**.
 
+## Sharing a map
+
+In the web version, choose **File → Share...** on desktop, or **Share…** in the menu of the mobile interface,
+to get a link and a QR code. They open a copy of the map in the browser, in the interface that suits the
+device. Your marks and your inventory are left out unless you ask for them, for example to go on building
+with your phone in hand.
+
+The whole map is in the link, after the `#`, and is not sent to any server. It is compressed, so an imported
+song of thousands of items usually takes 1000 to 3000 characters and still fits in a QR code. Very large maps
+may only fit in a link, or need to be sent as a file.
+
+The format is described in [LayoutCodec.h](src/LayoutCodec.h) and [ShareLink.cpp](src/ShareLink.cpp).
+
 ## Layout files
 
 Railtune saves layouts as `.pktrack.json` files, plain JSON that both interfaces can open. The desktop
@@ -387,7 +402,8 @@ does not allow the threads it needs otherwise.
 | `src/generator/` | Choice of notes and placement of the generated track |
 | `src/wizard/` | MIDI import on desktop (Qt Widgets) |
 | `src/mobile/` | Mobile interface (Qt Quick) |
-| `src/web/` | File access in the browser |
+| `src/share/` | QR codes and the share dialog of the desktop interface |
+| `src/web/` | File access and page address in the browser |
 | `tests/` | Tests (Qt Test) |
 | `translations/` | Brazilian Portuguese translation |
 | `android/`, `packaging/` | Android project, icons, installers and the website |

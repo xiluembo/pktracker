@@ -10,7 +10,9 @@
 #include "MaterialsPanel.h"
 #include "wizard/MidiImportWizard.h"
 #ifdef Q_OS_WASM
+#  include "share/ShareDialog.h"
 #  include "web/WebFiles.h"
+#  include "web/WebPage.h"
 #endif
 
 #include <QtCore/QCoreApplication>
@@ -96,6 +98,14 @@ bool MainWindow::loadTrackLayout(const TrackLayout& layout, QString* error)
     return m_session.loadTrackLayout(layout, error);
 }
 
+#ifdef Q_OS_WASM
+void MainWindow::openSharedMap()
+{
+    m_session.openSharedLayout(WebPage::fragment());
+    WebPage::reloadOnNewFragment();
+}
+#endif
+
 void MainWindow::createPalette()
 {
     m_paletteDock = new QDockWidget(tr("Palette"), this);
@@ -152,6 +162,9 @@ void MainWindow::updatePaletteCounts()
     if (m_buildModeAction) {
         m_buildModeAction->setEnabled(m_session.isBuildMode() || !m_session.isEmpty());
     }
+    if (m_shareAction) {
+        m_shareAction->setEnabled(!m_session.isEmpty());
+    }
 }
 
 void MainWindow::createMenus()
@@ -168,6 +181,13 @@ void MainWindow::createMenus()
     connect(saveAction, &QAction::triggered, this, [this]() {
         exportLayout();
     });
+
+#ifdef Q_OS_WASM
+    m_shareAction = fileMenu->addAction(tr("Share..."));
+    connect(m_shareAction, &QAction::triggered, this, [this]() {
+        showShareDialog(this, WebPage::siteUrl(), m_session.currentLayout());
+    });
+#endif
 
     fileMenu->addSeparator();
     QAction* importMidiAction = fileMenu->addAction(tr("Import MIDI..."));

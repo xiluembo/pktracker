@@ -29,6 +29,9 @@ public:
 
     bool loadLayoutFromPath(const QString& path, QString* error = nullptr);
     bool loadTrackLayout(const TrackLayout& layout, QString* error = nullptr);
+#ifdef Q_OS_WASM
+    void openSharedMap(); // of the address of the page, if there is one
+#endif
 
 protected:
     void closeEvent(QCloseEvent* event) override;
@@ -72,6 +75,7 @@ private:
 
     QAction* m_deleteAction = nullptr;
     QAction* m_rotateAction = nullptr;
+    QAction* m_shareAction = nullptr; // only in the browser
     QAction* m_undoAction = nullptr;
     QAction* m_redoAction = nullptr;
     QAction* m_cutAction = nullptr;

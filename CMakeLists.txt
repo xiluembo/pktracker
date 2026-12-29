@@ -3,7 +3,7 @@
 
 cmake_minimum_required(VERSION 3.21)
 
-project(Railtune VERSION 0.1.0 LANGUAGES CXX)
+project(Railtune VERSION 0.1.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -55,6 +55,23 @@ if(MSVC)
     target_compile_definitions(midifile_lib PRIVATE _CRT_SECURE_NO_WARNINGS)
 endif()
 
+# ---- sharing by link and QR code ----
+# Only the web apps offer it; elsewhere it is built for the tests.
+if(EMSCRIPTEN OR (NOT ANDROID AND Qt6Test_FOUND))
+    set(PKTRACKS_SHARE ON)
+    # QR Code generator (MIT). The C version, as the C++ one reports a text that
+    # does not fit with an exception, which the WebAssembly build cannot catch.
+    FetchContent_Declare(qrcodegen
+        URL https://github.com/nayuki/QR-Code-generator/archive/7ad95cedd8464a87f82221283612732ae4f3f305.zip
+        URL_HASH SHA256=eb96d12754fdcdfea669cf60ccffe8a8e26f681228ff7566246efe2feec74ff5
+        DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+        SOURCE_SUBDIR do-not-add
+    )
+    FetchContent_MakeAvailable(qrcodegen)
+    add_library(qrcodegen_lib STATIC ${qrcodegen_SOURCE_DIR}/c/qrcodegen.c)
+    target_include_directories(qrcodegen_lib PUBLIC ${qrcodegen_SOURCE_DIR}/c)
+endif()
+
 # ---- shared core (model, serialization, simulation, rendering) ----
 qt_add_library(pktracks_core STATIC
     src/AboutInfo.cpp
@@ -68,6 +85,8 @@ qt_add_library(pktracks_core STATIC
     src/ItemTypes.h
     src/LaserUtils.cpp
     src/LaserUtils.h
+    src/LayoutCodec.cpp
+    src/LayoutCodec.h
     src/LayoutSerializer.cpp
     src/LayoutSerializer.h
     src/LayoutSimulator.cpp
@@ -76,6 +95,10 @@ qt_add_library(pktracks_core STATIC
     src/MapRenderer.h
     src/Materials.cpp
     src/Materials.h
+    src/QrCodePainter.cpp
+    src/QrCodePainter.h
+    src/ShareLink.cpp
+    src/ShareLink.h
     src/Translations.cpp
     src/Translations.h
 )
@@ -98,6 +121,7 @@ qt_add_resources(pktracks_core "licenses"
         licenses/emscripten.txt
         licenses/libcxx.txt
         licenses/midifile.txt
+        licenses/qr-code-generator.txt
         licenses/qt-third-party.txt
 )
 set(_pktracks_about_icon packaging/icons/hicolor/256x256/apps/io.github.xiluembo.Railtune.png)
@@ -130,11 +154,28 @@ qt_add_library(pktracks_session STATIC
 )
 target_link_libraries(pktracks_session PUBLIC pktracks_core Qt6::Multimedia)
 
-# ---- browser file access (WebAssembly only) ----
+# ---- QR codes, and the share dialog of the Widgets UI ----
+if(PKTRACKS_SHARE)
+    qt_add_library(pktracks_qr STATIC
+        src/share/QrCode.cpp
+        src/share/QrCode.h
+    )
+    target_link_libraries(pktracks_qr PUBLIC pktracks_core PRIVATE qrcodegen_lib)
+
+    qt_add_library(pktracks_share_ui STATIC
+        src/share/ShareDialog.cpp
+        src/share/ShareDialog.h
+    )
+    target_link_libraries(pktracks_share_ui PUBLIC pktracks_qr Qt6::Widgets)
+endif()
+
+# ---- browser files and address (WebAssembly only) ----
 if(EMSCRIPTEN)
     qt_add_library(pktracks_web STATIC
         src/web/WebFiles.cpp
         src/web/WebFiles.h
+        src/web/WebPage.cpp
+        src/web/WebPage.h
     )
     target_include_directories(pktracks_web PUBLIC src)
     target_link_libraries(pktracks_web PUBLIC Qt6::Core)
@@ -200,6 +241,8 @@ if(PKTRACKS_MOBILE_UI)
         src/mobile/ItemIcon.h
         src/mobile/MidiImportController.cpp
         src/mobile/MidiImportController.h
+        src/mobile/QrCodeItem.cpp
+        src/mobile/QrCodeItem.h
     )
     target_link_libraries(${_pktracks_mobile_target} PRIVATE
         pktracks_session
@@ -244,6 +287,7 @@ if(PKTRACKS_MOBILE_UI)
             src/mobile/qml/SelectionBar.qml
             src/mobile/qml/SettingRow.qml
             src/mobile/qml/SettingsSheet.qml
+            src/mobile/qml/SharePage.qml
             src/mobile/qml/Snackbar.qml
             src/mobile/qml/StepIndicator.qml
             src/mobile/qml/Theme.qml
@@ -262,9 +306,11 @@ endif()
 
 # ---- WebAssembly (multi-threaded kit, required by Qt Multimedia) ----
 if(EMSCRIPTEN)
-    target_link_libraries(pktracks_wizard PUBLIC pktracks_web)
-    target_link_libraries(RailtuneMobile PRIVATE pktracks_web)
+    target_link_libraries(pktracks_wizard PUBLIC pktracks_web pktracks_share_ui)
+    target_link_libraries(RailtuneMobile PRIVATE pktracks_web pktracks_qr)
     target_sources(RailtuneMobile PRIVATE
+        src/mobile/ShareController.cpp
+        src/mobile/ShareController.h
         src/mobile/WebFileBridge.cpp
         src/mobile/WebFileBridge.h
     )
@@ -403,6 +449,13 @@ if(NOT ANDROID AND Qt6Test_FOUND)
     )
     target_link_libraries(pktracks_session_tests PRIVATE pktracks_session Qt6::Test)
     pktracks_add_test(pktracks_session_tests)
+
+    qt_add_executable(pktracks_share_tests
+        tests/tst_share.cpp
+    )
+    target_link_libraries(pktracks_share_tests PRIVATE pktracks_share_ui pktracks_midigen Qt6::Test)
+    pktracks_add_test(pktracks_share_tests)
+    set_tests_properties(pktracks_share_tests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()
 
 # ---- mobile canvas tests (desktop, with -DPKTRACKS_MOBILE_UI=ON) ----
@@ -426,10 +479,14 @@ if(PKTRACKS_MOBILE_UI AND NOT ANDROID AND Qt6Test_FOUND)
         src/mobile/ItemIcon.h
         src/mobile/MidiImportController.cpp
         src/mobile/MidiImportController.h
+        src/mobile/QrCodeItem.cpp
+        src/mobile/QrCodeItem.h
+        src/mobile/ShareController.cpp
+        src/mobile/ShareController.h
     )
     target_include_directories(pktracks_qml_tests PRIVATE src src/mobile)
     target_link_libraries(pktracks_qml_tests PRIVATE
-        pktracks_session pktracks_midigen midifile_lib Qt6::Quick Qt6::QuickControls2 Qt6::Test)
+        pktracks_qr pktracks_session pktracks_midigen midifile_lib Qt6::Quick Qt6::QuickControls2 Qt6::Test)
     target_compile_definitions(pktracks_qml_tests PRIVATE PKTRACKS_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")
     pktracks_add_test(pktracks_qml_tests)
     set_tests_properties(pktracks_qml_tests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

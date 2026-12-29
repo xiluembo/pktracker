@@ -118,6 +118,9 @@ public:
     Q_INVOKABLE bool loadLayoutJsonText(const QString& jsonText);
     Q_INVOKABLE QString layoutJsonText() const;
     bool loadTrackLayout(const TrackLayout& layout, QString* error = nullptr);
+    // Opens the map of a shared link. False if the fragment has none or it is not valid.
+    bool openSharedLayout(const QString& fragment);
+    TrackLayout currentLayout() const;
     bool installGridModel(GridModel model, const TrackLayout& layout, bool markDirty);
 
     Q_INVOKABLE void setCurrentLayer(int layer);
@@ -198,7 +201,6 @@ private:
     bool editingBlocked();
     void toggleBuilt(const QRect& cells);
     void updateBuildProgress();
-    TrackLayout currentLayout() const;
     BuildProgress progressOrEmpty() const;
     // Column and row as shown on the rulers.
     QPoint rulerPosition(const QPoint& cell) const;

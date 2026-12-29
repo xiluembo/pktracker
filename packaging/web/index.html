@@ -10,6 +10,14 @@
   <title>Railtune – Music Track Planner</title>
   <meta name="description" content="Unofficial fan-made tool for planning music tracks for the game Pokémon Pokopia.">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <script>
+    // A shared map comes after the "#" (see src/ShareLink.h). Open it in the
+    // interface that suits the device.
+    if (/^#[md]=/.test(location.hash)) {
+      const touch = matchMedia("(pointer: coarse)").matches;
+      location.replace((touch ? "mobile/" : "desktop/") + location.hash);
+    }
+  </script>
   <script src="coi-sw.js"></script>
   <style>
     :root { color-scheme: light dark; }

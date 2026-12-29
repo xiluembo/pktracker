@@ -5,9 +5,12 @@
 #include "ItemIcon.h"
 #include "MidiImportController.h"
 #include "PlannerSession.h"
+#include "QrCodeItem.h"
+#include "ShareController.h"
 
 #include <MidiFile.h>
 
+#include <QtGui/QClipboard>
 #include <QtQml/QQmlComponent>
 #include <QtQml/QQmlContext>
 #include <QtQml/QQmlEngine>
@@ -42,6 +45,7 @@ private slots:
     void aboutPagesLoad();
     void buildBarShowsTheProgress();
     void materialsPageFollowsTheInventory();
+    void sharePageShowsAndCopiesTheLink();
 };
 
 namespace {
@@ -251,6 +255,44 @@ void TestMobileQml::materialsPageFollowsTheInventory()
     QCOMPARE(materials(), (QStringList{QStringLiteral("9 Pokémetal"), QStringLiteral("5 Rare Pokémetal")}));
     QCOMPARE(page->property("printing").toBool(), true);
 
+    QCOMPARE(warnings.count(), 0);
+}
+
+void TestMobileQml::sharePageShowsAndCopiesTheLink()
+{
+    QTemporaryDir dir;
+    QVERIFY(makeModule(dir.path()));
+    qmlRegisterType<QrCodeItem>("RailtuneUi", 1, 0, "QrCodeItem");
+
+    PlannerSession session;
+    QVERIFY(session.model().addItem(ItemKind::Rail, QPoint(0, 0), 0, 0));
+    session.model().setBuilt({session.model().items().first().id}, true);
+    const QString site = QStringLiteral("https://example.org/");
+    ShareController share(&session, site);
+
+    QQmlEngine engine;
+    engine.addImportPath(dir.path());
+    engine.rootContext()->setContextProperty(QStringLiteral("mapShare"), &share);
+    QSignalSpy warnings(&engine, &QQmlEngine::warnings);
+    QQmlComponent component(&engine, QUrl::fromLocalFile(
+        dir.filePath(QStringLiteral("RailtuneUi/SharePage.qml"))));
+    const QScopedPointer<QObject> page(component.create());
+    QVERIFY2(page, qPrintable(component.errorString()));
+
+    QObject* label = page->findChild<QObject*>(QStringLiteral("linkLabel"));
+    QObject* progress = page->findChild<QObject*>(QStringLiteral("progressSwitch"));
+    QObject* copy = page->findChild<QObject*>(QStringLiteral("copyLinkButton"));
+    QVERIFY(label && progress && copy);
+    QVERIFY(share.hasQrCode());
+    QCOMPARE(label->property("text").toString(),
+             makeShareLink(site, withoutBuildProgress(session.currentLayout())).url);
+
+    QVERIFY(QMetaObject::invokeMethod(progress, "toggle"));
+    QVERIFY(QMetaObject::invokeMethod(progress, "toggled"));
+    QCOMPARE(label->property("text").toString(), makeShareLink(site, session.currentLayout()).url);
+
+    QVERIFY(QMetaObject::invokeMethod(copy, "click"));
+    QCOMPARE(QGuiApplication::clipboard()->text(), share.link());
     QCOMPARE(warnings.count(), 0);
 }
 

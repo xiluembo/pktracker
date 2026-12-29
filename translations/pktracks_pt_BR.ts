@@ -79,6 +79,10 @@
         <translation>Biblioteca de suporte do Android usada pelo Qt, com suas dependências AndroidX e Kotlin.</translation>
     </message>
     <message>
+        <source>Draws the QR code of a shared map.</source>
+        <translation>Desenha o QR code de um mapa compartilhado.</translation>
+    </message>
+    <message>
         <source>Runtime of the WebAssembly build, with the musl C library.</source>
         <translation>Runtime da versão WebAssembly, com a biblioteca C musl.</translation>
     </message>
@@ -225,6 +229,10 @@
     <message>
         <source>Save…</source>
         <translation>Salvar…</translation>
+    </message>
+    <message>
+        <source>Share…</source>
+        <translation>Compartilhar…</translation>
     </message>
     <message>
         <source>Import MIDI…</source>
@@ -525,6 +533,17 @@ Marcadores: %10</translation>
     </message>
 </context>
 <context>
+    <name>LayoutCodec</name>
+    <message>
+        <source>This link was made by a newer version of Railtune.</source>
+        <translation>Este link foi criado por uma versão mais nova do Railtune.</translation>
+    </message>
+    <message>
+        <source>The link is incomplete or damaged. Ask for it again.</source>
+        <translation>O link está incompleto ou danificado. Peça para enviarem de novo.</translation>
+    </message>
+</context>
+<context>
     <name>LayoutSerializer</name>
     <message>
         <source>An item has a missing or out-of-range position.</source>
@@ -662,6 +681,10 @@ Marcadores: %10</translation>
     <message>
         <source>Import MIDI...</source>
         <translation>Importar MIDI...</translation>
+    </message>
+    <message>
+        <source>Share...</source>
+        <translation>Compartilhar...</translation>
     </message>
     <message>
         <source>Quit</source>
@@ -1701,6 +1724,14 @@ Notas colocadas: %6/%7 · Eventos: %8 · %9 s</translation>
         <translation>O arquivo não é um JSON válido.</translation>
     </message>
     <message>
+        <source>Could Not Open the Shared Map</source>
+        <translation>Não foi possível abrir o mapa compartilhado</translation>
+    </message>
+    <message>
+        <source>Shared map opened.</source>
+        <translation>Mapa compartilhado aberto.</translation>
+    </message>
+    <message>
         <source>Could not save the file.</source>
         <translation>Não foi possível salvar o arquivo.</translation>
     </message>
@@ -2178,6 +2209,99 @@ Ornamentos removidos: %9 | Pedal/trêmulo fundido: %10 | Steps acima do teto (%1
     <message>
         <source>Shows on each sound item how many lasers play it.</source>
         <translation>Mostra em cada item sonoro quantos lasers o acionam.</translation>
+    </message>
+</context>
+<context>
+    <name>ShareDialog</name>
+    <message>
+        <source>Share Map</source>
+        <translation>Compartilhar mapa</translation>
+    </message>
+    <message>
+        <source>Link</source>
+        <translation>Link</translation>
+    </message>
+    <message>
+        <source>Copy Link</source>
+        <translation>Copiar link</translation>
+    </message>
+    <message>
+        <source>QR code of the link</source>
+        <translation>QR code do link</translation>
+    </message>
+    <message>
+        <source>Include my marks and inventory</source>
+        <translation>Incluir minhas marcações e meu inventário</translation>
+    </message>
+    <message>
+        <source>This map is too large for a QR code.</source>
+        <translation>Este mapa é grande demais para um QR code.</translation>
+    </message>
+    <message>
+        <source>Point the camera of a phone or tablet at the code to open the map there.</source>
+        <translation>Aponte a câmera de um celular ou tablet para o código para abrir o mapa nele.</translation>
+    </message>
+    <message>
+        <source>Copied</source>
+        <translation>Copiado</translation>
+    </message>
+    <message>
+        <source>Whoever has the link can open a copy of the map in the browser. Later changes are not included.</source>
+        <translation>Quem tiver o link pode abrir uma cópia do mapa no navegador. Alterações feitas depois não são incluídas.</translation>
+    </message>
+</context>
+<context>
+    <name>ShareLink</name>
+    <message>
+        <source>This map is too large for a link. Save it and send the file instead.</source>
+        <translation>Este mapa é grande demais para um link. Salve-o e envie o arquivo.</translation>
+    </message>
+    <message>
+        <source>This link has %1 characters, and some apps cut long ones. If it does not open, save the map and send the file instead.</source>
+        <translation>Este link tem %1 caracteres, e alguns aplicativos cortam links longos. Se ele não abrir, salve o mapa e envie o arquivo.</translation>
+    </message>
+</context>
+<context>
+    <name>SharePage</name>
+    <message>
+        <source>Share map</source>
+        <translation>Compartilhar mapa</translation>
+    </message>
+    <message>
+        <source>Link</source>
+        <translation>Link</translation>
+    </message>
+    <message>
+        <source>Whoever has the link can open a copy of the map in the browser. Later changes are not included.</source>
+        <translation>Quem tiver o link pode abrir uma cópia do mapa no navegador. Alterações feitas depois não são incluídas.</translation>
+    </message>
+    <message>
+        <source>Include my marks and inventory</source>
+        <translation>Incluir minhas marcações e meu inventário</translation>
+    </message>
+    <message>
+        <source>Copied</source>
+        <translation>Copiado</translation>
+    </message>
+    <message>
+        <source>Copy link</source>
+        <translation>Copiar link</translation>
+    </message>
+    <message>
+        <source>QR code</source>
+        <translation>QR code</translation>
+    </message>
+    <message>
+        <source>Point the camera of a phone or tablet at the code to open the map there.</source>
+        <translation>Aponte a câmera de um celular ou tablet para o código para abrir o mapa nele.</translation>
+    </message>
+    <message>
+        <source>This map is too large for a QR code.</source>
+        <translation>Este mapa é grande demais para um QR code.</translation>
+    </message>
+    <message>
+        <source>QR code of the link</source>
+        <translation>QR code do link</translation>
     </message>
 </context>
 <context>
