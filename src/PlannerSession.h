@@ -110,6 +110,7 @@ public:
     QVariantList paletteEntries() const;
     QVector<int> selectedItemIds() const;
     std::optional<LayerCell> simulationCart() const;
+    Direction simulationCartDirection() const;
 
     Q_INVOKABLE bool loadLayoutFromPath(const QString& path);
     Q_INVOKABLE bool saveLayoutToPath(const QString& path);
@@ -127,6 +128,8 @@ public:
     Q_INVOKABLE bool handleItemDragged(int itemId, int targetX, int targetY);
     Q_INVOKABLE void handleRectSelection(int left, int top, int right, int bottom);
     Q_INVOKABLE void deleteSelected();
+    // Rotating the handcar changes the initial direction, which is a setting: it is
+    // not an edit to undo, and the handcar stays marked as placed.
     Q_INVOKABLE void rotateSelected();
     Q_INVOKABLE void cutSelection();
     Q_INVOKABLE void copySelection();

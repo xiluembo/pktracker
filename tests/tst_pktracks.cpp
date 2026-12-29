@@ -73,6 +73,7 @@ private slots:
     void licenseParagraphsJoinWrappedLines();
     void laserCountMatchesTheLaserTargets();
     void triggerCountsDrawTheSameWhenClipped();
+    void handcarArrowShowsTheDirection();
     void triggerCountsStayFastOnLargeMaps();
     void midiMapCoversPlayableRange();
     void foldKeepsRange();
@@ -2095,6 +2096,30 @@ void TestPktracks::triggerCountsDrawTheSameWhenClipped()
         }
     }
     QCOMPARE(tiled, whole);
+}
+
+void TestPktracks::handcarArrowShowsTheDirection()
+{
+    GridModel model;
+    QVERIFY(model.addItem(ItemKind::Rail, QPoint(2, 2), 0, 0));
+    QVERIFY(model.addItem(ItemKind::Handcar, QPoint(2, 2), 0, 0));
+    const MapRenderer renderer(&model);
+
+    QVector<QImage> placed;
+    for (Direction direction : {Direction::North, Direction::East, Direction::South, Direction::West}) {
+        MapRenderState state;
+        state.initialDirection = direction;
+        const QImage image = renderer.renderLayerToImage(0, state, {});
+        QVERIFY(!placed.contains(image));
+        placed << image;
+
+        // The moving cart has a direction of its own.
+        MapRenderState moving;
+        moving.initialDirection = directionFromRotation(directionToRotation(direction) + 1);
+        moving.simulationCart = LayerCell{QPoint(2, 2), 0};
+        moving.simulationCartDirection = direction;
+        QCOMPARE(renderer.renderLayerToImage(0, moving, {}), image);
+    }
 }
 
 void TestPktracks::triggerCountsStayFastOnLargeMaps()

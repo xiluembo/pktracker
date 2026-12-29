@@ -10,6 +10,7 @@
 #include <QtTest/QtTest>
 #include <QtWidgets/QAbstractButton>
 #include <QtWidgets/QApplication>
+#include <QtWidgets/QComboBox>
 #include <QtWidgets/QDialog>
 #include <QtWidgets/QDockWidget>
 #include <QtWidgets/QLabel>
@@ -34,6 +35,7 @@ private slots:
     void helpMenuOpensTheAboutDialogs();
     void buildModeMarksWithClicksAndAreas();
     void materialsPanelFollowsTheInventory();
+    void rotatingTheHandcarTurnsItsArrow();
 };
 
 void TestMainWindow::closingAsksAboutUnsavedChanges()
@@ -385,6 +387,41 @@ void TestMainWindow::materialsPanelFollowsTheInventory()
     session.setInventoryCount(static_cast<int>(ItemKind::BooBox), 1);
     QCOMPARE(materials->count(), 0);
     QCOMPARE(note->text(), QStringLiteral("Nothing is missing."));
+}
+
+void TestMainWindow::rotatingTheHandcarTurnsItsArrow()
+{
+    MainWindow window;
+    window.resize(900, 700);
+    window.show();
+    QVERIFY(QTest::qWaitForWindowActive(&window));
+
+    TrackLayout layout;
+    layout.items = {Item{0, ItemKind::Rail, QPoint(0, 0), 0, 0},
+                    Item{0, ItemKind::Rail, QPoint(1, 0), 0, 0},
+                    Item{0, ItemKind::Handcar, QPoint(0, 0), 0, 0}};
+    QString error;
+    QVERIFY2(window.loadTrackLayout(layout, &error), qPrintable(error));
+    GridModel model;
+    QVERIFY(buildGridModelFromLayout(layout, &model, &error));
+    const QRect bounds = model.visibleBounds(0);
+    const QRect cell((0 - bounds.left()) * kCellSize, (0 - bounds.top()) * kCellSize, kCellSize, kCellSize);
+
+    QWidget* canvas = window.findChild<QScrollArea*>()->widget();
+    QTest::mouseClick(canvas, Qt::LeftButton, Qt::NoModifier, cell.center());
+    auto* direction = window.findChild<QComboBox*>(); // the first one of the toolbar
+    QVERIFY(direction);
+    QCOMPARE(direction->currentIndex(), directionToRotation(Direction::North));
+    const QImage north = canvas->grab(cell).toImage();
+
+    QTest::keyClick(&window, Qt::Key_R);
+    QCOMPARE(direction->currentIndex(), directionToRotation(Direction::East));
+    const QImage east = canvas->grab(cell).toImage();
+    QVERIFY(east != north);
+
+    // The list has the same effect.
+    direction->setCurrentIndex(directionToRotation(Direction::North));
+    QCOMPARE(canvas->grab(cell).toImage(), north);
 }
 
 QTEST_MAIN(TestMainWindow)

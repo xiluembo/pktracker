@@ -150,7 +150,7 @@ void MapRenderer::paintMap(QPainter& painter,
     if (options.showGhostLayer && layer > 0) {
         painter.save();
         painter.setOpacity(0.25);
-        drawLayer(painter, bounds, layer - 1, false, false, options.colors, clipPixels);
+        drawLayer(painter, bounds, layer - 1, false, false, state.initialDirection, options.colors, clipPixels);
         painter.restore();
     }
 
@@ -161,11 +161,11 @@ void MapRenderer::paintMap(QPainter& painter,
     const bool hidePlacedHandcar = options.showSimulationCart
         && state.simulationCart.has_value()
         && state.simulationCart->layer == layer;
-    drawLayer(painter, bounds, layer, hidePlacedHandcar, showBuild, options.colors, clipPixels);
+    drawLayer(painter, bounds, layer, hidePlacedHandcar, showBuild, state.initialDirection, options.colors, clipPixels);
 
     if (options.showSimulationCart && state.simulationCart.has_value() && state.simulationCart->layer == layer) {
         if (!clipPixels || cartDirtyRect(state.simulationCart->cell, bounds).intersects(*clipPixels)) {
-            drawHandcar(painter, cellRect(state.simulationCart->cell, bounds), options.colors);
+            drawHandcar(painter, cellRect(state.simulationCart->cell, bounds), state.simulationCartDirection, options.colors);
         }
     }
 
@@ -243,7 +243,7 @@ void MapRenderer::drawGrid(QPainter& painter, const QRect& bounds, const MapRend
     }
 }
 
-void MapRenderer::drawLayer(QPainter& painter, const QRect& bounds, int layer, bool hidePlacedHandcar, bool markBuilt, const MapColors& colors, const QRect* clipPixels) const
+void MapRenderer::drawLayer(QPainter& painter, const QRect& bounds, int layer, bool hidePlacedHandcar, bool markBuilt, Direction handcarDirection, const MapColors& colors, const QRect* clipPixels) const
 {
     // Marked one by one, so that a missing handcar stands out on a rail in place.
     const auto markIfBuilt = [&](const Item& item) {
@@ -269,7 +269,7 @@ void MapRenderer::drawLayer(QPainter& painter, const QRect& bounds, int layer, b
     for (const Item& item : m_model->items()) {
         if (item.layer == layer && item.kind == ItemKind::Handcar && !hidePlacedHandcar
             && itemIntersectsClip(item, bounds, clipPixels)) {
-            drawHandcar(painter, cellRect(item.anchor, bounds), colors);
+            drawHandcar(painter, cellRect(item.anchor, bounds), handcarDirection, colors);
             markIfBuilt(item);
         }
     }
@@ -463,7 +463,7 @@ void MapRenderer::paintItemIcon(QPainter& painter, ItemKind kind, const QRectF& 
         painter.setBrush(Qt::NoBrush);
         painter.drawEllipse(center, 3, 3);
     } else if (kind == ItemKind::Handcar) {
-        renderer.drawHandcar(painter, cell, colors);
+        renderer.drawHandcar(painter, cell, std::nullopt, colors);
     } else if (kind == ItemKind::BigDrum) {
         renderer.drawBigDrum(painter, Item{0, kind, {}, 0, 0}, cell);
     } else {
@@ -580,7 +580,7 @@ void MapRenderer::drawPinwheel(QPainter& painter, const Item&, QRect rect) const
     painter.restore();
 }
 
-void MapRenderer::drawHandcar(QPainter& painter, QRect rect, const MapColors& colors) const
+void MapRenderer::drawHandcar(QPainter& painter, QRect rect, std::optional<Direction> direction, const MapColors& colors) const
 {
     rect.adjust(5, 8, -5, -7);
     painter.save();
@@ -592,6 +592,16 @@ void MapRenderer::drawHandcar(QPainter& painter, QRect rect, const MapColors& co
     painter.drawEllipse(QRect(rect.right() - 11, rect.bottom() - 7, 7, 7));
     painter.setPen(QPen(colors.cartOutline, 2));
     painter.drawLine(rect.center().x(), rect.top(), rect.center().x(), rect.top() + 8);
+    if (direction.has_value()) {
+        painter.translate(QRectF(rect).center() - QPointF(0, 1));
+        painter.rotate(directionToRotation(*direction) * 90.0);
+        QPolygonF arrow;
+        arrow << QPointF(0, -8) << QPointF(6, 0) << QPointF(2, 0) << QPointF(2, 7) << QPointF(-2, 7) << QPointF(-2, 0) << QPointF(-6, 0);
+        // The same on both themes: it is on the body of the cart, not on the map.
+        painter.setPen(QPen(QColor("#333333"), 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        painter.setBrush(QColor("#ffffff"));
+        painter.drawPolygon(arrow);
+    }
     painter.restore();
 }
 

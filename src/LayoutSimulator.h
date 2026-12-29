@@ -21,6 +21,15 @@ std::optional<LayerCell> nextRailCell(
     const std::optional<LayerCell>& previous,
     Direction initialDirection);
 
+// The way the cart faces: towards its next cell, so that it already points around
+// a curve, or straight ahead when the track ends. Without a next cell at the start,
+// it is the initial direction.
+Direction cartDirection(
+    const GridModel& model,
+    const LayerCell& current,
+    const std::optional<LayerCell>& previous,
+    Direction initialDirection);
+
 // Fires the lasers activated by the cart's cell, remembering which lasers are
 // already active (rising edge) and chaining through pinwheels. Every sound item
 // played is passed to the callback.
