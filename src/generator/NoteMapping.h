@@ -48,10 +48,44 @@ struct DroppedNote {
 };
 
 struct QuantizedSong {
-    QMap<int, QVector<StepNote>> steps;
+    QMap<int, QVector<StepNote>> steps; // step 0 is the first one with notes
+    int firstStep = 0; // position of step 0 on the SongGrid (silence cut from the start)
     int lastStep = 0;
     int totalNotes = 0;
     QVector<DroppedNote> dropped;
+};
+
+// Rhythmic grid over the selected sections, played one right after the other.
+// "Joined" times are positions in that sequence, at the tempo of the file.
+class SongGrid {
+public:
+    SongGrid() = default;
+    SongGrid(const MidiSong& song, const ImportProfile& profile);
+
+    int ticksPerStep() const;
+    double joinedDurationMs() const;
+    // Empty when the note is outside the selected sections.
+    std::optional<int> stepForNote(const MidiNote& note) const;
+    std::optional<double> joinedMsForNote(const MidiNote& note) const;
+
+    // Conversions between both timelines, following the tempo changes.
+    double stepAtJoinedMs(double joinedMs) const;
+    double joinedMsAtStep(double step) const;
+
+private:
+    struct Section {
+        TimeRangeMs range;
+        long startTick = 0;
+        int firstStep = 0;
+        double joinedStartMs = 0.0;
+    };
+    const Section* sectionForNote(const MidiNote& note) const;
+
+    MidiSong m_song;
+    int m_ticksPerStep = 1;
+    int m_totalSteps = 0;
+    double m_joinedMs = 0.0;
+    QVector<Section> m_sections; // in song order
 };
 
 int foldMidiToPlayableRange(int midi);

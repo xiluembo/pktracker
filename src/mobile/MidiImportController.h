@@ -9,6 +9,7 @@
 #include "generator/NoteMapping.h"
 #include "generator/TrackGenerator.h"
 #include "midi/MidiSong.h"
+#include "preview/SongPreview.h"
 
 #include <QtCore/QObject>
 #include <QtCore/QUrl>
@@ -38,6 +39,7 @@ class MidiImportController : public QObject {
     Q_PROPERTY(QString generationReport READ generationReport NOTIFY generationChanged)
     Q_PROPERTY(bool hasResult READ hasResult NOTIFY generationChanged)
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
+    Q_PROPERTY(SongPreview* preview READ preview CONSTANT)
 
 public:
     explicit MidiImportController(QObject* parent = nullptr);
@@ -75,6 +77,7 @@ public:
     QString generationReport() const;
     bool hasResult() const;
     bool busy() const;
+    SongPreview* preview();
 
     Q_INVOKABLE bool loadMidi(const QString& path);
     Q_INVOKABLE bool loadMidiUrl(const QUrl& url);
@@ -114,4 +117,5 @@ private:
     QString m_generationReport;
     QVariantList m_tracks;
     bool m_busy = false;
+    SongPreview m_preview;
 };

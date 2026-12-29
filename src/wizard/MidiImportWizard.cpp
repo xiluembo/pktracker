@@ -11,6 +11,7 @@
 #include "GridCanvas.h"
 #include "LayoutSerializer.h"
 #include "QuantizationPreviewWidget.h"
+#include "SongPreviewBar.h"
 #include "generator/NoteMapping.h"
 
 #include <QtCore/QCoreApplication>
@@ -35,7 +36,9 @@
 #include <QtWidgets/QScrollArea>
 #include <QtWidgets/QSlider>
 #include <QtWidgets/QSpinBox>
+#include <QtWidgets/QStyle>
 #include <QtWidgets/QTableWidget>
+#include <QtWidgets/QToolButton>
 #include <QtWidgets/QVBoxLayout>
 
 #include <algorithm>
@@ -84,6 +87,10 @@ MidiImportWizard::MidiImportWizard(QWidget* parent)
     setButtonText(QWizard::NextButton, tr("Next >"));
     setButtonText(QWizard::BackButton, tr("< Back"));
     setButtonText(QWizard::CancelButton, tr("Cancel"));
+
+    connect(this, &QWizard::currentIdChanged, this, [this]() {
+        preview.stop();
+    });
 }
 
 void MidiImportWizard::accept()
@@ -202,6 +209,8 @@ bool FilePage::validatePage()
         m_wizard->profile.maxNotesPerStep = std::min(m_wizard->profile.maxNotesPerStep, 4);
     }
 
+    m_wizard->preview.setSong(m_wizard->song, m_wizard->profile);
+
     int usableTracks = 0;
     for (const MidiTrackInfo& track : m_wizard->song.tracks) {
         if (track.noteCount > 0) {
@@ -228,17 +237,33 @@ TracksPage::TracksPage(MidiImportWizard* wizard)
     : m_wizard(wizard)
 {
     setTitle(tr("Tracks and instruments"));
-    setSubTitle(tr("Select the tracks and set the musical role and priority of each one. Lower priority numbers are dropped last when space runs out."));
+    setSubTitle(tr("Select the tracks and set the musical role and priority of each one. Lower priority numbers are dropped last when space runs out. Listen to them to find the melody."));
 
     auto* layout = new QVBoxLayout(this);
     m_table = new QTableWidget(this);
-    m_table->setColumnCount(8);
+    m_table->setColumnCount(9);
     m_table->setHorizontalHeaderLabels(
-        {tr("Use"), tr("Track"), tr("Name"), tr("Role"), tr("Priority"), tr("Notes"), tr("Range"), tr("Chords")});
+        {tr("Use"), tr("Track"), tr("Name"), tr("Role"), tr("Priority"), tr("Notes"), tr("Range"), tr("Chords"), tr("Listen")});
     m_table->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Stretch);
     m_table->verticalHeader()->setVisible(false);
     m_table->setSelectionMode(QAbstractItemView::NoSelection);
     layout->addWidget(m_table);
+
+    connect(&m_wizard->preview, &SongPreview::stateChanged, this, &TracksPage::updateListenButtons);
+}
+
+void TracksPage::updateListenButtons()
+{
+    for (int row = 0; row < m_table->rowCount(); ++row) {
+        auto* button = qobject_cast<QToolButton*>(m_table->cellWidget(row, 8));
+        if (!button) {
+            continue;
+        }
+        const bool playing = m_wizard->preview.playingTrack() == m_table->item(row, 1)->data(Qt::UserRole).toInt();
+        button->setIcon(style()->standardIcon(playing ? QStyle::SP_MediaStop : QStyle::SP_MediaPlay));
+        button->setToolTip(playing ? tr("Stop") : tr("Listen to this track alone"));
+        button->setAccessibleName(button->toolTip());
+    }
 }
 
 void TracksPage::initializePage()
@@ -313,7 +338,16 @@ void TracksPage::initializePage()
         auto* chordItem = new QTableWidgetItem(QString::number(track.maxChordSize));
         chordItem->setFlags(Qt::ItemIsEnabled);
         m_table->setItem(row, 7, chordItem);
+
+        auto* listenButton = new QToolButton(m_table);
+        listenButton->setAutoRaise(true);
+        connect(listenButton, &QToolButton::clicked, this, [this, trackIndex = track.index]() {
+            SongPreview& preview = m_wizard->preview;
+            preview.playingTrack() == trackIndex ? preview.stop() : preview.playTrack(trackIndex);
+        });
+        m_table->setCellWidget(row, 8, listenButton);
     }
+    updateListenButtons();
     m_table->resizeColumnsToContents();
     m_table->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Stretch);
 }
@@ -590,6 +624,8 @@ SettingsPage::SettingsPage(MidiImportWizard* wizard)
         tr("The laser's 3 levels are used first; pinwheels are only added once they run out. 0 forbids pinwheels."));
     layout->addRow(tr("Maximum pinwheel nesting:"), m_pinwheelDepthSpin);
 
+    layout->addRow(tr("Listen:"), new SongPreviewBar(&m_wizard->preview, this));
+
     connect(m_gridCombo, &QComboBox::currentIndexChanged, this, [this]() {
         const int divisor = m_gridCombo->currentData().toInt();
         const double gridBpm = suggestGridBpm(m_wizard->song);
@@ -617,6 +653,20 @@ SettingsPage::SettingsPage(MidiImportWizard* wizard)
     connect(m_squarenessSlider, &QSlider::valueChanged, this, [this](int value) {
         m_squarenessLabel->setText(value >= 66 ? tr("square") : value >= 33 ? tr("intermediate") : tr("flat"));
     });
+
+    // The settings that change the sound.
+    connect(m_gridCombo, &QComboBox::currentIndexChanged, this, &SettingsPage::updatePreview);
+    for (QSpinBox* spin : {m_msPerTileSpin, m_transposeSpin, m_maxNotesSpin}) {
+        connect(spin, &QSpinBox::valueChanged, this, &SettingsPage::updatePreview);
+    }
+    for (QCheckBox* check : {m_foldCheck, m_outerVoicesCheck, m_kickCheck, m_snareCheck}) {
+        connect(check, &QCheckBox::toggled, this, &SettingsPage::updatePreview);
+    }
+}
+
+void SettingsPage::updatePreview()
+{
+    m_wizard->preview.setProfile(currentProfile());
 }
 
 void SettingsPage::updateGeometryControls()
@@ -688,11 +738,12 @@ void SettingsPage::initializePage()
         }
         m_msPerTileSpin->setValue(profile.msPerTile);
     }
+    updatePreview();
 }
 
-bool SettingsPage::validatePage()
+ImportProfile SettingsPage::currentProfile() const
 {
-    ImportProfile& profile = m_wizard->profile;
+    ImportProfile profile = m_wizard->profile;
     profile.gridDivisor = m_gridCombo->currentData().toInt();
     profile.msPerTile = m_msPerTileSpin->value();
     profile.transpose = m_transposeSpin->value();
@@ -706,6 +757,12 @@ bool SettingsPage::validatePage()
     profile.zigzagAspect = m_aspectSpin->value();
     profile.zigzagRowGap = m_rowGapSpin->value();
     profile.maxPinwheelDepth = m_pinwheelDepthSpin->value();
+    return profile;
+}
+
+bool SettingsPage::validatePage()
+{
+    m_wizard->profile = currentProfile();
     m_wizard->hasQuantized = false;
     return true;
 }
@@ -730,6 +787,8 @@ QuantizationPreviewPage::QuantizationPreviewPage(MidiImportWizard* wizard)
     m_summaryLabel->setWordWrap(true);
     m_summaryLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
     layout->addWidget(m_summaryLabel);
+
+    layout->addWidget(new SongPreviewBar(&m_wizard->preview, this));
 
     m_heatmap = new QuantizationPreviewWidget(this);
     layout->addWidget(m_heatmap, 2);
