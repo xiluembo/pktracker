@@ -127,6 +127,9 @@ private slots:
     void rectangularGenerationLoops();
     void rectangularSquarenessChangesShape();
     void zigzagGenerationMatchesSimulation();
+    void zigzagPlacesAsManyNotesAsLinear_data();
+    void zigzagPlacesAsManyNotesAsLinear();
+    void zigzagPinwheelsOnlyFireTheirOwnStep();
     void percussionGeneration();
     void midiFileEndToEnd();
     void midiFormat0SeparatesPercussion();
@@ -1495,9 +1498,73 @@ void TestPktracks::zigzagGenerationMatchesSimulation()
     QVERIFY2(result.warnings.isEmpty(), qPrintable(result.warnings.join("; ")));
     QVERIFY(result.stats.rows >= 2);
     QVERIFY(result.stats.placedNotes > 0);
-    // Zigzag should place almost everything; a few drops are tolerated.
-    QVERIFY2(result.stats.placedNotes >= song.totalNotes * 9 / 10,
-        qPrintable(QString("placed %1 of %2").arg(result.stats.placedNotes).arg(song.totalNotes)));
+    QCOMPARE(result.stats.placedNotes, song.totalNotes);
+}
+
+void TestPktracks::zigzagPlacesAsManyNotesAsLinear_data()
+{
+    QTest::addColumn<int>("notesPerStep");
+    QTest::addColumn<int>("rowGap");
+
+    for (int notesPerStep : {1, 2}) {
+        for (int rowGap : {5, 7}) {
+            QTest::addRow("%d note(s), row gap %d", notesPerStep, rowGap) << notesPerStep << rowGap;
+        }
+    }
+}
+
+// Notes on every step, so that the corners and the connectors get some too.
+void TestPktracks::zigzagPlacesAsManyNotesAsLinear()
+{
+    QFETCH(int, notesPerStep);
+    QFETCH(int, rowGap);
+
+    QMap<int, QVector<int>> steps;
+    for (int s = 0; s <= 180; ++s) {
+        for (int i = 0; i < notesPerStep; ++i) {
+            steps[s].push_back(48 + ((s + 7 * i) % 26));
+        }
+    }
+    const QuantizedSong song = songFromSteps(steps);
+
+    ImportProfile profile;
+    const GenerationResult linear = generateTrack(song, profile);
+    QVERIFY2(linear.ok, qPrintable(linear.error));
+    QCOMPARE(linear.stats.placedNotes, song.totalNotes);
+
+    profile.geometry = TrackGeometry::Zigzag;
+    profile.zigzagRowGap = rowGap;
+    const GenerationResult zigzag = generateTrack(song, profile);
+    QVERIFY2(zigzag.ok, qPrintable(zigzag.error));
+    QVERIFY2(zigzag.warnings.isEmpty(), qPrintable(zigzag.warnings.join("; ")));
+    QVERIFY(zigzag.stats.rows >= 3);
+    QCOMPARE(zigzag.stats.placedNotes, linear.stats.placedNotes);
+    QVERIFY(zigzag.dropped.isEmpty());
+}
+
+// Around a corner, the beam of one step's laser can reach the pinwheel of another.
+void TestPktracks::zigzagPinwheelsOnlyFireTheirOwnStep()
+{
+    for (int lastStep = 120; lastStep <= 180; lastStep += 3) {
+        QMap<int, QVector<int>> steps;
+        for (int s = 0; s <= lastStep; s += 3) {
+            for (int i = 0; i < 8; ++i) {
+                steps[s].push_back(48 + ((s + 3 * i) % 26));
+            }
+        }
+        const QuantizedSong song = songFromSteps(steps);
+
+        ImportProfile profile;
+        profile.geometry = TrackGeometry::Zigzag;
+        profile.maxPinwheelDepth = 2;
+
+        const GenerationResult result = generateTrack(song, profile);
+        QVERIFY2(result.ok, qPrintable(result.error));
+        QVERIFY(result.stats.pinwheels > 0);
+        QVERIFY2(result.warnings.isEmpty(),
+            qPrintable(QString("last step %1: %2").arg(lastStep).arg(result.warnings.join("; "))));
+        QCOMPARE(result.stats.placedNotes + result.dropped.size(), song.totalNotes);
+    }
 }
 
 void TestPktracks::percussionGeneration()
