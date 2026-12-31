@@ -704,6 +704,22 @@ Marcadores: %10</translation>
         <translation>Mostrar contagem de disparos</translation>
     </message>
     <message>
+        <source>Zoom In</source>
+        <translation>Ampliar</translation>
+    </message>
+    <message>
+        <source>Zoom Out</source>
+        <translation>Reduzir</translation>
+    </message>
+    <message>
+        <source>Actual Size</source>
+        <translation>Tamanho real</translation>
+    </message>
+    <message>
+        <source>Fit Track to Window</source>
+        <translation>Ajustar pista à janela</translation>
+    </message>
+    <message>
         <source>Help</source>
         <translation>Ajuda</translation>
     </message>

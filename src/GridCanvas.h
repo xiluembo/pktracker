@@ -8,6 +8,7 @@
 
 #include <QtCore/QPoint>
 #include <QtCore/QRect>
+#include <QtCore/QRectF>
 #include <QtCore/QSize>
 #include <QtCore/QVector>
 #include <QtCore/Qt>
@@ -37,8 +38,13 @@ public:
     // Build mode, when set: a click or an area marks items instead of editing.
     void setBuildProgress(const std::optional<BuildProgress>& progress);
     const std::optional<BuildProgress>& buildProgress() const;
-    // Top left corner of a cell, in pixels of the canvas.
-    QPoint cellPosition(const QPoint& cell) const;
+    // Kept within kMinZoom and kMaxZoom. Exported images do not depend on it.
+    void setZoom(qreal zoom);
+    qreal zoom() const;
+    // Side of a cell, in pixels of the canvas.
+    qreal cellSize() const;
+    // Where a cell is, in pixels of the canvas.
+    QRectF cellRect(const QPoint& cell) const;
     void refreshGeometry();
     // Drops the item being dragged, if any, where it is now.
     void endDrag();
@@ -61,12 +67,16 @@ protected:
 
 private:
     MapRenderState renderState() const;
+    QPoint cellAt(const QPointF& position) const;
+    // From pixels of the unscaled map to those of the canvas, rounded outwards.
+    QRect scaled(const QRect& mapPixels) const;
 
     GridModel* m_model = nullptr;
     MapRenderer m_renderer;
     MapRenderState m_state;
     std::optional<ItemKind> m_placementTool;
     int m_currentLayer = 0;
+    qreal m_zoom = 1.0;
     int m_dragItemId = 0;
     QPoint m_dragLastCell;
     QPoint m_dragAnchorOffset;
