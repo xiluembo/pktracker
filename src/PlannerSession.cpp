@@ -82,7 +82,9 @@ MapRenderState PlannerSession::renderState() const
 {
     MapRenderState state = m_renderState;
     state.selectedItemIds = m_selectedItemIds;
+    state.initialDirection = m_initialDirection;
     state.simulationCart = m_simulationCart;
+    state.simulationCartDirection = simulationCartDirection();
     state.mapNorth = m_mapNorth;
     return state;
 }
@@ -538,6 +540,14 @@ std::optional<LayerCell> PlannerSession::simulationCart() const
     return m_simulationCart;
 }
 
+Direction PlannerSession::simulationCartDirection() const
+{
+    if (!m_simulationCart.has_value()) {
+        return m_initialDirection;
+    }
+    return LayoutSimulation::cartDirection(m_model, *m_simulationCart, m_previousCartCell, m_initialDirection);
+}
+
 void PlannerSession::setStatus(const QString& message)
 {
     if (m_statusMessage == message) {
@@ -846,6 +856,14 @@ void PlannerSession::rotateSelected()
     }
     if (m_selectedItemIds.size() > 1) {
         setStatus(tr("Rotate supports one selected item at a time."));
+        return;
+    }
+    const Item* item = m_model.findItem(m_selectedItemId);
+    if (item && item->kind == ItemKind::Handcar) {
+        const Direction direction = directionFromRotation(initialDirection() + 1);
+        // First, as the change may tell that no track leads there.
+        setStatus(tr("Initial direction set to %1.").arg(directionDisplayName(direction)));
+        setInitialDirection(directionToRotation(direction));
         return;
     }
     QString reason;

@@ -57,6 +57,8 @@ Page {
         }
     }
 
+    Component.onDestruction: midiImport.preview.stop()
+
     background: Rectangle { color: Theme.background }
 
     header: ToolBar {
@@ -108,6 +110,7 @@ Page {
         id: pager
         anchors.fill: parent
         currentIndex: 0
+        onCurrentIndexChanged: midiImport.preview.stop()
 
         // Step 0: file
         FormPage {
@@ -151,7 +154,7 @@ Page {
         // Step 1: tracks
         FormPage {
             Label {
-                text: qsTr("Choose which tracks to use and the part each one plays.")
+                text: qsTr("Choose which tracks to use and the part each one plays. Listen to them to find the melody.")
                 color: Theme.textMuted
                 font.pixelSize: Theme.bodySize
                 wrapMode: Text.WordWrap
@@ -169,6 +172,14 @@ Page {
                     SettingRow {
                         label: trackCard.track.name ?? ""
                         description: [trackCard.track.instrument, qsTr("%1 notes").arg(trackCard.track.notes)].filter(Boolean).join(" · ")
+                        IconButton {
+                            objectName: "trackPreviewButton"
+                            readonly property bool playing: midiImport.preview.playingTrack === trackCard.track.index
+                            text: playing ? qsTr("Stop") : qsTr("Listen")
+                            glyph: playing ? "stop" : "play"
+                            foreground: Theme.primary
+                            onClicked: playing ? midiImport.preview.stop() : midiImport.preview.playTrack(trackCard.track.index)
+                        }
                         Switch {
                             checked: trackCard.track.enabled ?? false
                             onToggled: midiImport.setTrackEnabled(trackCard.track.index, checked)
@@ -385,6 +396,16 @@ Page {
                 implicitHeight: 1
                 color: Theme.outline
                 Layout.fillWidth: true
+            }
+            // Always at hand, to hear the effect of each setting.
+            PreviewBar {
+                visible: pager.currentIndex === 2
+                preview: midiImport.preview
+                Layout.fillWidth: true
+                Layout.maximumWidth: Theme.maxContentWidth
+                Layout.alignment: Qt.AlignHCenter
+                Layout.margins: Theme.gap
+                Layout.bottomMargin: 0
             }
             RowLayout {
                 spacing: Theme.gap

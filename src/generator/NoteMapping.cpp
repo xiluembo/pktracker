@@ -327,6 +327,109 @@ std::optional<QPair<ItemKind, int>> matForMidi(int midi)
     return *it;
 }
 
+// Musical grid in ticks (like reduce_tico): msPerTile only affects playback.
+SongGrid::SongGrid(const MidiSong& song, const ImportProfile& profile)
+    : m_song(song)
+    , m_ticksPerStep(std::max(1, std::max(1, song.ppq) / std::max(1, profile.gridDivisor)))
+{
+    QVector<TimeRangeMs> ranges = profile.ranges;
+    if (ranges.isEmpty()) {
+        ranges.push_back({0.0, song.totalMs});
+    }
+    std::sort(ranges.begin(), ranges.end(), [](const TimeRangeMs& a, const TimeRangeMs& b) {
+        return a.startMs < b.startMs;
+    });
+    for (const TimeRangeMs& range : ranges) {
+        Section section;
+        section.range = range;
+        section.startTick = msToTick(song, range.startMs);
+        section.firstStep = m_totalSteps;
+        section.joinedStartMs = m_joinedMs;
+        m_sections.push_back(section);
+
+        const long endTick = std::max(section.startTick + 1, msToTick(song, range.endMs));
+        m_totalSteps += std::max(1,
+            static_cast<int>(std::llround(static_cast<double>(endTick - section.startTick) / m_ticksPerStep)));
+        m_joinedMs += range.endMs - range.startMs;
+    }
+}
+
+int SongGrid::ticksPerStep() const
+{
+    return m_ticksPerStep;
+}
+
+const SongGrid::Section* SongGrid::sectionForNote(const MidiNote& note) const
+{
+    for (const Section& section : m_sections) {
+        // Half-open [start, end): the note on the end boundary belongs to
+        // what follows. The tolerance absorbs rounding of the boundaries.
+        const bool toSongEnd = section.range.endMs >= m_song.totalMs - kRangeToleranceMs;
+        if (note.startMs >= section.range.startMs - kRangeToleranceMs
+            && (toSongEnd || note.startMs < section.range.endMs - kRangeToleranceMs)) {
+            return &section;
+        }
+    }
+    return nullptr;
+}
+
+std::optional<int> SongGrid::stepForNote(const MidiNote& note) const
+{
+    const Section* section = sectionForNote(note);
+    if (!section) {
+        return std::nullopt;
+    }
+    return section->firstStep
+        + static_cast<int>(std::llround(static_cast<double>(note.tick - section->startTick) / m_ticksPerStep));
+}
+
+std::optional<double> SongGrid::joinedMsForNote(const MidiNote& note) const
+{
+    const Section* section = sectionForNote(note);
+    if (!section) {
+        return std::nullopt;
+    }
+    return section->joinedStartMs + std::max(0.0, note.startMs - section->range.startMs);
+}
+
+double SongGrid::joinedDurationMs() const
+{
+    return m_joinedMs;
+}
+
+double SongGrid::stepAtJoinedMs(double joinedMs) const
+{
+    if (m_sections.isEmpty()) {
+        return 0.0;
+    }
+    const Section* section = &m_sections.first();
+    for (const Section& candidate : m_sections) {
+        if (candidate.joinedStartMs <= joinedMs) {
+            section = &candidate;
+        }
+    }
+    const long tick = msToTick(m_song, section->range.startMs + joinedMs - section->joinedStartMs);
+    return section->firstStep + static_cast<double>(tick - section->startTick) / m_ticksPerStep;
+}
+
+double SongGrid::joinedMsAtStep(double step) const
+{
+    if (m_sections.isEmpty()) {
+        return 0.0;
+    }
+    const Section* section = &m_sections.first();
+    for (const Section& candidate : m_sections) {
+        if (candidate.firstStep <= step) {
+            section = &candidate;
+        }
+    }
+    const long tick = section->startTick
+        + static_cast<long>(std::llround((step - section->firstStep) * m_ticksPerStep));
+    const double inSection = tickToMs(m_song, tick) - section->range.startMs;
+    return section->joinedStartMs
+        + std::clamp(inSection, 0.0, std::max(0.0, section->range.endMs - section->range.startMs));
+}
+
 QuantizedSong quantizeSong(const MidiSong& song, const ImportProfile& profile)
 {
     QuantizedSong result;
@@ -336,44 +439,8 @@ QuantizedSong quantizeSong(const MidiSong& song, const ImportProfile& profile)
         settingsByTrack.insert(settings.trackIndex, settings);
     }
 
-    // Musical grid in ticks (like reduce_tico): msPerTile only affects playback.
-    const int ppq = std::max(1, song.ppq);
-    const int ticksPerStep = std::max(1, ppq / std::max(1, profile.gridDivisor));
-
-    // Selected ranges, concatenated in sequence.
-    QVector<TimeRangeMs> ranges = profile.ranges;
-    if (ranges.isEmpty()) {
-        ranges.push_back({0.0, song.totalMs});
-    }
-    std::sort(ranges.begin(), ranges.end(), [](const TimeRangeMs& a, const TimeRangeMs& b) {
-        return a.startMs < b.startMs;
-    });
-    QVector<long> rangeStartTicks;
-    QVector<int> rangeStepOffsets;
-    int accumulated = 0;
-    for (const TimeRangeMs& range : ranges) {
-        const long startTick = msToTick(song, range.startMs);
-        const long endTick = std::max(startTick + 1, msToTick(song, range.endMs));
-        rangeStartTicks.push_back(startTick);
-        rangeStepOffsets.push_back(accumulated);
-        accumulated += std::max(
-            1, static_cast<int>(std::llround(static_cast<double>(endTick - startTick) / ticksPerStep)));
-    }
-
-    auto stepForNote = [&](const MidiNote& note) -> std::optional<int> {
-        for (int i = 0; i < ranges.size(); ++i) {
-            // Half-open [start, end): the note on the end boundary belongs to
-            // what follows. The tolerance absorbs rounding of the boundaries.
-            const bool toSongEnd = ranges[i].endMs >= song.totalMs - kRangeToleranceMs;
-            if (note.startMs >= ranges[i].startMs - kRangeToleranceMs
-                && (toSongEnd || note.startMs < ranges[i].endMs - kRangeToleranceMs)) {
-                const long rel = note.tick - rangeStartTicks[i];
-                return rangeStepOffsets[i]
-                    + static_cast<int>(std::llround(static_cast<double>(rel) / ticksPerStep));
-            }
-        }
-        return std::nullopt;
-    };
+    const SongGrid grid(song, profile);
+    const int ticksPerStep = grid.ticksPerStep();
 
     // best priority per (step, midi) for melodic deduplication
     QMap<int, QMap<int, StepNote>> melodicBest;
@@ -396,7 +463,7 @@ QuantizedSong quantizeSong(const MidiSong& song, const ImportProfile& profile)
         if (it == settingsByTrack.constEnd() || !it->enabled) {
             continue;
         }
-        const auto step = stepForNote(note);
+        const auto step = grid.stepForNote(note);
         if (!step.has_value()) {
             continue;
         }
@@ -744,6 +811,7 @@ QuantizedSong quantizeSong(const MidiSong& song, const ImportProfile& profile)
     if (minStep < 0) {
         return result;
     }
+    result.firstStep = minStep;
 
     QVector<int> allSteps;
     for (auto it = melodicBest.constBegin(); it != melodicBest.constEnd(); ++it) {

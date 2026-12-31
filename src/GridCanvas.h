@@ -30,7 +30,8 @@ public:
     void setSelectedItems(const QVector<int>& ids);
     void setPlacementTool(std::optional<ItemKind> kind);
     void setCurrentLayer(int layer);
-    void setSimulationCart(std::optional<LayerCell> cell);
+    void setInitialDirection(Direction direction);
+    void setSimulationCart(std::optional<LayerCell> cell, Direction direction);
     void setTriggerCountOverlayVisible(bool visible);
     void setHeadOnLaserIds(const QVector<int>& ids);
     void setMapNorth(Direction mapNorth);

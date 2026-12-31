@@ -521,9 +521,10 @@ void MainWindow::wireSession()
     });
     connect(&m_session, &PlannerSession::modelChanged, this, [this]() {
         m_canvas->setSelectedItems(m_session.selectedItemIds());
-        m_canvas->setSimulationCart(m_session.simulationCart());
+        m_canvas->setSimulationCart(m_session.simulationCart(), m_session.simulationCartDirection());
         m_canvas->setHeadOnLaserIds(m_session.renderState().headOnLaserIds);
         m_canvas->setMapNorth(m_session.mapNorthEnum());
+        m_canvas->setInitialDirection(m_session.initialDirectionEnum());
         m_canvas->setTriggerCountOverlayVisible(m_session.triggerOverlayVisible());
         m_canvas->update();
         updatePaletteCounts();
@@ -556,7 +557,7 @@ void MainWindow::wireSession()
         m_playAction->setEnabled(m_session.canPlay() || m_session.isPaused());
         m_pauseAction->setEnabled(m_session.isPlaying());
         m_stopAction->setEnabled(m_session.isPlaying() || m_session.isPaused() || m_session.simulationCart().has_value());
-        m_canvas->setSimulationCart(m_session.simulationCart());
+        m_canvas->setSimulationCart(m_session.simulationCart(), m_session.simulationCartDirection());
     });
     connect(&m_session, &PlannerSession::playAvailabilityChanged, this, [this]() {
         m_playAction->setEnabled(m_session.canPlay() || m_session.isPaused());
@@ -567,7 +568,7 @@ void MainWindow::wireSession()
     connect(&m_session, &PlannerSession::cartMoved, this, [this](int, int, int) {
         // Playback emits cartMoved (not modelChanged) on every tile: update the canvas here.
         m_canvas->setCurrentLayer(m_session.currentLayer());
-        m_canvas->setSimulationCart(m_session.simulationCart());
+        m_canvas->setSimulationCart(m_session.simulationCart(), m_session.simulationCartDirection());
         scrollToCartIfOffscreen();
     });
     connect(&m_session, &PlannerSession::playBlocked, this, [this](const QString& message) {

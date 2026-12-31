@@ -54,7 +54,9 @@ struct MapRenderOptions {
 
 struct MapRenderState {
     QVector<int> selectedItemIds;
+    Direction initialDirection = Direction::North; // where the placed handcar points
     std::optional<LayerCell> simulationCart;
+    Direction simulationCartDirection = Direction::North;
     bool showTriggerCountOverlay = false;
     QVector<int> headOnLaserIds;
     Direction mapNorth = Direction::North;
@@ -106,7 +108,7 @@ private:
 
     // With `guidesFrom`, every fifth line counted from that cell stands out.
     void drawGrid(QPainter& painter, const QRect& bounds, const MapRenderOptions& options, const QRect* clipPixels, std::optional<QPoint> guidesFrom) const;
-    void drawLayer(QPainter& painter, const QRect& bounds, int layer, bool hidePlacedHandcar, bool markBuilt, const MapColors& colors, const QRect* clipPixels) const;
+    void drawLayer(QPainter& painter, const QRect& bounds, int layer, bool hidePlacedHandcar, bool markBuilt, Direction handcarDirection, const MapColors& colors, const QRect* clipPixels) const;
     void drawBuiltMark(QPainter& painter, const Item& item, const QRect& bounds, const MapColors& colors) const;
     void drawRail(QPainter& painter, const Item& item, const QRect& bounds, const MapColors& colors) const;
     void drawItem(QPainter& painter, const Item& item, const QRect& bounds) const;
@@ -115,7 +117,8 @@ private:
     void drawBigDrum(QPainter& painter, const Item& item, QRect rect) const;
     void drawLaser(QPainter& painter, const Item& item, QRect rect) const;
     void drawPinwheel(QPainter& painter, const Item& item, QRect rect) const;
-    void drawHandcar(QPainter& painter, QRect rect, const MapColors& colors) const;
+    // Without a direction, it has no arrow.
+    void drawHandcar(QPainter& painter, QRect rect, std::optional<Direction> direction, const MapColors& colors) const;
     void drawWarnings(QPainter& painter, const QRect& bounds, int layer, const QSize& canvasSize, const MapRenderState& state, bool showPanel) const;
     void drawSelection(QPainter& painter, const QRect& bounds, int layer, const MapRenderState& state, const QColor& color) const;
     void drawSelectionRectangle(QPainter& painter, const QRect& bounds, const MapRenderState& state, const QColor& color) const;

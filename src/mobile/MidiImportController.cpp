@@ -42,6 +42,9 @@ MidiImportController::MidiImportController(QObject* parent)
 {
     // Every setter that changes the profile emits profileChanged.
     connect(this, &MidiImportController::profileChanged, this, &MidiImportController::invalidateResults);
+    connect(this, &MidiImportController::profileChanged, this, [this]() {
+        m_preview.setProfile(m_profile);
+    });
 }
 
 bool MidiImportController::hasSong() const
@@ -286,6 +289,11 @@ bool MidiImportController::busy() const
     return m_busy;
 }
 
+SongPreview* MidiImportController::preview()
+{
+    return &m_preview;
+}
+
 void MidiImportController::setBusy(bool busy)
 {
     if (m_busy == busy) {
@@ -358,7 +366,9 @@ bool MidiImportController::loadMidi(const QString& path)
         return false;
     }
     m_song = std::move(song);
+    m_preview.stop();
     suggestDefaults();
+    m_preview.setSong(m_song, m_profile);
     rebuildTrackList();
     m_hasQuantized = false;
     m_result = {};

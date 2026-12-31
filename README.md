@@ -105,7 +105,8 @@ These steps use the desktop interface.
 3. Choose **Laser sensor** and click a cell right next to a rail. Press <kbd>R</kbd> until its arrow
    points at the rail.
 4. Choose a **Music mat** and click the cell behind the laser. Press <kbd>R</kbd> to change its note.
-5. Set **Initial direction** to the side the handcar should leave to, and press **Play**.
+5. The arrow on the handcar shows the side it will leave to. Select the handcar and press <kbd>R</kbd> to
+   turn it, or set **Initial direction**, and press **Play**.
 
 If the track cannot be played yet, Railtune tells you what is missing.
 
@@ -165,7 +166,7 @@ result replaces the current map, but only when you apply it. The steps are:
 | Maximum notes per step | Drops the notes beyond this limit. |
 | Percussion | Turns the kick into a Big drum and the snare into a Boo-in-the-box. |
 | Geometry | A straight line, a rectangular loop or a zigzag. |
-| Pinwheel nesting | How far pinwheels can be chained when a laser runs out of room. 0 forbids them. |
+| Pinwheel nesting | How far pinwheels can be chained when the lasers on both sides of the track run out of room. 0 forbids them. |
 
 If too many notes are dropped, try fewer tracks, **Melody and bass only**, or more pinwheel nesting.
 
@@ -209,7 +210,7 @@ and [Game8](https://game8.co/games/Pokemon-Pokopia/archives/582475), so check in
 
 The marks and the inventory are saved in the layout file: **save it before you close Railtune**, and open it again to go on
 where you stopped. Moving or rotating an item in the editor takes its mark away, as it has to be placed
-again.
+again. Turning the handcar only changes the initial direction and keeps the mark.
 
 ## Controls
 
@@ -225,7 +226,7 @@ Choose **Select / Preview** in the palette to select and move items instead of p
 | Add or remove an item from the selection | <kbd>Ctrl</kbd> + click |
 | Select up to a cell | <kbd>Shift</kbd> + click |
 | Move the selection | Drag an item |
-| Rotate | <kbd>R</kbd> |
+| Rotate an item, or the initial direction of the handcar | <kbd>R</kbd> |
 | Delete | <kbd>Delete</kbd> |
 | Cut, copy, paste | <kbd>Ctrl</kbd> + <kbd>X</kbd>, <kbd>C</kbd>, <kbd>V</kbd> |
 | Undo, redo | <kbd>Ctrl</kbd> + <kbd>Z</kbd>, and the system's redo shortcut |
@@ -257,7 +258,8 @@ with **Select / Preview** first.
 | Select an area | Touch and hold, then drag; or use **Area** |
 | Mark items in build mode | Tap, or select an area |
 
-Speed, initial direction, map north and trigger counts are in **Settings**.
+Speed, initial direction, map north and trigger counts are in **Settings**. Rotating the handcar also changes
+the initial direction.
 
 ## Layout files
 
