@@ -59,6 +59,6 @@ struct ImportProfile {
     int zigzagRowGap = 7;
 
     // Maximum pinwheel chaining depth per side.
-    // 0 forbids pinwheels; the 3 laser levels are always preferred first.
+    // 0 forbids pinwheels; free cells around the lasers are always preferred first.
     int maxPinwheelDepth = 1;
 };

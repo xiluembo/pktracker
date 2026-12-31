@@ -125,6 +125,9 @@ private slots:
     void linearGenerationMatchesSimulation();
     void linearPolyphonyUsesPinwheelChain();
     void pinwheelDepthZeroDropsInsteadOfChaining();
+    void pinwheelsWaitForFreeCells_data();
+    void pinwheelsWaitForFreeCells();
+    void percussionSpreadsBeforeUsingPinwheels();
     void rectangularGenerationLoops();
     void rectangularSquarenessChangesShape();
     void zigzagGenerationMatchesSimulation();
@@ -1386,40 +1389,116 @@ void TestPktracks::linearGenerationMatchesSimulation()
 
 void TestPktracks::linearPolyphonyUsesPinwheelChain()
 {
-    // 7 notes in a single step: 4 on one side (3 slots + chain) and 3 on the other.
+    // One note more than the 7 free cells around each of the two lasers.
     QMap<int, QVector<int>> steps;
-    steps[0] = {48, 50, 52, 53, 55, 57, 59};
+    for (int midi = 48; midi < 48 + 15; ++midi) {
+        steps[0].push_back(midi);
+    }
     const QuantizedSong song = songFromSteps(steps);
 
     ImportProfile profile;
     profile.geometry = TrackGeometry::Linear;
-    profile.maxNotesPerStep = 12;
+    profile.maxNotesPerStep = 15;
     profile.maxPinwheelDepth = 1;
 
     const GenerationResult result = generateTrack(song, profile);
     QVERIFY2(result.ok, qPrintable(result.error));
     QVERIFY2(result.warnings.isEmpty(), qPrintable(result.warnings.join("; ")));
-    QCOMPARE(result.stats.placedNotes, 7);
-    QVERIFY(result.stats.pinwheels >= 1);
+    QCOMPARE(result.stats.placedNotes, 15);
+    QCOMPARE(result.stats.pinwheels, 1);
 }
 
 void TestPktracks::pinwheelDepthZeroDropsInsteadOfChaining()
 {
     QMap<int, QVector<int>> steps;
-    steps[0] = {48, 50, 52, 53, 55, 57, 59, 60};
+    for (int midi = 48; midi < 48 + 16; ++midi) {
+        steps[0].push_back(midi);
+    }
     const QuantizedSong song = songFromSteps(steps);
 
     ImportProfile profile;
     profile.geometry = TrackGeometry::Linear;
-    profile.maxNotesPerStep = 12;
+    profile.maxNotesPerStep = 16;
     profile.maxPinwheelDepth = 0;
 
     const GenerationResult result = generateTrack(song, profile);
     QVERIFY2(result.ok, qPrintable(result.error));
     QCOMPARE(result.stats.pinwheels, 0);
-    // Each side holds 3 notes (behind L0, behind L1, anchor L1) without a chain.
-    QCOMPARE(result.stats.placedNotes, 6);
+    // Without a chain, each side holds 7 notes: two levels behind the laser and on
+    // both sides of it, and one on top of it.
+    QCOMPARE(result.stats.placedNotes, 14);
     QCOMPARE(result.dropped.size(), 2);
+}
+
+void TestPktracks::pinwheelsWaitForFreeCells_data()
+{
+    QTest::addColumn<int>("geometry");
+    QTest::addColumn<QVector<int>>("notesPerStep"); // repeated along the song
+
+    const int linear = static_cast<int>(TrackGeometry::Linear);
+    const int rectangular = static_cast<int>(TrackGeometry::Rectangular);
+    QTest::newRow("cells beside the laser") << linear << QVector<int>{10, 0, 0, 0};
+    QTest::newRow("cell above the laser, notes across the track") << linear << QVector<int>{5, 1};
+    QTest::newRow("neighbors moved to one side") << linear << QVector<int>{5, 2};
+    QTest::newRow("inner side of the circuit") << rectangular << QVector<int>{4, 0};
+    QTest::newRow("inner side of the circuit, notes on every step") << rectangular << QVector<int>{3, 1};
+}
+
+void TestPktracks::pinwheelsWaitForFreeCells()
+{
+    QFETCH(int, geometry);
+    QFETCH(QVector<int>, notesPerStep);
+
+    // Starts and ends with empty steps, for the corners of the rectangle.
+    QMap<int, QVector<int>> steps;
+    for (int s = 2; s < 22; ++s) {
+        for (int i = 0; i < notesPerStep[s % notesPerStep.size()]; ++i) {
+            steps[s].push_back(48 + (s + 2 * i) % 26);
+        }
+    }
+    QuantizedSong song = songFromSteps(steps);
+    song.lastStep = 59;
+
+    ImportProfile profile;
+    profile.geometry = static_cast<TrackGeometry>(geometry);
+    profile.rectSquareness = 0.0;
+    profile.maxNotesPerStep = 12;
+    profile.maxPinwheelDepth = 2;
+
+    const GenerationResult result = generateTrack(song, profile);
+    QVERIFY2(result.ok, qPrintable(result.error));
+    QVERIFY2(result.warnings.isEmpty(), qPrintable(result.warnings.join("; ")));
+    QCOMPARE(result.stats.placedNotes, song.totalNotes);
+    QCOMPARE(result.stats.pinwheels, 0);
+}
+
+// Two percussion items don't fit behind the same laser, but one on each side does.
+void TestPktracks::percussionSpreadsBeforeUsingPinwheels()
+{
+    QuantizedSong song;
+    for (int s = 0; s <= 16; ++s) {
+        StepNote kick;
+        kick.midi = 36;
+        kick.kind = ItemKind::BigDrum;
+        kick.percussion = true;
+        StepNote snare;
+        snare.midi = 38;
+        snare.kind = ItemKind::BooBox;
+        snare.percussion = true;
+        if (s % 2 == 0) {
+            song.steps.insert(s, {kick, snare, melodicNote(60), melodicNote(64)});
+        } else {
+            song.steps.insert(s, {melodicNote(60), melodicNote(64), kick, snare});
+        }
+        song.lastStep = s;
+        song.totalNotes += 4;
+    }
+
+    const GenerationResult result = generateTrack(song, ImportProfile());
+    QVERIFY2(result.ok, qPrintable(result.error));
+    QVERIFY2(result.warnings.isEmpty(), qPrintable(result.warnings.join("; ")));
+    QCOMPARE(result.stats.placedNotes, song.totalNotes);
+    QCOMPARE(result.stats.pinwheels, 0);
 }
 
 void TestPktracks::rectangularGenerationLoops()

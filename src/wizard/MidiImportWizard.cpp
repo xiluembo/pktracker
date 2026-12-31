@@ -621,7 +621,7 @@ SettingsPage::SettingsPage(MidiImportWizard* wizard)
     m_pinwheelDepthSpin->setRange(0, 4);
     m_pinwheelDepthSpin->setValue(1);
     m_pinwheelDepthSpin->setToolTip(
-        tr("The laser's 3 levels are used first; pinwheels are only added once they run out. 0 forbids pinwheels."));
+        tr("The free spots around the lasers, on both sides of the track, are used first; pinwheels are only added once they run out. 0 forbids pinwheels."));
     layout->addRow(tr("Maximum pinwheel nesting:"), m_pinwheelDepthSpin);
 
     layout->addRow(tr("Listen:"), new SongPreviewBar(&m_wizard->preview, this));
