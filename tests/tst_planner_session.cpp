@@ -1,6 +1,7 @@
 // Copyright (C) 2026 Push X! <pushx.br@gmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "LayoutSimulator.h"
 #include "PlannerSession.h"
 
 #include <QtCore/QTemporaryDir>
@@ -60,6 +61,8 @@ private slots:
     void placingItemsTakesThemFromTheInventory();
     void inventoryIsPartOfTheLayout();
     void nextMissingItemIsSelectedAndRevealed();
+    void rotatingTheHandcarChangesTheInitialDirection();
+    void cartDirectionFollowsTheTrack();
 };
 
 void TestPlannerSession::playbackSignalsExposeTheNewState()
@@ -535,6 +538,77 @@ void TestPlannerSession::undoIsBlockedWhilePlayingAndStopsAPausedCart()
     QVERIFY(snapshot(session) != edited);
     QVERIFY(!session.isPaused());
     QVERIFY(!session.simulationCart().has_value());
+}
+
+void TestPlannerSession::rotatingTheHandcarChangesTheInitialDirection()
+{
+    PlannerSession session;
+    buildLine(session, 5);
+    session.model().setDirty(false);
+    const int cartId = session.model().items().last().id;
+    session.model().setBuilt({cartId}, true);
+    session.setSelectedItem(cartId);
+    QCOMPARE(session.renderState().initialDirection, Direction::East);
+
+    QSignalSpy changed(&session, &PlannerSession::initialDirectionChanged);
+    for (Direction expected : {Direction::South, Direction::West, Direction::North, Direction::East}) {
+        session.rotateSelected();
+        QCOMPARE(session.initialDirectionEnum(), expected);
+        QCOMPARE(session.renderState().initialDirection, expected);
+        // Only the rail to the east can be reached.
+        QCOMPARE(session.canPlay(), expected == Direction::East);
+    }
+    QCOMPARE(changed.count(), 4);
+    QVERIFY(session.isDirty());
+    // A setting, like when it is chosen from the list.
+    QVERIFY(!session.canUndo());
+    QVERIFY(session.model().findItem(cartId)->built);
+
+    session.play();
+    session.rotateSelected();
+    QCOMPARE(session.initialDirectionEnum(), Direction::East);
+    session.stop();
+    session.setBuildMode(true);
+    session.setSelectedItem(cartId);
+    session.rotateSelected();
+    QCOMPARE(session.initialDirectionEnum(), Direction::East);
+}
+
+void TestPlannerSession::cartDirectionFollowsTheTrack()
+{
+    // East, then south, up to a dead end.
+    PlannerSession session;
+    buildLine(session, 3);
+    QVERIFY(session.model().addItem(ItemKind::Rail, QPoint(2, 1), 0, 0));
+    QVERIFY(session.model().addItem(ItemKind::Rail, QPoint(2, 2), 0, 0));
+    session.setMsPerTile(20);
+
+    QHash<QPoint, Direction> seen;
+    connect(&session, &PlannerSession::cartMoved, this, [&](int x, int y, int) {
+        seen.insert(QPoint(x, y), session.renderState().simulationCartDirection);
+    });
+    session.play();
+    QCOMPARE(session.simulationCartDirection(), Direction::East);
+    QTRY_VERIFY(!session.isPlaying());
+    // A slow machine can skip tiles, so only what was seen is checked.
+    const QHash<QPoint, Direction> expected = {
+        {QPoint(1, 0), Direction::East},
+        {QPoint(2, 0), Direction::South}, // already points around the curve
+        {QPoint(2, 1), Direction::South},
+        {QPoint(2, 2), Direction::South}, // nowhere to go: keeps the last one
+    };
+    QVERIFY(!seen.isEmpty());
+    for (auto it = seen.cbegin(); it != seen.cend(); ++it) {
+        QVERIFY(expected.contains(it.key()));
+        QCOMPARE(it.value(), expected.value(it.key()));
+    }
+    QCOMPARE(session.simulationCartDirection(), Direction::East); // back at the start
+
+    for (auto it = expected.cbegin(); it != expected.cend(); ++it) {
+        const QPoint cell = it.key();
+        const QPoint from = cell.y() == 0 ? cell - QPoint(1, 0) : cell - QPoint(0, 1);
+        QCOMPARE(LayoutSimulation::cartDirection(session.model(), {cell, 0}, LayerCell{from, 0}, Direction::North), it.value());
+    }
 }
 
 QTEST_GUILESS_MAIN(TestPlannerSession)

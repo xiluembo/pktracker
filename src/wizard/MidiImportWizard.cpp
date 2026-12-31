@@ -1029,6 +1029,7 @@ void PreviewPage::regenerate()
         m_wizard->generatedModel.clear();
     }
     m_canvas->setCurrentLayer(0);
+    m_canvas->setInitialDirection(result.layout.initialDirection);
     m_canvas->setHeadOnLaserIds(m_previewModel.headOnLaserIds(result.layout.initialDirection));
     m_canvas->refreshGeometry();
 

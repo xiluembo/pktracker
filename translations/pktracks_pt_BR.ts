@@ -1651,6 +1651,10 @@ Notas colocadas: %6/%7 · Eventos: %8 · %9 s</translation>
         <translation>Só é possível girar um item selecionado por vez.</translation>
     </message>
     <message>
+        <source>Initial direction set to %1.</source>
+        <translation>Direção inicial definida como %1.</translation>
+    </message>
+    <message>
         <source>Item rotated.</source>
         <translation>Item girado.</translation>
     </message>

@@ -66,10 +66,17 @@ void GridCanvas::setCurrentLayer(int layer)
     update();
 }
 
-void GridCanvas::setSimulationCart(std::optional<LayerCell> cell)
+void GridCanvas::setInitialDirection(Direction direction)
+{
+    m_state.initialDirection = direction;
+    update();
+}
+
+void GridCanvas::setSimulationCart(std::optional<LayerCell> cell, Direction direction)
 {
     const std::optional<LayerCell> previous = m_state.simulationCart;
     m_state.simulationCart = cell;
+    m_state.simulationCartDirection = direction;
 
     const bool canPartialUpdate = previous.has_value()
         && cell.has_value()

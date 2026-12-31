@@ -143,6 +143,26 @@ std::optional<LayerCell> nextRailCell(
     return neighbors.front();
 }
 
+Direction cartDirection(
+    const GridModel& model,
+    const LayerCell& current,
+    const std::optional<LayerCell>& previous,
+    Direction initialDirection)
+{
+    QPoint delta;
+    if (const std::optional<LayerCell> next = nextRailCell(model, current, previous, initialDirection)) {
+        delta = next->cell - current.cell;
+    } else if (previous.has_value()) {
+        delta = current.cell - previous->cell;
+    }
+    for (Direction direction : {Direction::North, Direction::East, Direction::South, Direction::West}) {
+        if (directionDelta(direction) == delta) {
+            return direction;
+        }
+    }
+    return initialDirection;
+}
+
 void triggerLasersForCart(
     const GridModel& model,
     const LayerCell& cartCell,
